@@ -1,0 +1,98 @@
+# Ceylon Bellezza
+
+A salon booking marketplace for Sri Lanka. Clients find hair, beauty and grooming
+salons, compare services and prices, and request an appointment. Each salon gets a
+public booking page and a console to run its day. A platform console lets the
+marketplace operator onboard and manage salons.
+
+## What's in it
+
+| Area | Who uses it | Highlights |
+| --- | --- | --- |
+| Public site (`/`, `/search`, `/salons/[slug]`, `/join`) | Clients, prospective salon owners | Search by name, city, salon type and starting price; salon pages with services, team, gallery, about and a booking form; a "list your salon" form |
+| Salon console (`/admin`) | Salon owners | Dashboard built from live booking data, day calendar by stylist, week list, clients derived from bookings, services, team and working hours, gallery, page content |
+| Platform console (`/platform`) | Marketplace operator | Salon list with status and per-salon features, suspend and reactivate, add salons, review and approve partner requests |
+| Chat assistant | Clients | Answers questions about listed salons (needs an Anthropic API key) |
+
+Payment is taken at the salon; the app does not process payments.
+
+## Stack
+
+- **Backend:** FastAPI, SQLAlchemy 2, Alembic, PostgreSQL, Pydantic 2, JWT auth
+  (salon admin and platform admin roles), Resend for owner invite emails,
+  Google Maps geocoding, Anthropic API for the chat assistant
+- **Frontend:** Next.js 14 (App Router), React 18, Tailwind CSS 3, framer-motion,
+  lucide-react icons; Cormorant Garamond, DM Sans and DM Mono via `next/font`
+- **CI:** GitHub Actions (`.github/workflows/ci.yml`) runs `pytest`, `npm run lint` and `npm run build`
+
+## Running locally
+
+Requirements: Python 3.11, Node 20, PostgreSQL.
+
+```bash
+cd backend
+python -m venv .venv && .venv/bin/pip install -r requirements.txt
+cp .env.example .env   # then set DATABASE_URL and JWT_SECRET_KEY
+.venv/bin/alembic upgrade head
+.venv/bin/uvicorn app.main:app --reload --port 8000
+```
+
+```bash
+cd frontend
+npm install
+NEXT_PUBLIC_API_URL=http://localhost:8000 npm run dev
+```
+
+Open http://localhost:3000. CORS in `backend/app/main.py` only allows
+`http://localhost:3000`, so use that address (not `127.0.0.1`) in the browser.
+
+Optional keys in `backend/.env`: `GOOGLE_MAPS_API_KEY` (geocoding salon addresses;
+salons are still created without it), `RESEND_API_KEY` (emailing new owners their
+sign-in; without it the platform console shows a temporary password instead),
+`ANTHROPIC_API_KEY` (chat assistant).
+
+### Demo data
+
+```bash
+cd backend
+PYTHONPATH=. .venv/bin/python scripts/seed_demo_data.py      # salons, services, team, gallery, content
+PYTHONPATH=. .venv/bin/python scripts/seed_demo_activity.py  # cover photos, working hours, ~2 months of bookings
+```
+
+All demo salons, people and contact details are fictional. Demo clients use
+`@example.com` addresses; `seed_demo_activity.py --remove` deletes their bookings.
+The demo sign-ins are defined at the top of `seed_demo_data.py` and are for local use only.
+
+## Tests
+
+```bash
+cd backend && pytest
+cd frontend && npm run lint && npm run build
+```
+
+## Images
+
+Photos used by the site are stored in `frontend/public/images/stock/`, with licence
+and source for each in `CREDITS.md` there. Any image that is missing or fails to
+load is replaced by a designed placeholder (`SmartImage`), and people without a
+photo are shown with their initials (`Avatar`).
+
+## Project layout
+
+```
+backend/
+  app/routers/    API routes (public, auth, dashboard, platform admin, chat)
+  app/models/     SQLAlchemy models
+  alembic/        migrations
+  scripts/        demo data seeders
+  tests/          pytest suite
+frontend/
+  app/            Next.js routes (public site, /admin, /platform)
+  components/     public components, admin/ and platform/ consoles, ui/ design system
+  lib/            API clients, data helpers, motion presets
+portfolio-showcase/  screenshots and project overview
+```
+
+## Git workflow
+
+Development happens on `main` only; see `CLAUDE.md`.
