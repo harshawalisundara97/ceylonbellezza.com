@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_current_salon_admin
 from app.database import get_db
-from app.models import Service
+from app.models import Booking, Service, staff_services
 from app.schemas.service import ServiceCreateRequest, ServiceRead, ServiceUpdateRequest
 
 router = APIRouter(prefix="/dashboard/services", tags=["services"])
@@ -58,5 +58,11 @@ def delete_service(
     db: Session = Depends(get_db),
 ):
     service = _get_owned_service(service_id, admin, db)
+    if db.query(Booking.id).filter(Booking.service_id == service.id).first() is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This service has bookings and can't be deleted. You can edit it instead.",
+        )
+    db.execute(staff_services.delete().where(staff_services.c.service_id == service.id))
     db.delete(service)
     db.commit()

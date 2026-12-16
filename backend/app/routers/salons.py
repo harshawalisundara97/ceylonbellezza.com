@@ -18,7 +18,11 @@ router = APIRouter(prefix="/admin/salons", tags=["salons"], dependencies=[Depend
 def create_salon(payload: SalonCreateRequest, db: Session = Depends(get_db)):
     latitude, longitude = payload.latitude, payload.longitude
     if latitude is None or longitude is None:
-        geocoded = geocode_address(payload.address, payload.city)
+        try:
+            geocoded = geocode_address(payload.address, payload.city)
+        except Exception:
+            # Geocoding is best-effort (e.g. no Google Maps key configured); never block salon creation on it.
+            geocoded = None
         if geocoded is not None:
             latitude, longitude = geocoded
 

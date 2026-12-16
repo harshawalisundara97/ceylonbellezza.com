@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_current_salon_admin
 from app.database import get_db
-from app.models import Staff, StaffAvailability
+from app.models import Booking, Staff, StaffAvailability, staff_services
 from app.schemas.staff import StaffCreateRequest, StaffRead, StaffUpdateRequest
 from app.schemas.staff_availability import AvailabilityCreateRequest, AvailabilityRead, AvailabilityUpdateRequest
 
@@ -59,6 +59,13 @@ def delete_staff(
     db: Session = Depends(get_db),
 ):
     staff = _get_owned_staff(staff_id, admin, db)
+    if db.query(Booking.id).filter(Booking.staff_id == staff.id).first() is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This staff member has bookings and can't be deleted. Reassign or cancel their bookings first.",
+        )
+    db.query(StaffAvailability).filter(StaffAvailability.staff_id == staff.id).delete()
+    db.execute(staff_services.delete().where(staff_services.c.staff_id == staff.id))
     db.delete(staff)
     db.commit()
 
