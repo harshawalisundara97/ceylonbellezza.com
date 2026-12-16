@@ -1,10 +1,18 @@
-import { SelectHTMLAttributes } from "react";
+import { SelectHTMLAttributes, forwardRef } from "react";
+import { ChevronDown } from "lucide-react";
+import { controlClasses } from "./Input";
+import { cn } from "./cn";
 
-export default function Dropdown({ className = "", ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+const Dropdown = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Dropdown(
+  { className, ...props },
+  ref
+) {
   return (
-    <select
-      className={`rounded-md border border-hairline bg-bg px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none ${className}`.trim()}
-      {...props}
-    />
+    <div className={cn("relative", className?.includes("w-") ? "" : "w-full")}>
+      <select ref={ref} className={cn(controlClasses, "h-10 cursor-pointer appearance-none pr-9", className)} {...props} />
+      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-taupe" aria-hidden />
+    </div>
   );
-}
+});
+
+export default Dropdown;

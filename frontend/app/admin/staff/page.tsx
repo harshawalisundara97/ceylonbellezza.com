@@ -1,199 +1,398 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { CalendarClock, Clock3, Pencil, Plus, Trash2, UserRound, UsersRound, CheckCheck } from "lucide-react";
 import { adminFetch, AdminApiError } from "@/lib/adminApi";
+import {
+  AdminService,
+  Availability,
+  DashboardBooking,
+  StaffMember,
+  addDays,
+  backendWeekday,
+  fetchBookingHistory,
+  formatDate,
+  formatTime,
+  sortByTime,
+  startOfDay,
+} from "@/lib/adminData";
+import { PageHeader } from "@/components/ui/PageHeading";
 import Button from "@/components/ui/Button";
-import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
 import Textarea from "@/components/ui/Textarea";
-import PageHeading from "@/components/ui/PageHeading";
+import Field from "@/components/ui/Field";
+import Modal from "@/components/ui/Modal";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import Avatar from "@/components/ui/Avatar";
+import StatusBadge from "@/components/ui/StatusBadge";
 import Skeleton from "@/components/ui/Skeleton";
 import EmptyState from "@/components/ui/EmptyState";
-import { useToast } from "@/components/ui/Toast";
+import ErrorState from "@/components/ui/ErrorState";
 import Tabs from "@/components/ui/Tabs";
+import Card from "@/components/ui/Card";
+import { useToast } from "@/components/ui/Toast";
+import { cn } from "@/components/ui/cn";
 import StaffAvailabilityEditor from "@/components/admin/StaffAvailabilityEditor";
 
-interface Staff {
-  id: string;
-  name: string;
-  photo_url: string | null;
-  bio: string;
+const EMPTY_FORM = { name: "", photo_url: "", bio: "" };
+const DAY_SHORT = ["M", "T", "W", "T", "F", "S", "S"];
+const DAY_LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+function WeekDots({ hours }: { hours: Availability[] }) {
+  const working = new Set(hours.map((h) => h.day_of_week));
+  return (
+    <div className="flex gap-1" aria-label={`Works ${DAY_LONG.filter((_, i) => working.has(i)).join(", ") || "no set days"}`}>
+      {DAY_SHORT.map((d, i) => (
+        <span
+          key={i}
+          className={cn(
+            "flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-semibold",
+            working.has(i) ? "bg-accent text-white" : "bg-surface text-taupe/70"
+          )}
+          aria-hidden
+        >
+          {d}
+        </span>
+      ))}
+    </div>
+  );
 }
 
-const EMPTY_FORM = { name: "", photo_url: "", bio: "" };
-
 export default function StaffPage() {
-  const [staff, setStaff] = useState<Staff[]>([]);
+  const [staff, setStaff] = useState<StaffMember[]>([]);
+  const [bookings, setBookings] = useState<DashboardBooking[]>([]);
+  const [services, setServices] = useState<AdminService[]>([]);
+  const [hours, setHours] = useState<Map<string, Availability[]>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [confirmingId, setConfirmingId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState("staff");
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState<StaffMember | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [profile, setProfile] = useState<StaffMember | null>(null);
+  const [activeTab, setActiveTab] = useState("team");
   const { showToast } = useToast();
 
-  async function loadStaff() {
+  const loadStaff = useCallback(async () => {
+    const data = await adminFetch<StaffMember[]>("/dashboard/staff");
+    setStaff(data);
+    const all = await Promise.all(
+      data.map((s) => adminFetch<Availability[]>(`/dashboard/staff/${s.id}/availability`).catch(() => [] as Availability[]))
+    );
+    setHours(new Map(data.map((s, i) => [s.id, all[i]])));
+  }, []);
+
+  const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
-      const data = await adminFetch<Staff[]>("/dashboard/staff");
-      setStaff(data);
+      await Promise.all([
+        loadStaff(),
+        fetchBookingHistory(365, 120).then(setBookings),
+        adminFetch<AdminService[]>("/dashboard/services").then(setServices),
+      ]);
     } catch (err) {
-      const message = err instanceof AdminApiError ? err.message : "Failed to load staff";
-      setError(message);
-      showToast(message, "error");
+      setError(err instanceof AdminApiError ? err.message : "Couldn't load your team. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
-  }
+  }, [loadStaff]);
 
   useEffect(() => {
-    loadStaff();
-  }, []);
+    load();
+  }, [load]);
 
-  function startEdit(member: Staff) {
-    setEditingId(member.id);
-    setForm({ name: member.name, photo_url: member.photo_url ?? "", bio: member.bio });
-  }
+  const statsFor = useMemo(() => {
+    const today = startOfDay(new Date());
+    const weekEnd = addDays(today, 7).getTime();
+    const monthAgo = addDays(today, -30).getTime();
+    const tomorrow = addDays(today, 1).getTime();
+    return (id: string) => {
+      const mine = bookings.filter((b) => b.staff_id === id);
+      const t = (b: DashboardBooking) => new Date(b.scheduled_at).getTime();
+      return {
+        all: mine,
+        week: mine.filter((b) => t(b) >= today.getTime() && t(b) < weekEnd && b.status !== "cancelled").length,
+        completed30: mine.filter((b) => b.status === "completed" && t(b) >= monthAgo && t(b) < tomorrow).length,
+        today: sortByTime(mine.filter((b) => t(b) >= today.getTime() && t(b) < tomorrow && b.status !== "cancelled")),
+      };
+    };
+  }, [bookings]);
 
-  function cancelEdit() {
+  function openCreate() {
     setEditingId(null);
     setForm(EMPTY_FORM);
+    setFormOpen(true);
+  }
+
+  function openEdit(member: StaffMember) {
+    setEditingId(member.id);
+    setForm({ name: member.name, photo_url: member.photo_url ?? "", bio: member.bio });
+    setProfile(null);
+    setFormOpen(true);
   }
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    setError(null);
-    const payload = { name: form.name, photo_url: form.photo_url || null, bio: form.bio };
+    setSaving(true);
+    const payload = { name: form.name.trim(), photo_url: form.photo_url.trim() || null, bio: form.bio.trim() };
     try {
       if (editingId) {
-        await adminFetch<Staff>(`/dashboard/staff/${editingId}`, { method: "PATCH", body: JSON.stringify(payload) });
+        await adminFetch(`/dashboard/staff/${editingId}`, { method: "PATCH", body: JSON.stringify(payload) });
       } else {
-        await adminFetch<Staff>("/dashboard/staff", { method: "POST", body: JSON.stringify(payload) });
+        await adminFetch("/dashboard/staff", { method: "POST", body: JSON.stringify(payload) });
       }
-      cancelEdit();
+      setFormOpen(false);
       await loadStaff();
-      showToast("Saved", "success");
+      showToast(editingId ? `${payload.name} updated` : `${payload.name} added to your team`, "success");
     } catch (err) {
-      const message = err instanceof AdminApiError ? err.message : "Failed to save staff member";
-      setError(message);
-      showToast(message, "error");
+      showToast(err instanceof AdminApiError ? err.message : "Couldn't save this team member. Try again.", "error");
+    } finally {
+      setSaving(false);
     }
   }
 
-  async function handleDelete(id: string) {
-    setError(null);
+  async function handleDelete() {
+    if (!deleting) return;
+    setDeleteBusy(true);
     try {
-      await adminFetch<void>(`/dashboard/staff/${id}`, { method: "DELETE" });
+      await adminFetch<void>(`/dashboard/staff/${deleting.id}`, { method: "DELETE" });
+      showToast(`${deleting.name} removed from your team`, "success");
+      setDeleting(null);
       await loadStaff();
-      showToast("Deleted", "success");
     } catch (err) {
-      const message = err instanceof AdminApiError ? err.message : "Failed to delete staff member";
-      setError(message);
-      showToast(message, "error");
+      showToast(err instanceof AdminApiError ? err.message : "Couldn't remove this team member. Try again.", "error");
+      setDeleting(null);
     } finally {
-      setConfirmingId(null);
+      setDeleteBusy(false);
     }
   }
+
+  const serviceById = useMemo(() => new Map(services.map((s) => [s.id, s])), [services]);
+  const profileStats = profile ? statsFor(profile.id) : null;
+  const profileHours = profile ? (hours.get(profile.id) ?? []).slice().sort((a, b) => a.day_of_week - b.day_of_week) : [];
+  const todayIdx = backendWeekday(new Date());
 
   return (
-    <div>
-      <PageHeading>Staff</PageHeading>
-      {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Your salon"
+        title="Team"
+        description="The people clients can book with. Profiles appear on your public salon page."
+        actions={
+          <Button onClick={openCreate}>
+            <Plus className="h-4 w-4" aria-hidden /> Add team member
+          </Button>
+        }
+      />
 
       <Tabs
         tabs={[
-          { key: "staff", label: "Staff" },
-          { key: "hours", label: "Working Hours" },
+          { key: "team", label: "Team members", count: staff.length },
+          { key: "hours", label: "Working hours" },
         ]}
         activeKey={activeTab}
         onChange={setActiveTab}
       />
 
-      {activeTab === "staff" && (
-        <>
-          <Card as="form" onSubmit={handleSubmit} className="mt-6">
-            <p className="font-medium text-ink">{editingId ? "Edit staff member" : "Add staff member"}</p>
-            <div className="mt-4 grid grid-cols-2 gap-4">
-              <Input
-                required
-                placeholder="Name"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-              />
-              <Input
-                placeholder="Photo URL"
-                value={form.photo_url}
-                onChange={(e) => setForm({ ...form, photo_url: e.target.value })}
-              />
-              <Textarea
-                placeholder="Bio"
-                value={form.bio}
-                onChange={(e) => setForm({ ...form, bio: e.target.value })}
-                className="col-span-2"
-              />
-            </div>
-            <div className="mt-4 flex gap-3">
-              <Button type="submit">{editingId ? "Save changes" : "Add staff member"}</Button>
-              {editingId && (
-                <Button type="button" variant="secondary" onClick={cancelEdit}>
-                  Cancel
-                </Button>
-              )}
-            </div>
-          </Card>
-
-          {loading ? (
-            <div className="mt-6 flex flex-col gap-3">
-              <Skeleton className="h-16 rounded-md" />
-              <Skeleton className="h-16 rounded-md" />
-              <Skeleton className="h-16 rounded-md" />
-            </div>
-          ) : staff.length === 0 ? (
-            <EmptyState
-              title="No staff yet"
-              description="Add your first staff member to get started."
-            />
-          ) : (
-            <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-              {staff.map((member) => (
-                <Card key={member.id} className="p-4 text-center">
-                  <img
-                    src={member.photo_url ?? "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=400&q=80"}
-                    alt={member.name}
-                    className="mx-auto h-20 w-20 rounded-full border border-hairline object-cover"
-                  />
-                  <p className="mt-3 font-medium text-ink">{member.name}</p>
-                  <p className="mt-1 text-sm text-taupe">{member.bio}</p>
-                  <div className="mt-3 flex justify-center gap-3">
-                    {confirmingId === member.id ? (
-                      <>
-                        <span className="text-sm text-ink">Delete?</span>
-                        <Button variant="danger" onClick={() => handleDelete(member.id)}>
-                          Confirm
-                        </Button>
-                        <button onClick={() => setConfirmingId(null)} className="text-sm text-taupe">
-                          Cancel
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <button onClick={() => startEdit(member)} className="text-sm text-accent">
-                          Edit
-                        </button>
-                        <Button variant="danger" onClick={() => setConfirmingId(member.id)}>
-                          Delete
-                        </Button>
-                      </>
-                    )}
+      {error ? (
+        <ErrorState message={error} onRetry={load} />
+      ) : loading ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-64 rounded-lg" />
+          ))}
+        </div>
+      ) : activeTab === "hours" ? (
+        <StaffAvailabilityEditor
+          staff={staff}
+          onSaved={(staffId, list) => setHours((prev) => new Map(prev).set(staffId, list))}
+        />
+      ) : staff.length === 0 ? (
+        <EmptyState
+          icon={UsersRound}
+          title="Add your first team member"
+          description="Clients choose who they'd like to book with. Add each stylist or therapist with a short bio."
+          action={<Button onClick={openCreate}><Plus className="h-4 w-4" aria-hidden /> Add team member</Button>}
+        />
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {staff.map((member) => {
+            const s = statsFor(member.id);
+            const h = hours.get(member.id) ?? [];
+            const todayHours = h.find((x) => x.day_of_week === todayIdx);
+            return (
+              <Card key={member.id} padding={false} className="group flex flex-col overflow-hidden">
+                <div className="flex items-start gap-4 p-5">
+                  <Avatar name={member.name} src={member.photo_url} size="xl" />
+                  <div className="min-w-0 flex-1 pt-1">
+                    <h2 className="truncate font-serif text-2xl font-semibold leading-tight text-ink">{member.name}</h2>
+                    <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-taupe">{member.bio || "No bio yet."}</p>
                   </div>
-                </Card>
-              ))}
-            </div>
-          )}
-        </>
+                </div>
+                <div className="grid grid-cols-2 border-y border-hairline bg-surface/50">
+                  <div className="border-r border-hairline px-5 py-3">
+                    <p className="font-serif text-2xl font-semibold leading-none text-ink">{s.week}</p>
+                    <p className="mt-1 text-xs text-taupe">Booked next 7 days</p>
+                  </div>
+                  <div className="px-5 py-3">
+                    <p className="font-serif text-2xl font-semibold leading-none text-ink">{s.completed30}</p>
+                    <p className="mt-1 text-xs text-taupe">Completed, last 30 days</p>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-3 px-5 py-3.5">
+                  <WeekDots hours={h} />
+                  <p className="whitespace-nowrap text-right text-xs text-taupe">
+                    {h.length === 0 ? "No hours set" : todayHours ? (
+                      <>Today <span className="font-mono text-ink">{todayHours.start_time}–{todayHours.end_time}</span></>
+                    ) : "Off today"}
+                  </p>
+                </div>
+                <div className="mt-auto flex items-center gap-1 border-t border-hairline px-3 py-2">
+                  <Button variant="ghost" size="sm" onClick={() => setProfile(member)}>
+                    <UserRound className="h-3.5 w-3.5" aria-hidden /> View profile
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => openEdit(member)}>
+                    <Pencil className="h-3.5 w-3.5" aria-hidden /> Edit
+                  </Button>
+                  <Button variant="danger-ghost" size="sm" className="ml-auto" onClick={() => setDeleting(member)} aria-label={`Remove ${member.name}`}>
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                  </Button>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
       )}
 
-      {activeTab === "hours" && <StaffAvailabilityEditor staff={staff} />}
+      {/* Add / edit */}
+      <Modal
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
+        title={editingId ? "Edit team member" : "Add team member"}
+        description="Shown to clients on your public page and when booking."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setFormOpen(false)} disabled={saving}>Cancel</Button>
+            <Button type="submit" form="staff-form" loading={saving}>{editingId ? "Save changes" : "Add team member"}</Button>
+          </>
+        }
+      >
+        <form id="staff-form" onSubmit={handleSubmit} className="space-y-4">
+          <div className="flex items-center gap-4 rounded-md bg-surface/70 p-3">
+            <Avatar name={form.name || "New member"} src={form.photo_url || null} size="lg" key={form.photo_url} />
+            <p className="text-[13px] text-taupe">Preview. Without a photo, clients see initials.</p>
+          </div>
+          <Field label="Name" htmlFor="staff-name">
+            <Input id="staff-name" required maxLength={150} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Nadeesha Perera" />
+          </Field>
+          <Field label="Photo URL" htmlFor="staff-photo" optional hint="Link to a square portrait, or a path like /images/team/name.jpg.">
+            <Input id="staff-photo" maxLength={500} value={form.photo_url} onChange={(e) => setForm({ ...form, photo_url: e.target.value })} placeholder="https://…" />
+          </Field>
+          <Field label="Bio" htmlFor="staff-bio" optional hint={`${form.bio.length}/1000`}>
+            <Textarea id="staff-bio" maxLength={1000} rows={4} value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} placeholder="Specialities, experience, what clients love about them…" />
+          </Field>
+        </form>
+      </Modal>
+
+      {/* Profile */}
+      <Modal
+        open={profile !== null}
+        onClose={() => setProfile(null)}
+        size="lg"
+        title="Team member"
+        footer={
+          profile && (
+            <>
+              <Button variant="secondary" onClick={() => setProfile(null)}>Close</Button>
+              <Button onClick={() => openEdit(profile)}><Pencil className="h-4 w-4" aria-hidden /> Edit profile</Button>
+            </>
+          )
+        }
+      >
+        {profile && profileStats && (
+          <div className="space-y-6">
+            <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+              <Avatar name={profile.name} src={profile.photo_url} size="xl" className="h-24 w-24 text-2xl" />
+              <div className="min-w-0">
+                <h3 className="font-serif text-3xl font-semibold leading-tight text-ink">{profile.name}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-taupe">{profile.bio || "No bio yet."}</p>
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-md border border-line/70 p-4">
+                <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink"><Clock3 className="h-4 w-4 text-taupe" aria-hidden /> Working hours</p>
+                {profileHours.length === 0 ? (
+                  <p className="mt-2 text-sm text-taupe">Not set yet. Add them on the Working hours tab.</p>
+                ) : (
+                  <ul className="mt-2 space-y-1 text-sm">
+                    {DAY_LONG.map((day, i) => {
+                      const slot = profileHours.find((x) => x.day_of_week === i);
+                      return (
+                        <li key={day} className={cn("flex justify-between", i === todayIdx && "font-semibold")}>
+                          <span className={slot ? "text-ink" : "text-taupe"}>{day}</span>
+                          <span className={cn("font-mono text-[13px]", slot ? "text-ink" : "text-taupe")}>{slot ? `${slot.start_time} – ${slot.end_time}` : "Off"}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+              <div className="rounded-md border border-line/70 p-4">
+                <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink"><CalendarClock className="h-4 w-4 text-taupe" aria-hidden /> Today</p>
+                {profileStats.today.length === 0 ? (
+                  <p className="mt-2 text-sm text-taupe">No appointments today.</p>
+                ) : (
+                  <ul className="mt-2 space-y-2">
+                    {profileStats.today.map((b) => (
+                      <li key={b.id} className="flex items-center gap-2 text-sm">
+                        <span className="w-11 font-mono text-[13px] text-ink">{formatTime(b.scheduled_at)}</span>
+                        <span className="min-w-0 flex-1 truncate">{b.customer_name}</span>
+                        <StatusBadge status={b.status} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink"><CheckCheck className="h-4 w-4 text-taupe" aria-hidden /> Booking history</p>
+              {profileStats.all.length === 0 ? (
+                <p className="mt-2 text-sm text-taupe">No bookings with {profile.name} yet.</p>
+              ) : (
+                <ul className="mt-2 max-h-64 divide-y divide-hairline overflow-y-auto rounded-md border border-line/70 scrollbar-thin">
+                  {sortByTime(profileStats.all, "desc").slice(0, 30).map((b) => (
+                    <li key={b.id} className="flex items-center gap-3 px-3 py-2.5 text-sm">
+                      <span className="w-28 shrink-0 text-[13px] text-taupe">
+                        {formatDate(b.scheduled_at, { day: "numeric", month: "short", year: "2-digit" })} <span className="font-mono">{formatTime(b.scheduled_at)}</span>
+                      </span>
+                      <span className="min-w-0 flex-1 truncate">
+                        <span className="font-medium text-ink">{b.customer_name}</span>
+                        <span className="text-taupe"> · {b.service_name}{serviceById.get(b.service_id) ? "" : ""}</span>
+                      </span>
+                      <StatusBadge status={b.status} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <ConfirmDialog
+        open={deleting !== null}
+        title={`Remove ${deleting?.name ?? "this team member"}?`}
+        description="They'll no longer appear on your public page or be bookable. Their working hours are removed too. Team members with existing bookings can't be removed."
+        confirmLabel="Remove"
+        loading={deleteBusy}
+        onConfirm={handleDelete}
+        onCancel={() => setDeleting(null)}
+      />
     </div>
   );
 }

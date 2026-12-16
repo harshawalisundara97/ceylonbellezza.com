@@ -1,5 +1,7 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getSalonBySlug } from "@/lib/api";
+import { categoryLabel } from "@/lib/salonMeta";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import SalonHero from "@/components/SalonHero";
@@ -10,6 +12,15 @@ import AboutContact from "@/components/AboutContact";
 import BookingForm from "@/components/BookingForm";
 import SalonRightRail from "@/components/SalonRightRail";
 import Reveal from "@/components/ui/Reveal";
+
+export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
+  const salon = await getSalonBySlug(params.slug).catch(() => null);
+  if (!salon) return { title: "Salon not found" };
+  return {
+    title: `${salon.name}, ${salon.city}`,
+    description: `${categoryLabel(salon.category)} salon in ${salon.city}. See services, prices and the team, and book online.`,
+  };
+}
 
 export default async function SalonPage({ params }: { params: { slug: string } }) {
   const salon = await getSalonBySlug(params.slug);
@@ -22,9 +33,9 @@ export default async function SalonPage({ params }: { params: { slug: string } }
     <main>
       <Header />
       <SalonHero salon={salon} />
-      <div className="mx-auto max-w-6xl px-6 py-8 sm:px-11">
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1fr_340px]">
-          <div>
+      <div className="mx-auto max-w-6xl px-5 pb-16 sm:px-8">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1fr_330px] lg:gap-14">
+          <div className="min-w-0">
             <Reveal>
               <ServiceList services={salon.services} />
             </Reveal>
@@ -41,9 +52,13 @@ export default async function SalonPage({ params }: { params: { slug: string } }
             <Reveal>
               <AboutContact content={salon.content} />
             </Reveal>
-            <BookingForm salon={salon} />
+            <div className="border-t border-line/70">
+              <BookingForm salon={salon} />
+            </div>
           </div>
-          <SalonRightRail salon={salon} />
+          <div className="pt-10">
+            <SalonRightRail salon={salon} />
+          </div>
         </div>
       </div>
       <Footer />

@@ -2,64 +2,85 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, MapPin, Calendar } from "lucide-react";
+import { ChevronDown, MapPin, Search, Sparkles } from "lucide-react";
+import { cn } from "@/components/ui/cn";
 
-export default function SearchBarCard() {
+interface SearchBarCardProps {
+  cities: string[];
+  className?: string;
+}
+
+const selectClass =
+  "h-11 w-full cursor-pointer appearance-none bg-transparent pr-6 text-[15px] text-ink focus:outline-none";
+
+export default function SearchBarCard({ cities, className }: SearchBarCardProps) {
   const router = useRouter();
   const [service, setService] = useState("");
   const [location, setLocation] = useState("");
+  const [category, setCategory] = useState("");
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    const params = new URLSearchParams({ service, location, date: "today" });
-    router.push(`/search?${params.toString()}`);
+    const params = new URLSearchParams();
+    if (service.trim()) params.set("service", service.trim());
+    if (location) params.set("location", location);
+    if (category) params.set("category", category);
+    router.push(`/search${params.toString() ? `?${params.toString()}` : ""}`);
   }
 
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-lg bg-white p-4 shadow-floating sm:grid sm:grid-cols-[1.3fr_1fr_1fr_auto] sm:items-center sm:gap-3.5 sm:p-[18px]"
+      role="search"
+      className={cn(
+        "grid gap-1 rounded-xl border border-line/70 bg-card p-2 shadow-floating md:grid-cols-[1.4fr_1fr_1fr_auto] md:items-center md:gap-0",
+        className
+      )}
     >
-      <div className="border-hairline py-2 sm:border-r sm:pr-3.5">
-        <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-taupe">Service</p>
-        <div className="mt-1 flex items-center gap-2">
-          <Search size={18} className="text-champagne" strokeWidth={2.75} />
+      <label className="group flex items-center gap-3 rounded-lg px-4 py-2 transition-colors focus-within:bg-surface/70 hover:bg-surface/50">
+        <Search className="h-[18px] w-[18px] shrink-0 text-champagne" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block text-2xs font-semibold uppercase tracking-[0.14em] text-taupe">Salon</span>
           <input
             type="text"
             value={service}
             onChange={(event) => setService(event.target.value)}
-            placeholder="Search by salon name or city..."
-            className="min-h-[44px] w-full bg-transparent text-sm text-ink placeholder:text-taupe focus:outline-none"
+            placeholder="Search by salon name"
+            className="h-7 w-full bg-transparent text-[15px] text-ink placeholder:text-taupe/70 focus:outline-none"
           />
-        </div>
-      </div>
-      <div className="mt-3 grid grid-cols-2 gap-3 border-hairline py-2 sm:col-span-2 sm:mt-0 sm:grid sm:grid-cols-2 sm:gap-0 sm:border-r sm:px-3.5">
-        <div className="border-hairline sm:border-r sm:pr-3.5">
-          <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-taupe">Location</p>
-          <div className="mt-1 flex items-center gap-2">
-            <MapPin size={18} className="text-champagne" strokeWidth={2.75} />
-            <input
-              type="text"
-              value={location}
-              onChange={(event) => setLocation(event.target.value)}
-              placeholder="Anywhere"
-              className="min-h-[44px] w-full bg-transparent text-sm text-ink placeholder:text-taupe focus:outline-none"
-            />
-          </div>
-        </div>
-        <div className="sm:pl-3.5">
-          <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-taupe">Date</p>
-          <div className="mt-1 flex min-h-[44px] items-center gap-2 opacity-60">
-            <Calendar size={18} className="text-champagne" strokeWidth={2.75} />
-            <span className="text-sm text-ink">Today</span>
-          </div>
-        </div>
-      </div>
+        </span>
+      </label>
+      <label className="relative flex items-center gap-3 rounded-lg px-4 py-2 transition-colors focus-within:bg-surface/70 hover:bg-surface/50 md:border-l md:border-hairline">
+        <MapPin className="h-[18px] w-[18px] shrink-0 text-champagne" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block text-2xs font-semibold uppercase tracking-[0.14em] text-taupe">City</span>
+          <select value={location} onChange={(e) => setLocation(e.target.value)} className={cn(selectClass, "h-7")} aria-label="City">
+            <option value="">Anywhere in Sri Lanka</option>
+            {cities.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+        </span>
+        <ChevronDown className="pointer-events-none absolute right-4 h-4 w-4 text-taupe" aria-hidden />
+      </label>
+      <label className="relative flex items-center gap-3 rounded-lg px-4 py-2 transition-colors focus-within:bg-surface/70 hover:bg-surface/50 md:border-l md:border-hairline">
+        <Sparkles className="h-[18px] w-[18px] shrink-0 text-champagne" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block text-2xs font-semibold uppercase tracking-[0.14em] text-taupe">For</span>
+          <select value={category} onChange={(e) => setCategory(e.target.value)} className={cn(selectClass, "h-7")} aria-label="Salon type">
+            <option value="">Everyone</option>
+            <option value="womens">Women</option>
+            <option value="mens">Men</option>
+            <option value="unisex">Unisex salons</option>
+          </select>
+        </span>
+        <ChevronDown className="pointer-events-none absolute right-4 h-4 w-4 text-taupe" aria-hidden />
+      </label>
       <button
         type="submit"
-        className="mt-3 min-h-[44px] w-full rounded-pill bg-champagne px-6 text-sm font-bold text-ink sm:mt-0 sm:h-14 sm:w-auto sm:min-h-0"
+        className="mt-1 inline-flex h-14 items-center justify-center gap-2 rounded-lg bg-accent px-7 text-[15px] font-semibold text-white transition-colors hover:bg-accent/90 md:ml-2 md:mt-0"
       >
-        Search salons
+        <Search className="h-4 w-4" aria-hidden /> Find salons
       </button>
     </form>
   );

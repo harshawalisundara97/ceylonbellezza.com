@@ -1,14 +1,28 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Building2, CircleCheck, CirclePause, ExternalLink, Inbox, MapPin, Plus, Settings2 } from "lucide-react";
 import { platformFetch, PlatformApiError } from "@/lib/platformApi";
-import PageHeading from "@/components/ui/PageHeading";
+import { PageHeader } from "@/components/ui/PageHeading";
 import Button from "@/components/ui/Button";
-import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
+import Field from "@/components/ui/Field";
+import Modal from "@/components/ui/Modal";
+import StatCard from "@/components/ui/StatCard";
+import SearchInput from "@/components/ui/SearchInput";
+import SegmentedControl from "@/components/ui/SegmentedControl";
+import StatusBadge from "@/components/ui/StatusBadge";
+import Badge from "@/components/ui/Badge";
 import Skeleton from "@/components/ui/Skeleton";
 import EmptyState from "@/components/ui/EmptyState";
-import Badge from "@/components/ui/Badge";
+import ErrorState from "@/components/ui/ErrorState";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import { useToast } from "@/components/ui/Toast";
+import { cn } from "@/components/ui/cn";
+import SalonDetailsFields, { EMPTY_SALON_DETAILS, SalonDetails, salonDetailsPayload } from "@/components/platform/SalonDetailsFields";
+
+type ModuleKey = "gallery" | "booking" | "contact_form";
 
 interface Salon {
   id: string;
@@ -20,253 +34,348 @@ interface Salon {
   latitude: number | null;
   longitude: number | null;
   status: string;
-  enabled_modules: { gallery: boolean; booking: boolean; contact_form: boolean };
+  enabled_modules: Record<ModuleKey, boolean>;
   template_settings: Record<string, unknown>;
 }
 
-const EMPTY_FORM = {
-  slug: "",
-  name: "",
-  category: "",
-  address: "",
-  city: "",
-  latitude: "",
-  longitude: "",
-  admin_email: "",
-  admin_password: "",
-};
+interface Lead {
+  id: string;
+  status: string;
+}
+
+const MODULES: { key: ModuleKey; label: string; description: string }[] = [
+  { key: "booking", label: "Online booking", description: "Clients can book appointments from the salon page." },
+  { key: "gallery", label: "Gallery", description: "Show the salon's photo gallery." },
+  { key: "contact_form", label: "Contact form", description: "Let visitors send the salon a message." },
+];
+
+const CATEGORY_LABEL: Record<string, string> = { mens: "Men's", womens: "Women's", unisex: "Unisex" };
+
+type StatusFilter = "all" | "active" | "suspended";
+
+function Toggle({ checked, onChange, label, busy }: { checked: boolean; onChange: () => void; label: string; busy?: boolean }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={busy}
+      onClick={onChange}
+      className={cn(
+        "relative inline-flex h-6 w-11 shrink-0 items-center rounded-pill transition-colors disabled:opacity-60",
+        checked ? "bg-accent" : "bg-line"
+      )}
+    >
+      <span className={cn("inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform", checked ? "translate-x-[22px]" : "translate-x-0.5")} />
+    </button>
+  );
+}
 
 export default function PlatformSalonsPage() {
   const [salons, setSalons] = useState<Salon[]>([]);
+  const [pendingLeads, setPendingLeads] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
-
-  const [form, setForm] = useState(EMPTY_FORM);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [managing, setManaging] = useState<Salon | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [confirmSuspend, setConfirmSuspend] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [details, setDetails] = useState<SalonDetails>(EMPTY_SALON_DETAILS);
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [owner, setOwner] = useState({ email: "", password: "" });
   const [submitting, setSubmitting] = useState(false);
+  const { showToast } = useToast();
 
-  async function loadSalons() {
+  const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
-      const data = await platformFetch<Salon[]>("/admin/salons");
+      const [data, leads] = await Promise.all([
+        platformFetch<Salon[]>("/admin/salons"),
+        platformFetch<Lead[]>("/admin/leads").catch(() => [] as Lead[]),
+      ]);
       setSalons(data);
+      setPendingLeads(leads.filter((l) => l.status === "pending").length);
     } catch (err) {
-      setError(err instanceof PlatformApiError ? err.message : "Failed to load salons");
+      setError(err instanceof PlatformApiError ? err.message : "Couldn't load salons. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
-  }
-
-  useEffect(() => {
-    loadSalons();
   }, []);
 
-  async function handleSubmit(event: React.FormEvent) {
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const counts = useMemo(
+    () => ({
+      all: salons.length,
+      active: salons.filter((s) => s.status === "active").length,
+      suspended: salons.filter((s) => s.status !== "active").length,
+      cities: new Set(salons.map((s) => s.city.trim().toLowerCase())).size,
+    }),
+    [salons]
+  );
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return salons
+      .filter((s) => statusFilter === "all" || (statusFilter === "active" ? s.status === "active" : s.status !== "active"))
+      .filter((s) => !q || `${s.name} ${s.slug} ${s.city} ${s.address}`.toLowerCase().includes(q))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [salons, query, statusFilter]);
+
+  function replace(updated: Salon) {
+    setSalons((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+    setManaging((m) => (m && m.id === updated.id ? updated : m));
+  }
+
+  async function setStatus(salon: Salon, status: "active" | "suspended") {
+    setBusy("status");
+    try {
+      const updated = await platformFetch<Salon>(`/admin/salons/${salon.id}/status`, { method: "PATCH", body: JSON.stringify({ status }) });
+      replace(updated);
+      showToast(status === "active" ? `${salon.name} is live again` : `${salon.name} suspended`, "success");
+      setConfirmSuspend(false);
+    } catch (err) {
+      showToast(err instanceof PlatformApiError ? err.message : "Couldn't change the status. Try again.", "error");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function toggleModule(salon: Salon, key: ModuleKey) {
+    setBusy(key);
+    const next = { ...salon.enabled_modules, [key]: !salon.enabled_modules[key] };
+    try {
+      replace(await platformFetch<Salon>(`/admin/salons/${salon.id}/modules`, { method: "PATCH", body: JSON.stringify(next) }));
+      showToast(`${MODULES.find((m) => m.key === key)?.label} ${next[key] ? "turned on" : "turned off"}`, "success");
+    } catch (err) {
+      showToast(err instanceof PlatformApiError ? err.message : "Couldn't update features. Try again.", "error");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleCreate(event: React.FormEvent) {
     event.preventDefault();
-    setError(null);
     setSubmitting(true);
     try {
-      const payload = {
-        slug: form.slug,
-        name: form.name,
-        category: form.category,
-        address: form.address,
-        city: form.city,
-        latitude: form.latitude ? Number(form.latitude) : null,
-        longitude: form.longitude ? Number(form.longitude) : null,
-        admin_email: form.admin_email,
-        admin_password: form.admin_password,
-      };
       const created = await platformFetch<Salon>("/admin/salons", {
         method: "POST",
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...salonDetailsPayload(details), admin_email: owner.email.trim(), admin_password: owner.password }),
       });
       setSalons((prev) => [created, ...prev]);
-      setForm(EMPTY_FORM);
+      setCreateOpen(false);
+      setDetails(EMPTY_SALON_DETAILS);
+      setOwner({ email: "", password: "" });
+      setSlugTouched(false);
+      showToast(`${created.name} created. The owner can sign in now.`, "success");
     } catch (err) {
-      setError(err instanceof PlatformApiError ? err.message : "Failed to create salon");
+      showToast(err instanceof PlatformApiError ? err.message : "Couldn't create the salon. Try again.", "error");
     } finally {
       setSubmitting(false);
     }
   }
 
-  async function handleStatusChange(salon: Salon, status: string) {
-    setError(null);
-    try {
-      const updated = await platformFetch<Salon>(`/admin/salons/${salon.id}/status`, {
-        method: "PATCH",
-        body: JSON.stringify({ status }),
-      });
-      setSalons((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
-    } catch (err) {
-      setError(err instanceof PlatformApiError ? err.message : "Failed to update status");
-    }
-  }
-
-  async function handleModuleToggle(salon: Salon, moduleKey: "gallery" | "booking" | "contact_form") {
-    setError(null);
-    const nextModules = { ...salon.enabled_modules, [moduleKey]: !salon.enabled_modules[moduleKey] };
-    try {
-      const updated = await platformFetch<Salon>(`/admin/salons/${salon.id}/modules`, {
-        method: "PATCH",
-        body: JSON.stringify(nextModules),
-      });
-      setSalons((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
-    } catch (err) {
-      setError(err instanceof PlatformApiError ? err.message : "Failed to update modules");
-    }
-  }
-
   return (
-    <div>
-      <PageHeading>Salons</PageHeading>
-      {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Marketplace"
+        title="Salons"
+        description="Every salon on Ceylon Bellezza. Suspend a listing or switch features on and off per salon."
+        actions={<Button onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" aria-hidden /> Add salon</Button>}
+      />
 
-      <Card as="form" onSubmit={handleSubmit} className="mt-6">
-        <p className="font-medium text-ink">Add salon</p>
-        <div className="mt-4 grid grid-cols-2 gap-4">
-          <Input
-            required
-            placeholder="Slug (e.g. glamour-lk)"
-            value={form.slug}
-            onChange={(e) => setForm({ ...form, slug: e.target.value })}
-          />
-          <Input
-            required
-            placeholder="Name"
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-          />
-          <Input
-            required
-            placeholder="Category (mens/womens/unisex)"
-            value={form.category}
-            onChange={(e) => setForm({ ...form, category: e.target.value })}
-          />
-          <Input
-            required
-            placeholder="City"
-            value={form.city}
-            onChange={(e) => setForm({ ...form, city: e.target.value })}
-          />
-          <Input
-            required
-            placeholder="Address"
-            value={form.address}
-            onChange={(e) => setForm({ ...form, address: e.target.value })}
-            className="col-span-2"
-          />
-          <Input
-            type="number"
-            step="0.0001"
-            placeholder="Latitude (optional)"
-            value={form.latitude}
-            onChange={(e) => setForm({ ...form, latitude: e.target.value })}
-          />
-          <Input
-            type="number"
-            step="0.0001"
-            placeholder="Longitude (optional)"
-            value={form.longitude}
-            onChange={(e) => setForm({ ...form, longitude: e.target.value })}
-          />
-          <Input
-            required
-            type="email"
-            placeholder="Owner email"
-            value={form.admin_email}
-            onChange={(e) => setForm({ ...form, admin_email: e.target.value })}
-          />
-          <Input
-            required
-            type="password"
-            placeholder="Owner password"
-            value={form.admin_password}
-            onChange={(e) => setForm({ ...form, admin_password: e.target.value })}
-          />
-        </div>
-        <Button type="submit" disabled={submitting} className="mt-4">
-          {submitting ? "Creating..." : "Add salon"}
-        </Button>
-      </Card>
-
-      {loading ? (
-        <div className="mt-6 flex flex-col gap-3">
-          <Skeleton className="h-12 rounded-md" />
-          <Skeleton className="h-12 rounded-md" />
-          <Skeleton className="h-12 rounded-md" />
-        </div>
-      ) : salons.length === 0 ? (
-        <div className="mt-6">
-          <EmptyState title="No salons yet" />
-        </div>
+      {error ? (
+        <ErrorState message={error} onRetry={load} />
+      ) : loading ? (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[132px] rounded-lg" />)}
+          </div>
+          <Skeleton className="h-96 rounded-lg" />
+        </>
       ) : (
-        <table className="mt-6 w-full border-collapse text-left">
-          <thead>
-            <tr className="border-b border-hairline text-sm text-taupe">
-              <th className="py-2">Name</th>
-              <th className="py-2">Slug</th>
-              <th className="py-2">City</th>
-              <th className="py-2">Category</th>
-              <th className="py-2">Status</th>
-              <th className="py-2">Modules</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-hairline">
-            {salons.map((salon) => (
-              <React.Fragment key={salon.id}>
-                <tr key={salon.id} onClick={() => setExpandedId(expandedId === salon.id ? null : salon.id)} className="cursor-pointer hover:bg-bg">
-                  <td className="py-3 text-ink">{salon.name}</td>
-                  <td className="py-3 text-taupe">{salon.slug}</td>
-                  <td className="py-3 text-taupe">{salon.city}</td>
-                  <td className="py-3 text-taupe">{salon.category}</td>
-                  <td className="py-3">
-                    <Badge variant={salon.status === "active" ? "success" : "neutral"}>{salon.status}</Badge>
-                  </td>
-                  <td className="py-3 text-sm text-taupe">
-                    {[
-                      salon.enabled_modules.gallery && "gallery",
-                      salon.enabled_modules.booking && "booking",
-                      salon.enabled_modules.contact_form && "contact",
-                    ]
-                      .filter(Boolean)
-                      .join(", ") || "none"}
-                  </td>
-                </tr>
-                {expandedId === salon.id && (
-                  <tr key={`${salon.id}-panel`}>
-                    <td colSpan={6} className="bg-bg px-4 py-4">
-                      <div className="flex flex-wrap items-center gap-6">
-                        <label className="text-sm text-ink">
-                          Status:
-                          <select
-                            value={salon.status}
-                            onChange={(e) => handleStatusChange(salon, e.target.value)}
-                            className="ml-2 rounded border border-hairline px-2 py-1"
-                          >
-                            <option value="active">active</option>
-                            <option value="suspended">suspended</option>
-                          </select>
-                        </label>
-                        {(["gallery", "booking", "contact_form"] as const).map((moduleKey) => (
-                          <label key={moduleKey} className="flex items-center gap-2 text-sm text-ink">
-                            <input
-                              type="checkbox"
-                              checked={salon.enabled_modules[moduleKey]}
-                              onChange={() => handleModuleToggle(salon, moduleKey)}
-                            />
-                            {moduleKey}
-                          </label>
-                        ))}
-                      </div>
-                    </td>
-                  </tr>
-                )}
-              </React.Fragment>
-            ))}
-          </tbody>
-        </table>
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard tone="forest" label="Salons listed" icon={Building2} value={counts.all} detail={`Across ${counts.cities} ${counts.cities === 1 ? "city" : "cities"}`} />
+            <StatCard label="Live" icon={CircleCheck} value={counts.active} detail="Visible to clients" />
+            <StatCard label="Suspended" icon={CirclePause} value={counts.suspended} detail="Hidden from search" />
+            <Link href="/platform/leads" className="rounded-lg transition-transform hover:-translate-y-0.5">
+              <StatCard label="Partner requests" icon={Inbox} value={pendingLeads} detail={pendingLeads ? "Waiting for review →" : "Nothing waiting"} className="h-full" />
+            </Link>
+          </div>
+
+          {salons.length === 0 ? (
+            <EmptyState icon={Building2} title="No salons yet" description="Add a salon yourself or approve a partner request to get started." />
+          ) : (
+            <section className="overflow-hidden rounded-lg border border-line/80 bg-card shadow-xs">
+              <div className="flex flex-col gap-3 border-b border-hairline p-4 sm:flex-row sm:items-center">
+                <SegmentedControl<StatusFilter>
+                  label="Filter salons by status"
+                  size="sm"
+                  value={statusFilter}
+                  onChange={setStatusFilter}
+                  options={[
+                    { value: "all", label: "All", count: counts.all },
+                    { value: "active", label: "Live", count: counts.active },
+                    { value: "suspended", label: "Suspended", count: counts.suspended },
+                  ]}
+                />
+                <SearchInput label="Search salons" placeholder="Name, city or address" value={query} onChange={setQuery} className="sm:ml-auto sm:w-72" />
+              </div>
+              {visible.length === 0 ? (
+                <p className="p-10 text-center text-sm text-taupe">No salons match your filters.</p>
+              ) : (
+                <div className="relative overflow-x-auto">
+                  <table className="w-full min-w-[760px] text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-hairline text-xs font-medium text-taupe">
+                        <th className="px-5 py-3 font-medium">Salon</th>
+                        <th className="px-3 py-3 font-medium">Location</th>
+                        <th className="px-3 py-3 font-medium">Type</th>
+                        <th className="px-3 py-3 font-medium">Features</th>
+                        <th className="px-3 py-3 font-medium">Status</th>
+                        <th className="px-5 py-3"><span className="sr-only">Actions</span></th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-hairline">
+                      {visible.map((salon) => (
+                        <tr key={salon.id} className="transition-colors hover:bg-surface/50">
+                          <td className="px-5 py-3.5">
+                            <p className="font-semibold text-ink">{salon.name}</p>
+                            <p className="font-mono text-xs text-taupe">/{salon.slug}</p>
+                          </td>
+                          <td className="px-3 py-3.5">
+                            <p className="text-ink">{salon.city}</p>
+                            <p className="max-w-[220px] truncate text-xs text-taupe">{salon.address}</p>
+                          </td>
+                          <td className="px-3 py-3.5 text-ink">{CATEGORY_LABEL[salon.category] ?? salon.category}</td>
+                          <td className="px-3 py-3.5">
+                            <div className="flex flex-wrap gap-1">
+                              {MODULES.filter((m) => salon.enabled_modules[m.key]).map((m) => (
+                                <Badge key={m.key} variant="accent">{m.label}</Badge>
+                              ))}
+                              {MODULES.every((m) => !salon.enabled_modules[m.key]) && <span className="text-xs text-taupe">None</span>}
+                            </div>
+                          </td>
+                          <td className="px-3 py-3.5"><StatusBadge status={salon.status} /></td>
+                          <td className="px-5 py-3.5 text-right">
+                            <Button variant="secondary" size="sm" onClick={() => setManaging(salon)}>
+                              <Settings2 className="h-3.5 w-3.5" aria-hidden /> Manage
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          )}
+        </>
       )}
+
+      {/* Manage salon */}
+      <Modal
+        open={managing !== null && !confirmSuspend}
+        onClose={() => setManaging(null)}
+        title={managing?.name}
+        description={managing ? `${managing.address}, ${managing.city}` : undefined}
+        footer={
+          managing && (
+            <>
+              {managing.status === "active" ? (
+                <Button variant="danger-ghost" className="sm:mr-auto" onClick={() => setConfirmSuspend(true)}>
+                  <CirclePause className="h-4 w-4" aria-hidden /> Suspend salon
+                </Button>
+              ) : (
+                <Button variant="ghost" className="sm:mr-auto" loading={busy === "status"} onClick={() => setStatus(managing, "active")}>
+                  <CircleCheck className="h-4 w-4" aria-hidden /> Reactivate
+                </Button>
+              )}
+              <Link href={`/salons/${managing.slug}`} target="_blank" className="inline-flex h-10 items-center justify-center gap-2 rounded-sm border border-line bg-card px-4 text-sm font-medium text-ink shadow-xs hover:border-accent/40">
+                <ExternalLink className="h-4 w-4" aria-hidden /> Public page
+              </Link>
+              <Button onClick={() => setManaging(null)}>Done</Button>
+            </>
+          )
+        }
+      >
+        {managing && (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-3 rounded-md bg-surface/70 p-3.5 text-sm">
+              <StatusBadge status={managing.status} />
+              <span className="text-taupe">{CATEGORY_LABEL[managing.category] ?? managing.category}</span>
+              <span className="font-mono text-xs text-taupe">/{managing.slug}</span>
+              {managing.latitude !== null && managing.longitude !== null ? (
+                <span className="inline-flex items-center gap-1 text-xs text-taupe"><MapPin className="h-3.5 w-3.5" aria-hidden /> On the map</span>
+              ) : (
+                <Badge variant="warning">No map location</Badge>
+              )}
+            </div>
+            <div>
+              <p className="text-[13px] font-semibold text-ink">Features</p>
+              <ul className="mt-2 divide-y divide-hairline rounded-md border border-line/70">
+                {MODULES.map((m) => (
+                  <li key={m.key} className="flex items-center gap-4 px-4 py-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-ink">{m.label}</p>
+                      <p className="text-xs text-taupe">{m.description}</p>
+                    </div>
+                    <Toggle checked={managing.enabled_modules[m.key]} onChange={() => toggleModule(managing, m.key)} label={m.label} busy={busy === m.key} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <ConfirmDialog
+        open={confirmSuspend}
+        title={`Suspend ${managing?.name ?? "this salon"}?`}
+        description="The salon disappears from search and its public page stops loading. The owner keeps their data and you can reactivate it at any time."
+        confirmLabel="Suspend salon"
+        loading={busy === "status"}
+        onConfirm={() => managing && setStatus(managing, "suspended")}
+        onCancel={() => setConfirmSuspend(false)}
+      />
+
+      {/* Add salon */}
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        size="lg"
+        title="Add salon"
+        description="Creates the listing and the owner's sign-in for the salon console."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setCreateOpen(false)} disabled={submitting}>Cancel</Button>
+            <Button type="submit" form="create-salon" loading={submitting}>Create salon</Button>
+          </>
+        }
+      >
+        <form id="create-salon" onSubmit={handleCreate} className="space-y-6">
+          <SalonDetailsFields value={details} onChange={setDetails} slugTouched={slugTouched} onSlugTouched={() => setSlugTouched(true)} idPrefix="create" />
+          <div className="rounded-md border border-line/70 bg-surface/50 p-4">
+            <p className="text-[13px] font-semibold text-ink">Owner sign-in</p>
+            <p className="text-xs text-taupe">Share these with the salon owner so they can sign in to the salon console.</p>
+            <div className="mt-3 grid gap-4 sm:grid-cols-2">
+              <Field label="Owner email" htmlFor="owner-email">
+                <Input id="owner-email" type="email" required autoComplete="off" value={owner.email} onChange={(e) => setOwner({ ...owner, email: e.target.value })} />
+              </Field>
+              <Field label="Temporary password" htmlFor="owner-password">
+                <Input id="owner-password" type="password" required autoComplete="new-password" value={owner.password} onChange={(e) => setOwner({ ...owner, password: e.target.value })} />
+              </Field>
+            </div>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

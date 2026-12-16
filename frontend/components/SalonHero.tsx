@@ -1,66 +1,74 @@
+import { MapPin, Scissors, UsersRound } from "lucide-react";
 import { SalonDetail } from "@/lib/types";
-
-const DEFAULT_HERO_IMAGE = "https://images.unsplash.com/photo-1560066984-138dadb4c035?w=1600&q=80";
-
-const CATEGORY_LABELS: Record<string, string> = {
-  mens: "Mens",
-  womens: "Womens",
-  unisex: "Unisex",
-};
-
-function coverImage(salon: SalonDetail): string {
-  const settings = salon.template_settings as { hero_image?: string };
-  return settings.hero_image ?? DEFAULT_HERO_IMAGE;
-}
+import { categoryLabel, salonCover } from "@/lib/salonMeta";
+import SmartImage from "@/components/ui/SmartImage";
 
 export default function SalonHero({ salon }: { salon: SalonDetail }) {
-  const galleryPhotos = salon.gallery.slice(0, 5);
-  const extraPhotoCount = Math.max(0, salon.gallery.length - 5);
+  const cover = salonCover(salon);
+  // Use the salon's own photos: its cover first, then its gallery.
+  const photos = [
+    ...(cover ? [{ id: "cover", image_url: cover, caption: salon.name }] : []),
+    ...salon.gallery,
+  ].slice(0, 5);
+  const extra = Math.max(0, salon.gallery.length + (cover ? 1 : 0) - photos.length);
 
   return (
-    <section className="mx-auto max-w-6xl px-6 pt-8 sm:px-11">
-      {galleryPhotos.length > 0 ? (
-        <div className="grid h-[312px] grid-cols-[2fr_1fr_1fr] grid-rows-2 gap-3 overflow-hidden rounded-xl">
-          {galleryPhotos.map((photo, index) => {
-            const isFirst = index === 0;
-            const isLast = index === galleryPhotos.length - 1 && extraPhotoCount > 0;
-            return (
-              <div key={photo.id} className={`relative h-full w-full overflow-hidden ${isFirst ? "row-span-2" : ""}`}>
-                <img src={photo.image_url} alt={photo.caption || salon.name} className="h-full w-full object-cover" />
-                {isLast && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-[rgba(14,59,50,0.5)]">
-                    <span className="text-lg font-semibold text-white">+{extraPhotoCount === 1 ? "1 photo" : `${extraPhotoCount} photos`}</span>
-                  </div>
-                )}
-              </div>
-            );
-          })}
+    <section className="mx-auto max-w-6xl px-5 pt-6 sm:px-8 sm:pt-8">
+      {photos.length >= 3 ? (
+        <div className="grid h-[280px] grid-cols-2 gap-2 overflow-hidden rounded-xl sm:h-[420px] sm:grid-cols-[2fr_1fr_1fr] sm:grid-rows-2">
+          {photos.map((photo, index) => (
+            <div key={photo.id} className={`relative ${index === 0 ? "col-span-2 row-span-2 sm:col-span-1" : index > 2 ? "hidden sm:block" : "hidden sm:block"}`}>
+              <SmartImage src={photo.image_url} alt={photo.caption || salon.name} className="h-full w-full" eager={index === 0} />
+              {index === photos.length - 1 && extra > 0 && (
+                <a href="#gallery" className="absolute inset-0 flex items-center justify-center bg-forest/55 text-sm font-semibold text-white transition-colors hover:bg-forest/65">
+                  +{extra} more {extra === 1 ? "photo" : "photos"}
+                </a>
+              )}
+            </div>
+          ))}
         </div>
       ) : (
-        <img src={coverImage(salon)} alt={salon.name} className="h-[312px] w-full rounded-xl object-cover" />
+        <SmartImage src={photos[0]?.image_url ?? null} alt={salon.name} fallbackLabel={salon.name} eager className="h-[240px] w-full rounded-xl sm:h-[360px]" />
       )}
 
-      <div className="mt-6 flex flex-wrap items-start justify-between gap-4">
+      <div className="mt-7 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <span className="inline-block rounded-pill bg-accent-light px-2 py-0.5 text-xs font-medium uppercase tracking-wide text-accent">
-            {CATEGORY_LABELS[salon.category] ?? salon.category}
-          </span>
-          <h1 className="mt-3 font-serif text-4xl font-semibold text-ink sm:text-5xl">{salon.name}</h1>
-          <p className="mt-1 text-taupe">{salon.city}</p>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-taupe">
+            <span className="rounded-pill bg-accent-light px-2.5 py-0.5 text-xs font-medium text-accent">{categoryLabel(salon.category)}</span>
+            <span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5" aria-hidden />{salon.address}, {salon.city}</span>
+          </p>
+          <h1 className="mt-3 font-serif text-[2.8rem] font-semibold leading-[1] text-ink sm:text-[3.6rem]">{salon.name}</h1>
+          <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-taupe">
+            <span className="inline-flex items-center gap-1.5"><Scissors className="h-4 w-4" aria-hidden />{salon.services.length} {salon.services.length === 1 ? "service" : "services"}</span>
+            {salon.staff.length > 0 && (
+              <span className="inline-flex items-center gap-1.5"><UsersRound className="h-4 w-4" aria-hidden />{salon.staff.length} on the team</span>
+            )}
+          </p>
         </div>
-        <div className="flex items-center gap-3">
-          <button type="button" className="rounded-pill border border-hairline px-5 py-2.5 text-sm font-semibold text-ink">
-            Save
-          </button>
-          <a href="#book" className="rounded-pill bg-champagne px-5 py-2.5 text-sm font-semibold text-ink">
-            Book now
-          </a>
-        </div>
+        <a href="#book" className="inline-flex h-12 items-center justify-center rounded-pill bg-accent px-7 text-[15px] font-semibold text-white shadow-xs transition-colors hover:bg-accent/90">
+          Book an appointment
+        </a>
       </div>
 
-      <div className="mt-6 border-b border-hairline">
-        <span className="inline-block border-b-2 border-champagne pb-3 text-sm font-semibold text-accent">Services</span>
-      </div>
+      <nav className="sticky top-16 z-30 -mx-5 mt-8 overflow-x-auto border-b border-line/80 bg-bg/90 px-5 backdrop-blur-md no-scrollbar sm:top-[72px] sm:-mx-8 sm:px-8" aria-label="Salon sections">
+        <ul className="flex gap-7 text-sm font-medium text-taupe">
+          {[
+            { href: "#services", label: "Services", show: true },
+            { href: "#team", label: "Team", show: salon.staff.length > 0 },
+            { href: "#gallery", label: "Gallery", show: salon.gallery.length > 0 },
+            { href: "#about", label: "About", show: Boolean(salon.content.about_us || salon.content.contact_info) },
+            { href: "#book", label: "Book", show: true },
+          ]
+            .filter((l) => l.show)
+            .map((l) => (
+              <li key={l.href}>
+                <a href={l.href} className="inline-block whitespace-nowrap border-b-2 border-transparent py-3.5 transition-colors hover:border-champagne hover:text-ink">
+                  {l.label}
+                </a>
+              </li>
+            ))}
+        </ul>
+      </nav>
     </section>
   );
 }

@@ -1,15 +1,18 @@
 "use client";
 
-import { createContext, useCallback, useContext, useState, ReactNode } from "react";
+import { createContext, useCallback, useContext, useRef, useState, ReactNode } from "react";
+import { CheckCircle2, XCircle, Info, X } from "lucide-react";
+
+type ToastVariant = "success" | "error" | "info";
 
 interface ToastItem {
   id: number;
   message: string;
-  variant: "success" | "error";
+  variant: ToastVariant;
 }
 
 interface ToastContextValue {
-  showToast: (message: string, variant?: "success" | "error") => void;
+  showToast: (message: string, variant?: ToastVariant) => void;
 }
 
 const ToastContext = createContext<ToastContextValue | null>(null);
@@ -20,31 +23,52 @@ export function useToast(): ToastContextValue {
   return ctx;
 }
 
+const ICON = { success: CheckCircle2, error: XCircle, info: Info };
+const ICON_TONE = { success: "text-success", error: "text-danger", info: "text-info" };
+
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const counter = useRef(0);
 
-  const showToast = useCallback((message: string, variant: "success" | "error" = "success") => {
-    const id = Date.now();
-    setToasts((prev) => [...prev, { id, message, variant }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((toast) => toast.id !== id));
-    }, 4000);
+  const dismiss = useCallback((id: number) => {
+    setToasts((prev) => prev.filter((toast) => toast.id !== id));
   }, []);
+
+  const showToast = useCallback(
+    (message: string, variant: ToastVariant = "success") => {
+      counter.current += 1;
+      const id = counter.current;
+      setToasts((prev) => [...prev.slice(-3), { id, message, variant }]);
+      setTimeout(() => dismiss(id), 4500);
+    },
+    [dismiss]
+  );
 
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
-      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2">
-        {toasts.map((toast) => (
-          <div
-            key={toast.id}
-            className={`animate-[fadeIn_0.2s_ease-out] rounded-md px-4 py-3 text-sm text-white shadow-lg ${
-              toast.variant === "success" ? "bg-accent" : "bg-danger"
-            }`}
-          >
-            {toast.message}
-          </div>
-        ))}
+      <div className="pointer-events-none fixed inset-x-4 bottom-4 z-[70] flex flex-col items-center gap-2 sm:inset-x-auto sm:right-5 sm:items-end" aria-live="polite">
+        {toasts.map((toast) => {
+          const Icon = ICON[toast.variant];
+          return (
+            <div
+              key={toast.id}
+              role={toast.variant === "error" ? "alert" : "status"}
+              className="pointer-events-auto flex w-full max-w-sm animate-[fadeIn_0.2s_ease-out] items-start gap-3 rounded-md border border-line/80 bg-card py-3 pl-3.5 pr-2 text-sm text-ink shadow-floating"
+            >
+              <Icon className={`mt-px h-[18px] w-[18px] shrink-0 ${ICON_TONE[toast.variant]}`} aria-hidden />
+              <p className="flex-1 leading-snug">{toast.message}</p>
+              <button
+                type="button"
+                onClick={() => dismiss(toast.id)}
+                className="rounded-sm p-1 text-taupe hover:bg-surface hover:text-ink"
+                aria-label="Dismiss notification"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          );
+        })}
       </div>
     </ToastContext.Provider>
   );

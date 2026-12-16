@@ -1,36 +1,45 @@
 import Link from "next/link";
 
 const FOOTER_COLUMNS = [
-  { heading: "Discover", links: ["Browse salons", "Popular services", "Gift cards"] },
-  { heading: "For salons", links: ["List your salon", "Owner login", "Pricing"] },
-  { heading: "Company", links: ["About us", "Careers", "Contact"] },
+  {
+    heading: "Book",
+    links: [
+      { href: "/search", label: "All salons" },
+      { href: "/search?category=womens", label: "Women's salons" },
+      { href: "/search?category=mens", label: "Men's barbers & grooming" },
+      { href: "/search?category=unisex", label: "Unisex salons" },
+    ],
+  },
+  {
+    heading: "For salons",
+    links: [
+      { href: "/join", label: "List your salon" },
+      { href: "/admin/login", label: "Salon owner sign in" },
+    ],
+  },
 ];
 
 export default function Footer() {
   return (
-    <footer className="bg-charcoal px-11 py-14 text-white sm:px-24 sm:py-24">
-      <div className="mx-auto grid max-w-6xl gap-10 sm:grid-cols-[1.4fr_1fr_1fr_1fr]">
+    <footer className="relative bg-forest text-white">
+      <span className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-champagne/50 to-transparent" aria-hidden />
+      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 sm:px-8 sm:py-20 md:grid-cols-[1.6fr_1fr_1fr]">
         <div>
-          <p className="font-serif text-2xl font-bold">
-            Ceylon<span className="text-champagne">.lk</span>
+          <Link href="/" className="font-serif text-[1.9rem] font-semibold leading-none">
+            Ceylon <span className="italic text-champagne">Bellezza</span>
+          </Link>
+          <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/65">
+            Hair, beauty and grooming salons across Sri Lanka. Compare services and prices, then book your appointment online.
           </p>
-          <p className="mt-3 max-w-xs text-sm text-white/70">
-            Curated hair, beauty &amp; grooming across Sri Lanka.
-          </p>
-          <div className="mt-5 flex gap-2">
-            <span className="rounded-pill bg-white/10 px-3 py-1 text-xs">English</span>
-            <span className="rounded-pill bg-white/10 px-3 py-1 text-xs opacity-50">සිංහල</span>
-            <span className="rounded-pill bg-white/10 px-3 py-1 text-xs opacity-50">தமிழ்</span>
-          </div>
         </div>
         {FOOTER_COLUMNS.map((column) => (
           <div key={column.heading}>
-            <p className="text-xs font-bold uppercase tracking-[0.12em] text-champagne">{column.heading}</p>
+            <p className="text-2xs font-semibold uppercase tracking-[0.18em] text-champagne">{column.heading}</p>
             <ul className="mt-4 flex flex-col gap-3">
-              {column.links.map((label) => (
-                <li key={label}>
-                  <Link href="/" className="text-sm text-white/60 hover:text-white">
-                    {label}
+              {column.links.map((link) => (
+                <li key={link.label}>
+                  <Link href={link.href} className="text-sm text-white/65 transition-colors hover:text-white">
+                    {link.label}
                   </Link>
                 </li>
               ))}
@@ -38,8 +47,8 @@ export default function Footer() {
           </div>
         ))}
       </div>
-      <div className="mx-auto mt-14 max-w-6xl border-t border-white/10 pt-6 text-xs text-white/50">
-        <p>© {new Date().getFullYear()} Ceylon Bellezza. Payments by PayHere · Visa · Mastercard · eZ Cash</p>
+      <div className="border-t border-white/10">
+        <p className="mx-auto max-w-6xl px-5 py-6 text-xs text-white/45 sm:px-8">© {new Date().getFullYear()} Ceylon Bellezza. Prices are set by each salon and paid at the salon.</p>
       </div>
     </footer>
   );

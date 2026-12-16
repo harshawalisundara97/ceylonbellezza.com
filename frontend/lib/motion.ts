@@ -33,13 +33,13 @@ export const modalOverlay: Variants = {
 };
 
 export const modalContent: Variants = {
-  hidden: { opacity: 0, scale: 0.95 },
-  visible: { opacity: 1, scale: 1, transition: spring },
+  hidden: { opacity: 0, y: 12, scale: 0.98 },
+  visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.22, ease: [0.22, 1, 0.36, 1] } },
 };
 
 export const drawerSlide: Variants = {
   hidden: { x: "100%" },
-  visible: { x: 0, transition: spring },
+  visible: { x: 0, transition: { duration: 0.28, ease: [0.22, 1, 0.36, 1] } },
 };
 
 export const scrollReveal = {

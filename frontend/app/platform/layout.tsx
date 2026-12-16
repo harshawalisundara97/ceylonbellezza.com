@@ -1,9 +1,29 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Building2, Inbox } from "lucide-react";
 import { getToken, clearToken } from "@/lib/platformAuth";
+import AppShell, { NavGroup } from "@/components/admin/AppShell";
+
+const NAV: NavGroup[] = [
+  {
+    label: "Marketplace",
+    items: [
+      { href: "/platform", label: "Salons", icon: Building2, exact: true },
+      { href: "/platform/leads", label: "Partner requests", icon: Inbox },
+    ],
+  },
+];
+
+function PlatformIdentity() {
+  return (
+    <div className="mb-1 rounded-md bg-white/[0.05] p-3">
+      <p className="text-2xs font-semibold uppercase tracking-[0.16em] text-white/40">Signed in as</p>
+      <p className="mt-1 font-serif text-lg font-semibold leading-tight text-white">Platform admin</p>
+    </div>
+  );
+}
 
 export default function PlatformLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -27,7 +47,7 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
   }
 
   if (!checked) {
-    return null;
+    return <div className="min-h-screen bg-bg" />;
   }
 
   function handleLogout() {
@@ -36,22 +56,8 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
   }
 
   return (
-    <div className="min-h-screen bg-bg">
-      <header className="flex items-center justify-between border-b border-hairline bg-white px-8 py-4">
-        <p className="font-serif text-sm uppercase tracking-wide text-accent">Ceylon Bellezza — Platform Admin</p>
-        <nav className="flex items-center gap-4">
-          <Link href="/platform" className={`text-sm ${pathname === "/platform" ? "text-accent" : "text-ink hover:text-accent"}`}>
-            Salons
-          </Link>
-          <Link href="/platform/leads" className={`text-sm ${pathname === "/platform/leads" ? "text-accent" : "text-ink hover:text-accent"}`}>
-            Leads
-          </Link>
-          <button onClick={handleLogout} className="text-sm text-taupe hover:text-accent">
-            Log Out
-          </button>
-        </nav>
-      </header>
-      <main className="p-8">{children}</main>
-    </div>
+    <AppShell consoleLabel="Platform console" groups={NAV} identity={<PlatformIdentity />} onLogout={handleLogout}>
+      {children}
+    </AppShell>
   );
 }

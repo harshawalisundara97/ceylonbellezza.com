@@ -1,5 +1,7 @@
+import { Clock3 } from "lucide-react";
 import { Service } from "@/lib/types";
 import { formatCurrency } from "@/lib/format";
+import BookServiceButton from "./BookServiceButton";
 
 function groupByCategory(services: Service[]): Record<string, Service[]> {
   return services.reduce<Record<string, Service[]>>((groups, service) => {
@@ -12,24 +14,35 @@ export default function ServiceList({ services }: { services: Service[] }) {
   const grouped = groupByCategory(services);
 
   return (
-    <section className="py-8">
-      <h2 className="font-serif text-2xl font-semibold text-ink">Services</h2>
-      {Object.entries(grouped).map(([category, items]) => (
-        <div key={category} className="mt-8">
-          <h3 className="text-sm font-semibold uppercase tracking-widest text-accent">{category}</h3>
-          <ul className="mt-3 divide-y divide-hairline rounded-xl border border-hairline bg-white">
-            {items.map((service) => (
-              <li key={service.id} className="flex items-center justify-between px-5 py-4">
-                <div>
-                  <p className="font-medium text-ink">{service.name}</p>
-                  <p className="text-sm text-taupe">{service.duration_minutes} min</p>
-                </div>
-                <p className="font-semibold text-ink">{formatCurrency(service.price)}</p>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+    <section id="services" className="scroll-mt-32 py-10">
+      <h2 className="font-serif text-[2.2rem] font-semibold leading-none text-ink">Services &amp; prices</h2>
+      {services.length === 0 ? (
+        <p className="mt-4 text-taupe">This salon hasn&rsquo;t listed its services yet.</p>
+      ) : (
+        Object.entries(grouped).map(([category, items]) => (
+          <div key={category} className="mt-7">
+            <h3 className="flex items-center gap-3 text-2xs font-semibold uppercase tracking-[0.16em] text-champagne">
+              {category}
+              <span className="h-px flex-1 bg-line" aria-hidden />
+            </h3>
+            <ul className="mt-2 divide-y divide-hairline">
+              {items.map((service) => (
+                <li key={service.id} className="flex items-center gap-4 py-4">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-ink">{service.name}</p>
+                    {service.description && <p className="mt-0.5 text-sm text-taupe">{service.description}</p>}
+                    <p className="mt-1 inline-flex items-center gap-1 text-xs text-taupe">
+                      <Clock3 className="h-3 w-3" aria-hidden /> {service.duration_minutes} min
+                    </p>
+                  </div>
+                  <p className="font-serif text-xl font-semibold text-ink">{formatCurrency(service.price)}</p>
+                  <BookServiceButton serviceId={service.id} serviceName={service.name} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
+      )}
     </section>
   );
 }

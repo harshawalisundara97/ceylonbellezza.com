@@ -2,31 +2,103 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Ceylon Bellezza design tokens.
+ * Colours are stored as RGB channels so Tailwind opacity modifiers
+ * (bg-ink/40, bg-accent/10 …) generate real CSS.
+ */
 :root {
-  /* Colors — cream/forest/emerald/champagne */
-  --color-bg: #FBF8F3;
-  --color-surface: #F7F3EB;
-  --color-ink: #1E2422;
-  --color-taupe: #6B7570;
-  --color-hairline: #EFE9DE;
-  --color-accent: #0E3B32;
-  --color-accent-light: #E8F0ED;
-  --color-danger: #A6412F;
-  --color-success: #2F7D5F;
-  --color-champagne: #C9A34E;
-  --color-champagne-light: #F3E9D2;
-  --color-charcoal: #1E2422;
+  /* Canvas & surfaces */
+  --color-bg: 251 248 243;           /* #FBF8F3 cream canvas */
+  --color-surface: 247 243 235;      /* #F7F3EB warm panel */
+  --color-card: 255 255 255;         /* white cards */
 
-  /* Spacing/radii/shadows */
-  --radius-sm: 0.75rem;
-  --radius-md: 1rem;
-  --radius-lg: 1.25rem;
+  /* Text */
+  --color-ink: 30 36 34;             /* #1E2422 */
+  --color-taupe: 107 117 112;        /* #6B7570 muted text */
+
+  /* Lines */
+  --color-hairline: 239 233 222;     /* #EFE9DE dividers */
+  --color-line: 228 220 205;         /* #E4DCCD card borders / inputs */
+
+  /* Brand */
+  --color-accent: 14 59 50;          /* #0E3B32 forest */
+  --color-accent-light: 232 240 237; /* #E8F0ED */
+  --color-forest: 10 38 34;          /* #0A2622 console sidebar */
+  --color-champagne: 201 163 78;     /* #C9A34E */
+  --color-champagne-light: 243 233 210; /* #F3E9D2 */
+  --color-charcoal: 30 36 34;
+
+  /* Status */
+  --color-success: 47 125 95;        /* #2F7D5F sage */
+  --color-success-light: 228 242 235;
+  --color-warning: 168 110 22;       /* #A86E16 amber */
+  --color-warning-light: 251 240 218;
+  --color-danger: 166 65 47;         /* #A6412F clay */
+  --color-danger-light: 248 231 226;
+  --color-info: 42 92 138;           /* #2A5C8A slate blue */
+  --color-info-light: 228 237 246;
+
+  /* Radii */
+  --radius-sm: 0.625rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1.125rem;
   --radius-xl: 1.5rem;
   --radius-pill: 999px;
-  --shadow-sm: 0 4px 14px rgba(30, 36, 34, 0.07);
-  --shadow-md: 0 14px 34px rgba(30, 36, 34, 0.13);
+
+  /* Elevation */
+  --shadow-xs: 0 1px 2px rgba(30, 36, 34, 0.05);
+  --shadow-sm: 0 1px 2px rgba(30, 36, 34, 0.04), 0 4px 14px rgba(30, 36, 34, 0.06);
+  --shadow-md: 0 2px 6px rgba(30, 36, 34, 0.05), 0 14px 34px rgba(30, 36, 34, 0.1);
   --shadow-lg: 0 22px 60px rgba(30, 36, 34, 0.16);
   --shadow-floating: 0 16px 44px rgba(30, 36, 34, 0.12);
+}
+
+@layer base {
+  /* Grid items default to min-width:auto, which lets long content stretch a column past the viewport. */
+  .grid > * {
+    min-width: 0;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    background: rgb(var(--color-champagne-light));
+    color: rgb(var(--color-ink));
+  }
+  :focus-visible {
+    outline: 2px solid rgb(var(--color-champagne));
+    outline-offset: 2px;
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator,
+  input[type="time"]::-webkit-calendar-picker-indicator,
+  input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+    opacity: 0.55;
+    cursor: pointer;
+  }
+}
+
+@layer utilities {
+  /* Cormorant defaults to old-style figures ("1" reads as "I"); use lining figures. */
+  .font-serif {
+    font-variant-numeric: lining-nums;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--color-line)) transparent;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @keyframes fadeIn {
@@ -37,5 +109,16 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

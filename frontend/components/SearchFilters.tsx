@@ -1,8 +1,10 @@
 "use client";
 
+import { cn } from "@/components/ui/cn";
+
 const CATEGORIES = [
-  { value: "mens", label: "Mens" },
-  { value: "womens", label: "Womens" },
+  { value: "womens", label: "Women's" },
+  { value: "mens", label: "Men's" },
   { value: "unisex", label: "Unisex" },
 ];
 
@@ -12,12 +14,22 @@ interface SearchFiltersProps {
   onPriceRangeChange: (range: { min: number; max: number }) => void;
   category: string | null;
   onCategoryChange: (category: string | null) => void;
+  cities: { name: string; count: number }[];
+  city: string;
+  onCityChange: (city: string) => void;
   onClearAll: () => void;
+  hasActiveFilters: boolean;
 }
 
 function formatRs(amount: number): string {
   return `Rs. ${Math.round(amount).toLocaleString("en-US")}`;
 }
+
+const chip = (active: boolean) =>
+  cn(
+    "rounded-pill border px-3.5 py-1.5 text-sm transition-colors",
+    active ? "border-accent bg-accent text-white" : "border-line bg-card text-ink hover:border-accent/40"
+  );
 
 export default function SearchFilters({
   priceBounds,
@@ -25,68 +37,95 @@ export default function SearchFilters({
   onPriceRangeChange,
   category,
   onCategoryChange,
+  cities,
+  city,
+  onCityChange,
   onClearAll,
+  hasActiveFilters,
 }: SearchFiltersProps) {
+  const span = Math.max(1, priceBounds.max - priceBounds.min);
   return (
-    <div className="rounded-lg border border-hairline bg-white p-[22px]">
+    <div className="rounded-lg border border-line/80 bg-card p-5 shadow-xs lg:sticky lg:top-24">
       <div className="flex items-center justify-between">
-        <h3 className="font-serif text-lg font-semibold text-ink">Filters</h3>
-        <button type="button" onClick={onClearAll} className="text-sm text-accent hover:underline">
-          Clear all
-        </button>
+        <h2 className="font-serif text-xl font-semibold text-ink">Refine</h2>
+        {hasActiveFilters && (
+          <button type="button" onClick={onClearAll} className="text-sm font-medium text-accent hover:underline">
+            Clear all
+          </button>
+        )}
       </div>
 
-      <div className="mt-5 border-t border-hairline pt-5">
-        <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-taupe">Price range</p>
-        <div className="mt-3 flex items-center justify-between text-sm text-ink">
-          <span>{formatRs(priceRange.min)}</span>
-          <span>{formatRs(priceRange.max)}</span>
-        </div>
-        <div className="mt-2 flex flex-col gap-2">
-          <input
-            type="range"
-            min={priceBounds.min}
-            max={priceBounds.max}
-            value={priceRange.min}
-            onChange={(event) => {
-              const nextMin = Math.min(Number(event.target.value), priceRange.max);
-              onPriceRangeChange({ min: nextMin, max: priceRange.max });
-            }}
-            aria-label="Minimum price"
-            className="w-full accent-champagne"
-          />
-          <input
-            type="range"
-            min={priceBounds.min}
-            max={priceBounds.max}
-            value={priceRange.max}
-            onChange={(event) => {
-              const nextMax = Math.max(Number(event.target.value), priceRange.min);
-              onPriceRangeChange({ min: priceRange.min, max: nextMax });
-            }}
-            aria-label="Maximum price"
-            className="w-full accent-champagne"
-          />
-        </div>
-      </div>
-
-      <div className="mt-5 border-t border-hairline pt-5">
-        <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-taupe">Service type</p>
+      <fieldset className="mt-5 border-t border-hairline pt-5">
+        <legend className="text-2xs font-semibold uppercase tracking-[0.14em] text-taupe">Salon for</legend>
         <div className="mt-3 flex flex-wrap gap-2">
           {CATEGORIES.map((option) => (
             <button
               key={option.value}
               type="button"
+              aria-pressed={category === option.value}
               onClick={() => onCategoryChange(category === option.value ? null : option.value)}
-              className={`rounded-pill border px-4 py-2 text-sm ${
-                category === option.value ? "border-accent bg-accent-light text-accent" : "border-hairline text-ink"
-              }`}
+              className={chip(category === option.value)}
             >
               {option.label}
             </button>
           ))}
         </div>
-      </div>
+      </fieldset>
+
+      {cities.length > 0 && (
+        <fieldset className="mt-5 border-t border-hairline pt-5">
+          <legend className="text-2xs font-semibold uppercase tracking-[0.14em] text-taupe">City</legend>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {cities.map((c) => (
+              <button key={c.name} type="button" aria-pressed={city.toLowerCase() === c.name.toLowerCase()} onClick={() => onCityChange(city.toLowerCase() === c.name.toLowerCase() ? "" : c.name)} className={chip(city.toLowerCase() === c.name.toLowerCase())}>
+                {c.name} <span className="ml-0.5 font-mono text-xs opacity-60">{c.count}</span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
+      {priceBounds.max > priceBounds.min && (
+        <fieldset className="mt-5 border-t border-hairline pt-5">
+          <legend className="text-2xs font-semibold uppercase tracking-[0.14em] text-taupe">Starting price</legend>
+          <div className="mt-3 flex items-center justify-between font-mono text-[13px] text-ink">
+            <span>{formatRs(priceRange.min)}</span>
+            <span>{formatRs(priceRange.max)}</span>
+          </div>
+          <div className="relative mt-3 h-1.5 rounded-pill bg-surface" aria-hidden>
+            <div
+              className="absolute inset-y-0 rounded-pill bg-accent"
+              style={{ left: `${((priceRange.min - priceBounds.min) / span) * 100}%`, right: `${100 - ((priceRange.max - priceBounds.min) / span) * 100}%` }}
+            />
+          </div>
+          <div className="mt-3 flex flex-col gap-2">
+            <label className="flex items-center gap-3 text-xs text-taupe">
+              <span className="w-8">Min</span>
+              <input
+                type="range"
+                min={priceBounds.min}
+                max={priceBounds.max}
+                value={priceRange.min}
+                onChange={(event) => onPriceRangeChange({ min: Math.min(Number(event.target.value), priceRange.max), max: priceRange.max })}
+                aria-label="Minimum starting price"
+                className="w-full accent-accent"
+              />
+            </label>
+            <label className="flex items-center gap-3 text-xs text-taupe">
+              <span className="w-8">Max</span>
+              <input
+                type="range"
+                min={priceBounds.min}
+                max={priceBounds.max}
+                value={priceRange.max}
+                onChange={(event) => onPriceRangeChange({ min: priceRange.min, max: Math.max(Number(event.target.value), priceRange.min) })}
+                aria-label="Maximum starting price"
+                className="w-full accent-accent"
+              />
+            </label>
+          </div>
+        </fieldset>
+      )}
     </div>
   );
 }

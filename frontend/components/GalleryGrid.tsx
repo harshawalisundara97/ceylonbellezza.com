@@ -1,17 +1,20 @@
 import { GalleryItem } from "@/lib/types";
+import SmartImage from "@/components/ui/SmartImage";
 
 export default function GalleryGrid({ items }: { items: GalleryItem[] }) {
   return (
-    <section className="py-8">
-      <h2 className="font-serif text-2xl font-semibold text-ink">Gallery</h2>
-      <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+    <section id="gallery" className="scroll-mt-32 border-t border-line/70 py-10">
+      <h2 className="font-serif text-[2.2rem] font-semibold leading-none text-ink">Gallery</h2>
+      <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {items.map((item, index) => (
-          <img
-            key={item.id}
-            src={item.image_url}
-            alt={item.caption || "Gallery photo"}
-            className={`w-full rounded-xl object-cover ${index % 3 === 0 ? "aspect-[3/4]" : "aspect-square"}`}
-          />
+          <figure key={item.id} className={index % 5 === 0 ? "col-span-2 row-span-2 sm:col-span-2" : ""}>
+            <SmartImage
+              src={item.image_url}
+              alt={item.caption || "Salon photo"}
+              className={`w-full rounded-lg ${index % 5 === 0 ? "aspect-square sm:aspect-[4/3]" : "aspect-square"}`}
+            />
+            {item.caption && <figcaption className="mt-1.5 truncate text-xs text-taupe">{item.caption}</figcaption>}
+          </figure>
         ))}
       </div>
     </section>

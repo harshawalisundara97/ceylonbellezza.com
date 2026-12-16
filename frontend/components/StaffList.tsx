@@ -1,21 +1,18 @@
 import { Staff } from "@/lib/types";
-
-const DEFAULT_STAFF_PHOTO = "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=400&q=80";
+import Avatar from "@/components/ui/Avatar";
 
 export default function StaffList({ staff }: { staff: Staff[] }) {
   return (
-    <section className="py-8">
-      <h2 className="font-serif text-2xl font-semibold text-ink">Team</h2>
-      <div className="mt-8 grid grid-cols-2 gap-6 sm:grid-cols-4">
+    <section id="team" className="scroll-mt-32 border-t border-line/70 py-10">
+      <h2 className="font-serif text-[2.2rem] font-semibold leading-none text-ink">Meet the team</h2>
+      <div className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2">
         {staff.map((member) => (
-          <div key={member.id} className="rounded-xl border border-hairline bg-white p-5 text-center">
-            <img
-              src={member.photo_url ?? DEFAULT_STAFF_PHOTO}
-              alt={member.name}
-              className="mx-auto h-[88px] w-[88px] rounded-full object-cover"
-            />
-            <p className="mt-3 font-semibold text-ink">{member.name}</p>
-            <p className="text-sm text-taupe">{member.bio}</p>
+          <div key={member.id} className="flex items-start gap-4 rounded-lg border border-line/80 bg-card p-4 shadow-xs">
+            <Avatar name={member.name} src={member.photo_url} size="xl" />
+            <div className="min-w-0 pt-1">
+              <p className="font-serif text-xl font-semibold leading-tight text-ink">{member.name}</p>
+              {member.bio && <p className="mt-1 text-sm leading-relaxed text-taupe">{member.bio}</p>}
+            </div>
           </div>
         ))}
       </div>

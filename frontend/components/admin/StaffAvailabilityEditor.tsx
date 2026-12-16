@@ -1,22 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Dropdown from "@/components/ui/Dropdown";
+import { Copy } from "lucide-react";
 import Button from "@/components/ui/Button";
+import Avatar from "@/components/ui/Avatar";
+import Skeleton from "@/components/ui/Skeleton";
+import EmptyState from "@/components/ui/EmptyState";
 import { adminFetch, AdminApiError } from "@/lib/adminApi";
 import { useToast } from "@/components/ui/Toast";
+import { cn } from "@/components/ui/cn";
+import type { Availability } from "@/lib/adminData";
 
 interface StaffOption {
   id: string;
   name: string;
-}
-
-interface Availability {
-  id: string;
-  staff_id: string;
-  day_of_week: number;
-  start_time: string;
-  end_time: string;
+  photo_url?: string | null;
 }
 
 interface DayRow {
@@ -40,9 +38,13 @@ function buildRows(existing: Availability[]): DayRow[] {
 
 interface StaffAvailabilityEditorProps {
   staff: StaffOption[];
+  onSaved?: (staffId: string, availability: Availability[]) => void;
 }
 
-export default function StaffAvailabilityEditor({ staff }: StaffAvailabilityEditorProps) {
+const timeInput =
+  "h-9 rounded-sm border border-line bg-card px-2 font-mono text-[13px] text-ink focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/10";
+
+export default function StaffAvailabilityEditor({ staff, onSaved }: StaffAvailabilityEditorProps) {
   const [selectedStaffId, setSelectedStaffId] = useState(staff[0]?.id ?? "");
   const [rows, setRows] = useState<DayRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -50,12 +52,16 @@ export default function StaffAvailabilityEditor({ staff }: StaffAvailabilityEdit
   const { showToast } = useToast();
 
   useEffect(() => {
+    if (!selectedStaffId && staff[0]) setSelectedStaffId(staff[0].id);
+  }, [staff, selectedStaffId]);
+
+  useEffect(() => {
     if (!selectedStaffId) return;
     setLoading(true);
     adminFetch<Availability[]>(`/dashboard/staff/${selectedStaffId}/availability`)
       .then((data) => setRows(buildRows(data)))
       .catch((err) => {
-        const message = err instanceof AdminApiError ? err.message : "Failed to load availability";
+        const message = err instanceof AdminApiError ? err.message : "Couldn't load working hours";
         showToast(message, "error");
       })
       .finally(() => setLoading(false));
@@ -66,8 +72,22 @@ export default function StaffAvailabilityEditor({ staff }: StaffAvailabilityEdit
     setRows((prev) => prev.map((row) => (row.dayOfWeek === dayOfWeek ? { ...row, ...patch } : row)));
   }
 
+  function copyMondayToWeekdays() {
+    const monday = rows[0];
+    if (!monday) return;
+    setRows((prev) =>
+      prev.map((row) =>
+        row.dayOfWeek >= 1 && row.dayOfWeek <= 4
+          ? { ...row, available: monday.available, startTime: monday.startTime, endTime: monday.endTime }
+          : row
+      )
+    );
+  }
+
+  const invalid = rows.some((r) => r.available && r.endTime <= r.startTime);
+
   async function handleSave() {
-    if (!selectedStaffId) return;
+    if (!selectedStaffId || invalid) return;
     setSaving(true);
     try {
       for (const row of rows) {
@@ -89,9 +109,10 @@ export default function StaffAvailabilityEditor({ staff }: StaffAvailabilityEdit
       }
       const refreshed = await adminFetch<Availability[]>(`/dashboard/staff/${selectedStaffId}/availability`);
       setRows(buildRows(refreshed));
+      onSaved?.(selectedStaffId, refreshed);
       showToast("Working hours saved", "success");
     } catch (err) {
-      const message = err instanceof AdminApiError ? err.message : "Failed to save working hours";
+      const message = err instanceof AdminApiError ? err.message : "Couldn't save working hours. Try again.";
       showToast(message, "error");
     } finally {
       setSaving(false);
@@ -99,57 +120,115 @@ export default function StaffAvailabilityEditor({ staff }: StaffAvailabilityEdit
   }
 
   if (staff.length === 0) {
-    return <p className="mt-6 text-sm text-taupe">Add a staff member first to set their working hours.</p>;
+    return <EmptyState title="No team members yet" description="Add a team member first, then set the days and hours they work." />;
   }
 
-  return (
-    <div className="mt-6">
-      <Dropdown value={selectedStaffId} onChange={(e) => setSelectedStaffId(e.target.value)}>
-        {staff.map((member) => (
-          <option key={member.id} value={member.id}>
-            {member.name}
-          </option>
-        ))}
-      </Dropdown>
+  const selected = staff.find((s) => s.id === selectedStaffId);
+  const totalHours = rows
+    .filter((r) => r.available && r.endTime > r.startTime)
+    .reduce((sum, r) => {
+      const [sh, sm] = r.startTime.split(":").map(Number);
+      const [eh, em] = r.endTime.split(":").map(Number);
+      return sum + (eh * 60 + em - (sh * 60 + sm)) / 60;
+    }, 0);
 
-      {loading ? (
-        <p className="mt-4 text-sm text-taupe">Loading...</p>
-      ) : (
-        <div className="mt-4 flex flex-col gap-3">
-          {rows.map((row) => (
-            <div key={row.dayOfWeek} className="flex items-center gap-4 rounded-md border border-hairline p-3">
-              <label className="flex w-32 items-center gap-2 text-sm text-ink">
-                <input
-                  type="checkbox"
-                  checked={row.available}
-                  onChange={(e) => updateRow(row.dayOfWeek, { available: e.target.checked })}
-                />
-                {DAY_LABELS[row.dayOfWeek]}
-              </label>
-              {row.available && (
-                <>
-                  <input
-                    type="time"
-                    value={row.startTime}
-                    onChange={(e) => updateRow(row.dayOfWeek, { startTime: e.target.value })}
-                    className="rounded border border-hairline px-2 py-1 text-sm"
-                  />
-                  <span className="text-taupe">to</span>
-                  <input
-                    type="time"
-                    value={row.endTime}
-                    onChange={(e) => updateRow(row.dayOfWeek, { endTime: e.target.value })}
-                    className="rounded border border-hairline px-2 py-1 text-sm"
-                  />
-                </>
-              )}
-            </div>
-          ))}
-          <Button onClick={handleSave} disabled={saving} className="self-start">
-            {saving ? "Saving..." : "Save working hours"}
+  return (
+    <div className="grid items-start gap-4 lg:grid-cols-[260px_1fr]">
+      <ul className="flex gap-2 overflow-x-auto no-scrollbar lg:flex-col lg:gap-1 lg:overflow-visible" aria-label="Choose a team member">
+        {staff.map((member) => {
+          const active = member.id === selectedStaffId;
+          return (
+            <li key={member.id} className="shrink-0">
+              <button
+                type="button"
+                onClick={() => setSelectedStaffId(member.id)}
+                aria-current={active || undefined}
+                className={cn(
+                  "flex w-full items-center gap-3 rounded-md border px-3 py-2.5 text-left text-sm transition-colors",
+                  active ? "border-accent/30 bg-card font-semibold text-ink shadow-xs" : "border-transparent text-taupe hover:bg-card/70 hover:text-ink"
+                )}
+              >
+                <Avatar name={member.name} src={member.photo_url} size="sm" />
+                <span className="truncate">{member.name}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="overflow-hidden rounded-lg border border-line/80 bg-card shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-4">
+          <div>
+            <h2 className="font-serif text-2xl font-semibold text-ink">{selected?.name}</h2>
+            <p className="text-[13px] text-taupe">
+              {loading ? "Loading…" : `${rows.filter((r) => r.available).length} working days · ${Math.round(totalHours * 10) / 10} hours a week`}
+            </p>
+          </div>
+          <Button variant="ghost" size="sm" onClick={copyMondayToWeekdays} disabled={loading}>
+            <Copy className="h-3.5 w-3.5" aria-hidden /> Copy Monday to Tue–Fri
           </Button>
         </div>
-      )}
+
+        {loading ? (
+          <div className="space-y-2 p-5">
+            {DAY_LABELS.map((d) => (
+              <Skeleton key={d} className="h-12 rounded-md" />
+            ))}
+          </div>
+        ) : (
+          <ul className="divide-y divide-hairline">
+            {rows.map((row) => {
+              const bad = row.available && row.endTime <= row.startTime;
+              return (
+                <li key={row.dayOfWeek} className={cn("flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3", !row.available && "bg-surface/40")}>
+                  <label className="flex w-40 cursor-pointer items-center gap-3 text-sm font-medium text-ink">
+                    <span className="relative inline-flex">
+                      <input
+                        type="checkbox"
+                        className="peer sr-only"
+                        checked={row.available}
+                        onChange={(e) => updateRow(row.dayOfWeek, { available: e.target.checked })}
+                      />
+                      <span className="h-5 w-9 rounded-pill bg-line transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-champagne peer-focus-visible:ring-offset-2" />
+                      <span className="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow-xs transition-transform peer-checked:translate-x-4" />
+                    </span>
+                    {DAY_LABELS[row.dayOfWeek]}
+                  </label>
+                  {row.available ? (
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="time"
+                        aria-label={`${DAY_LABELS[row.dayOfWeek]} start`}
+                        value={row.startTime}
+                        onChange={(e) => updateRow(row.dayOfWeek, { startTime: e.target.value })}
+                        className={timeInput}
+                      />
+                      <span className="text-sm text-taupe">to</span>
+                      <input
+                        type="time"
+                        aria-label={`${DAY_LABELS[row.dayOfWeek]} end`}
+                        value={row.endTime}
+                        onChange={(e) => updateRow(row.dayOfWeek, { endTime: e.target.value })}
+                        className={cn(timeInput, bad && "border-danger")}
+                        aria-invalid={bad || undefined}
+                      />
+                      {bad && <span className="text-xs text-danger">End must be after start</span>}
+                    </div>
+                  ) : (
+                    <span className="text-sm text-taupe">Day off</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <div className="flex items-center justify-end gap-3 border-t border-hairline bg-surface/50 px-5 py-3">
+          {invalid && <p className="mr-auto text-xs text-danger">Fix the highlighted times to save.</p>}
+          <Button onClick={handleSave} loading={saving} disabled={loading || invalid}>
+            Save working hours
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

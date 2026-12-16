@@ -1,10 +1,12 @@
-import { TextareaHTMLAttributes } from "react";
+import { TextareaHTMLAttributes, forwardRef } from "react";
+import { controlClasses } from "./Input";
+import { cn } from "./cn";
 
-export default function Textarea({ className = "", ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return (
-    <textarea
-      className={`rounded border border-hairline px-3 py-2 focus:border-accent focus:outline-none ${className}`.trim()}
-      {...props}
-    />
-  );
-}
+const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea(
+  { className, ...props },
+  ref
+) {
+  return <textarea ref={ref} className={cn(controlClasses, "min-h-[96px] py-2.5 leading-relaxed", className)} {...props} />;
+});
+
+export default Textarea;
