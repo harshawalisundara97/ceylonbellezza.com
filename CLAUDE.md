@@ -1,28 +1,34 @@
-# Git & Release Workflow — Follow Strictly
+# Git Workflow — MAIN-ONLY DEVELOPMENT POLICY (Permanent)
 
-## 1. Branching
-- Never commit or push directly to `main`.
-- All work (features, bug fixes) happens on a dedicated branch off `main`:
-  - `feature/<short-name>` for new features
-  - `fix/<short-name>` for bug fixes
-- Branch names should be short, lowercase, hyphenated.
+This policy is permanent. Follow it for every task in this repository.
 
-## 2. During development
-- Keep commits scoped to the branch's purpose.
-- Test manually as we go, but do not consider the branch "done" until Section 3 is complete.
+## 1. `main` is the only branch
+- `main` is the only development branch for this repository.
+- All future development, fixes, features, redesigns, documentation, and maintenance
+  happen directly on `main`.
+- Never create new feature, fix, development, or temporary branches.
+- Never switch to another branch.
+- Never delete or rename `main`.
 
-## 3. Before opening a Pull Request
-Before I say "create a PR" / "let's PR this", you must:
-1. Check whether test cases exist for the feature/fix being touched, **and** for any existing related features that currently lack tests. If missing, write them.
-2. Run the full test suite locally and show me the results.
-3. If GitHub Actions CI is configured, confirm the workflow/build passes (check `.github/workflows/`, and if possible, check the latest run status) before proceeding.
-4. Only after tests + build are green, open the PR.
-5. Do not silently skip any of steps 1–4. If something can't be run (e.g., no CI configured yet), tell me explicitly instead of assuming it's fine.
+## 2. Before starting any task
+1. Check that the current branch is `main` (`git branch --show-current`).
+2. Pull the latest changes from `origin/main` (`git pull origin main`).
 
-## 4. After PR approval & merge
-- Once a PR is approved and merged into `main`, **ask me for confirmation before deleting the feature branch** (both local and remote, if applicable). Never delete it automatically.
-- Wait for my explicit "yes, delete it" before running the delete.
+## 3. Committing and pushing
+- Commit changes directly to `main`.
+- Push completed changes to `origin/main` (`git push origin main`).
+- Keep each commit scoped to one purpose, with a clear message.
+
+## 4. Before pushing to `main`
+1. Check whether test cases exist for the feature/fix being touched, **and** for any
+   existing related features that currently lack tests. If missing, write them.
+2. Run the full test suite locally and show the results
+   (backend: `cd backend && pytest`; frontend: `cd frontend && npm run lint && npm run build`).
+3. GitHub Actions CI is configured in `.github/workflows/ci.yml` for pushes to `main`;
+   after pushing, check the latest run status.
+4. Do not silently skip any of these steps. If something can't be run, say so explicitly
+   instead of assuming it's fine.
 
 ## 5. General rule of thumb
-- Test coverage first, PR second, merge third, branch cleanup last (with my confirmation).
-- If any step is ambiguous or CI/test setup is missing in a given repo, flag it and ask rather than guessing.
+- Test first, commit second, push to `main` third.
+- If any step is ambiguous or test/CI setup is missing, flag it and ask rather than guessing.
