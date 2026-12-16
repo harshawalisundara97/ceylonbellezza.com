@@ -134,3 +134,34 @@ iPhone 13 for mobile. All salons, people, phone numbers and bookings shown are
 fictional demo data created by `backend/scripts/seed_demo_data.py` and
 `backend/scripts/seed_demo_activity.py`; demo client emails use `@example.com`.
 No real customer data appears in them.
+
+## Screenshot index
+
+Each screen is in `screenshots/desktop/` (1440 px wide at 2x) and
+`screenshots/mobile/` (iPhone 13). `screenshots.zip` contains both folders.
+
+| File | Screen |
+| --- | --- |
+| `01-home.png` | Home page |
+| `02-search.png` | Salon search with filters |
+| `03-salon-page.png` | Salon page |
+| `04-booking-form.png` | Booking form with a service selected |
+| `05-list-your-salon.png` | "For business" application form |
+| `06-salon-console-sign-in.png` | Salon console sign-in |
+| `07-salon-dashboard.png` | Salon dashboard |
+| `08-bookings-day-calendar.png` | Bookings: day calendar by stylist |
+| `09-bookings-week-list.png` | Bookings: week list |
+| `10-booking-details.png` | Booking details and actions |
+| `11-clients.png` | Clients with booking history |
+| `12-team.png` | Team profiles |
+| `13-working-hours.png` | Working-hours editor |
+| `14-services.png` | Service menu |
+| `15-gallery.png` | Gallery manager |
+| `16-page-content.png` | Page content editor with live preview |
+| `17-platform-salons.png` | Platform console: salons |
+| `18-platform-manage-salon.png` | Platform console: manage a salon |
+| `19-partner-requests.png` | Platform console: partner requests |
+
+The photos on public pages and sign-in screens are CC0 stock photos bundled with
+the app (see `frontend/public/images/stock/CREDITS.md`); they illustrate the
+product and are not photos of the listed demo salons.
