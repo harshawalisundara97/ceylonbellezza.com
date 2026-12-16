@@ -1,6 +1,11 @@
 """One-off script to seed demo data for local development.
 
-Run with: cd backend && .venv/bin/python scripts/seed_demo_data.py
+Run with: cd backend && PYTHONPATH=. .venv/bin/python scripts/seed_demo_data.py
+
+All salons, people and contact details below are fictional demo data.
+Gallery images point at the licensed stock photos bundled with the frontend
+(frontend/public/images/stock, see CREDITS.md there). Staff have no photo,
+so the UI shows their initials rather than a stranger's portrait.
 """
 
 from fastapi.testclient import TestClient
@@ -51,21 +56,21 @@ SALONS = [
             {
                 "name": "Nadeesha Perera",
                 "bio": "Senior stylist, 10+ years experience.",
-                "photo_url": "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=400&q=80",
+                "photo_url": None,
             },
             {
                 "name": "Kavindi Silva",
                 "bio": "Color specialist.",
-                "photo_url": "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=400&q=80",
+                "photo_url": None,
             },
         ],
         "gallery": [
             {
-                "image_url": "https://images.unsplash.com/photo-1560066984-138dadb4c035?w=800&q=80",
+                "image_url": "/images/stock/salon-interior.jpg",
                 "caption": "Salon interior",
             },
             {
-                "image_url": "https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=800&q=80",
+                "image_url": "/images/stock/makeup.jpg",
                 "caption": "Bridal look",
             },
         ],
@@ -111,12 +116,12 @@ SALONS = [
             {
                 "name": "Kasun Fernando",
                 "bio": "Master barber.",
-                "photo_url": "https://images.unsplash.com/photo-1618077360395-f3068be8e001?w=400&q=80",
+                "photo_url": None,
             },
         ],
         "gallery": [
             {
-                "image_url": "https://images.unsplash.com/photo-1585747860715-2ba37e788b70?w=800&q=80",
+                "image_url": "/images/stock/barber-cut.jpg",
                 "caption": "Barber chairs",
             },
         ],
@@ -162,21 +167,21 @@ SALONS = [
             {
                 "name": "Dilani Wickramasinghe",
                 "bio": "Creative director, trained in London.",
-                "photo_url": "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=400&q=80",
+                "photo_url": None,
             },
             {
                 "name": "Ruwangi Jayasuriya",
                 "bio": "Makeup artist specializing in bridal and editorial looks.",
-                "photo_url": "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=400&q=80",
+                "photo_url": None,
             },
         ],
         "gallery": [
             {
-                "image_url": "https://images.unsplash.com/photo-1560066984-138dadb4c035?w=800&q=80",
+                "image_url": "/images/stock/salon-interior.jpg",
                 "caption": "Styling stations",
             },
             {
-                "image_url": "https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=800&q=80",
+                "image_url": "/images/stock/makeup.jpg",
                 "caption": "Event-ready makeup",
             },
         ],
@@ -222,12 +227,12 @@ SALONS = [
             {
                 "name": "Chamara Rathnayake",
                 "bio": "Owner-barber, 15+ years in the trade.",
-                "photo_url": "https://images.unsplash.com/photo-1618077360395-f3068be8e001?w=400&q=80",
+                "photo_url": None,
             },
         ],
         "gallery": [
             {
-                "image_url": "https://images.unsplash.com/photo-1585747860715-2ba37e788b70?w=800&q=80",
+                "image_url": "/images/stock/barber-cut.jpg",
                 "caption": "Barber station",
             },
         ],
@@ -266,17 +271,17 @@ SALONS = [
             {
                 "name": "Sanduni Gunawardena",
                 "bio": "Stylist and colorist.",
-                "photo_url": "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=400&q=80",
+                "photo_url": None,
             },
             {
                 "name": "Ashan Peiris",
                 "bio": "Barber and grooming specialist.",
-                "photo_url": "https://images.unsplash.com/photo-1618077360395-f3068be8e001?w=400&q=80",
+                "photo_url": None,
             },
         ],
         "gallery": [
             {
-                "image_url": "https://images.unsplash.com/photo-1560066984-138dadb4c035?w=800&q=80",
+                "image_url": "/images/stock/salon-interior.jpg",
                 "caption": "Salon floor",
             },
         ],
@@ -315,12 +320,12 @@ SALONS = [
             {
                 "name": "Kavya Thevarajah",
                 "bio": "Bridal specialist with 8 years of experience.",
-                "photo_url": "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=400&q=80",
+                "photo_url": None,
             },
         ],
         "gallery": [
             {
-                "image_url": "https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=800&q=80",
+                "image_url": "/images/stock/makeup.jpg",
                 "caption": "Bridal styling",
             },
         ],
@@ -359,12 +364,12 @@ SALONS = [
             {
                 "name": "Nuwan Bandara",
                 "bio": "Barber, trained in classic and modern techniques.",
-                "photo_url": "https://images.unsplash.com/photo-1618077360395-f3068be8e001?w=400&q=80",
+                "photo_url": None,
             },
         ],
         "gallery": [
             {
-                "image_url": "https://images.unsplash.com/photo-1585747860715-2ba37e788b70?w=800&q=80",
+                "image_url": "/images/stock/barber-cut.jpg",
                 "caption": "Grooming chairs",
             },
         ],
@@ -403,12 +408,12 @@ SALONS = [
             {
                 "name": "Ishara Fernando",
                 "bio": "Spa therapist and hairstylist.",
-                "photo_url": "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=400&q=80",
+                "photo_url": None,
             },
         ],
         "gallery": [
             {
-                "image_url": "https://images.unsplash.com/photo-1560066984-138dadb4c035?w=800&q=80",
+                "image_url": "/images/stock/salon-interior.jpg",
                 "caption": "Spa and salon interior",
             },
         ],
