@@ -2,13 +2,14 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.admin import register_admin
+from app.config import settings
 from app.routers import auth, bookings_dashboard, chat, content, gallery, leads, public, salons, services, staff
 
 app = FastAPI(title="Ceylon Bellezza API")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=[settings.frontend_url],
     allow_methods=["*"],
     allow_headers=["*"],
 )
