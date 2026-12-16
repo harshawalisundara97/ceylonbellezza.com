@@ -37,7 +37,7 @@ COVERS = {
     "unisex": "/images/stock/salon-interior.jpg",
 }
 GALLERY_BY_CATEGORY = {
-    "womens": ["/images/stock/hair-styling.jpg", "/images/stock/makeup.jpg", "/images/stock/manicure.jpg"],
+    "womens": ["/images/stock/hair-styling.jpg", "/images/stock/makeup.jpg", "/images/stock/spa.jpg"],
     "mens": ["/images/stock/barber-cut.jpg", "/images/stock/barber-tools.jpg"],
     "unisex": ["/images/stock/salon-interior.jpg", "/images/stock/spa.jpg", "/images/stock/makeup.jpg"],
 }

@@ -10,15 +10,14 @@ export interface StockImage {
 const img = (file: string, alt: string): StockImage => ({ src: `/images/stock/${file}`, alt });
 
 export const STOCK = {
-  hero: img("hero-salon.jpg", "A stylist finishing a client's haircut in a bright salon"),
-  loginSalon: img("salon-interior.jpg", "Salon chairs and mirrors in a quiet salon interior"),
-  loginPlatform: img("hair-styling.jpg", "A hairdresser styling a client's hair"),
-  join: img("barber-tools.jpg", "Barber tools laid out on a counter"),
+  hero: img("hero-salon.jpg", "A hairdresser cutting a client's blonde hair with scissors"),
+  loginSalon: img("salon-interior.jpg", "Empty salon chairs along a styling counter"),
+  loginPlatform: img("hair-styling.jpg", "A hairdresser cutting a client's hair"),
+  join: img("barber-tools.jpg", "Shaving brush, razors and clipper guards on a barber's counter"),
   categories: {
-    hair: img("hair-styling.jpg", "A hairdresser styling a client's hair"),
-    barber: img("barber-cut.jpg", "A barber trimming a client's hair"),
-    makeup: img("makeup.jpg", "Makeup brushes and palettes"),
+    hair: img("hair-styling.jpg", "A hairdresser cutting a client's hair"),
+    barber: img("barber-cut.jpg", "A barber shaving a client's beard"),
+    makeup: img("makeup.jpg", "A makeup artist applying makeup to a client"),
     spa: img("spa.jpg", "Spa stones, towels and candles"),
-    nails: img("manicure.jpg", "A manicure in progress"),
   },
 } as const;
