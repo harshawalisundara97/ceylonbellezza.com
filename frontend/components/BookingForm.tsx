@@ -89,7 +89,7 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
     setError(null);
     if (!service) return setError("Choose a service to book.");
     if (!when || Number.isNaN(when.getTime())) return setError("Choose a date and time.");
-    if (when.getTime() < Date.now()) return setError("Choose a time in the future.");
+    if (when < new Date()) return setError("Choose a time in the future.");
     if (!form.gender) return setError("Tell us who the appointment is for.");
     setSubmitting(true);
     try {

@@ -1,0 +1,94 @@
+// Starts the built site against a small stand-in API and checks that the main pages answer correctly.
+// Run `npm run build` first, without NEXT_PUBLIC_API_URL set, then `npm test`.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import { after, before, test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
+
+const HOST = "127.0.0.1";
+const SALON = {
+  id: "1",
+  slug: "test-salon",
+  name: "Test Salon",
+  category: "unisex",
+  city: "Kandy",
+  address: "1 Test Road",
+  latitude: null,
+  longitude: null,
+  template_settings: {},
+  starting_price: 1500,
+  services: [{ id: "2", name: "Haircut", description: null, category: "Hair", price: 1500, duration_minutes: 30 }],
+  staff: [],
+  gallery: [],
+  content: {},
+};
+
+const api = createServer((request, response) => {
+  const body = { "/salons": [SALON], "/salons/test-salon": SALON }[request.url];
+  response.writeHead(body ? 200 : 404, { "Content-Type": "application/json" });
+  response.end(JSON.stringify(body ?? { detail: "Salon not found" }));
+});
+let site;
+let base;
+
+async function listen(server) {
+  await new Promise((resolve, reject) => server.once("error", reject).listen(0, HOST, resolve));
+  return server.address().port;
+}
+
+async function get(path) {
+  const response = await fetch(base + path);
+  return { status: response.status, html: await response.text() };
+}
+
+before(async () => {
+  const apiPort = await listen(api);
+  const probe = createServer();
+  const sitePort = await listen(probe);
+  await new Promise((resolve) => probe.close(resolve));
+
+  base = `http://${HOST}:${sitePort}`;
+  site = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", HOST, "-p", String(sitePort)], {
+    env: { ...process.env, NEXT_PUBLIC_API_URL: `http://${HOST}:${apiPort}` },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  for (let attempt = 0; attempt < 120 && site.exitCode === null; attempt++) {
+    const ready = await fetch(`${base}/join`).then(() => true, () => false);
+    if (ready) return;
+    await sleep(500);
+  }
+  throw new Error("The site did not start. Run `npm run build` first.");
+});
+
+after(() => {
+  site?.kill();
+  api.close();
+});
+
+test("home page lists salons from the API", async () => {
+  const { status, html } = await get("/");
+  assert.equal(status, 200);
+  assert.match(html, /Test Salon/);
+});
+
+test("salon page shows the salon named in the address", async () => {
+  const { status, html } = await get("/salons/test-salon");
+  assert.equal(status, 200);
+  assert.match(html, /<title>Test Salon, Kandy/);
+  assert.match(html, /Haircut/);
+});
+
+test("unknown salons and unknown addresses answer 404", async () => {
+  assert.equal((await get("/salons/nope")).status, 404);
+  assert.equal((await get("/nope")).status, 404);
+});
+
+test("search, sign-in, console and platform pages open", async () => {
+  const paths = [
+    "/search", "/join",
+    "/admin/login", "/admin", "/admin/bookings", "/admin/clients", "/admin/services", "/admin/staff", "/admin/gallery", "/admin/content",
+    "/platform/login", "/platform", "/platform/leads",
+  ];
+  for (const path of paths) assert.equal((await get(path)).status, 200, path);
+});

@@ -13,8 +13,9 @@ import BookingForm from "@/components/BookingForm";
 import SalonRightRail from "@/components/SalonRightRail";
 import Reveal from "@/components/ui/Reveal";
 
-export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
-  const salon = await getSalonBySlug(params.slug).catch(() => null);
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const salon = await getSalonBySlug(slug).catch(() => null);
   if (!salon) return { title: "Salon not found" };
   return {
     title: `${salon.name}, ${salon.city}`,
@@ -22,8 +23,9 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   };
 }
 
-export default async function SalonPage({ params }: { params: { slug: string } }) {
-  const salon = await getSalonBySlug(params.slug);
+export default async function SalonPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const salon = await getSalonBySlug(slug);
 
   if (!salon) {
     notFound();

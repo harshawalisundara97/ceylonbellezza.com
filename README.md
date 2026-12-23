@@ -21,13 +21,13 @@ Payment is taken at the salon; the app does not process payments.
 - **Backend:** FastAPI, SQLAlchemy 2, Alembic, PostgreSQL, Pydantic 2, JWT auth
   (salon admin and platform admin roles), Resend for owner invite emails,
   Google Maps geocoding, Anthropic API for the chat assistant
-- **Frontend:** Next.js 14 (App Router), React 18, Tailwind CSS 3, framer-motion,
+- **Frontend:** Next.js 16 (App Router), React 19, Tailwind CSS 3, framer-motion,
   lucide-react icons; Cormorant Garamond, DM Sans and DM Mono via `next/font`
-- **CI:** GitHub Actions (`.github/workflows/ci.yml`) runs `pytest`, `npm run lint` and `npm run build`
+- **CI:** GitHub Actions (`.github/workflows/ci.yml`) runs `pytest`, `npm run lint`, `npm run build` and `npm test`
 
 ## Running locally
 
-Requirements: Python 3.11, Node 20, PostgreSQL.
+Requirements: Python 3.11, Node 20.9 or newer, PostgreSQL.
 
 ```bash
 cd backend
