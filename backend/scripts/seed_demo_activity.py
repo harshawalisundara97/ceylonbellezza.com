@@ -1,7 +1,10 @@
 """Add demo activity on top of seed_demo_data.py, for local development and screenshots.
 
 Run after seed_demo_data.py:
-    cd backend && PYTHONPATH=. .venv/bin/python scripts/seed_demo_activity.py
+    cd backend && ALLOW_DEMO_SEED=true PYTHONPATH=. .venv/bin/python scripts/seed_demo_activity.py
+
+Like seed_demo_data.py, it refuses to run (also with --remove) without
+ALLOW_DEMO_SEED=true or against a remote database.
 
 What it does (all of it fictional demo data):
 - gives every salon a cover photo from the bundled stock images
@@ -24,9 +27,11 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, select
 
+from app.config import settings
 from app.database import SessionLocal
 from app.models import Booking, GalleryItem, Salon, Service, Staff
 from app.models.staff import StaffAvailability
+from scripts.demo_guard import require_demo_database
 
 DEMO_DOMAIN = "@example.com"
 LOCAL_TZ = ZoneInfo("Asia/Colombo")
@@ -169,6 +174,7 @@ def remove_demo_bookings() -> None:
 
 
 def main() -> None:
+    require_demo_database(settings.database_url)
     if "--remove" in sys.argv:
         remove_demo_bookings()
         return

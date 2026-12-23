@@ -55,13 +55,42 @@ sign-in; without it the platform console shows a temporary password instead),
 
 ```bash
 cd backend
+export ALLOW_DEMO_SEED=true
 PYTHONPATH=. .venv/bin/python scripts/seed_demo_data.py      # salons, services, team, gallery, content
 PYTHONPATH=. .venv/bin/python scripts/seed_demo_activity.py  # cover photos, working hours, ~2 months of bookings
 ```
 
 All demo salons, people and contact details are fictional. Demo clients use
 `@example.com` addresses; `seed_demo_activity.py --remove` deletes their bookings.
-The demo sign-ins are defined at the top of `seed_demo_data.py` and are for local use only.
+
+Both scripts refuse to run without `ALLOW_DEMO_SEED=true`, and always refuse a
+database that is not on your own computer. The scripts contain no passwords.
+Random passwords are generated and shown once when the accounts are created. To
+choose your own (12 characters or more), set `DEMO_PLATFORM_ADMIN_PASSWORD` and
+`DEMO_OWNER_PASSWORD` in the shell before running the script. Do not put these three
+variables in `backend/.env`: the app rejects settings it does not know.
+
+### Changing an admin password
+
+```bash
+cd backend
+PYTHONPATH=. .venv/bin/python scripts/rotate_admin_password.py platform someone@example.com
+PYTHONPATH=. .venv/bin/python scripts/rotate_admin_password.py salon someone@example.com
+```
+
+This changes the database in `DATABASE_URL` and asks for the new password at a hidden
+prompt. Without Python, run this in your database's SQL editor instead. The editor may
+keep a history, so clear the statement from it afterwards.
+
+```sql
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+UPDATE platform_admins
+SET password_hash = crypt('NEW-PASSWORD-HERE', gen_salt('bf', 12))
+WHERE email = 'someone@example.com';
+```
+
+Use `salon_admins` for a salon owner. Anyone already signed in stays signed in until
+their token expires (30 minutes by default).
 
 ## Tests
 

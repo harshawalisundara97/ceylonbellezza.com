@@ -1,6 +1,11 @@
 """One-off script to seed demo data for local development.
 
-Run with: cd backend && PYTHONPATH=. .venv/bin/python scripts/seed_demo_data.py
+Run with:
+    cd backend && ALLOW_DEMO_SEED=true PYTHONPATH=. .venv/bin/python scripts/seed_demo_data.py
+
+It refuses to run without ALLOW_DEMO_SEED=true or against a remote database.
+Sign-in passwords come from DEMO_PLATFORM_ADMIN_PASSWORD and DEMO_OWNER_PASSWORD
+if they are set. Otherwise random ones are generated and shown once.
 
 All salons, people and contact details below are fictional demo data.
 Gallery images point at the licensed stock photos bundled with the frontend
@@ -10,13 +15,14 @@ so the UI shows their initials rather than a stranger's portrait.
 
 from fastapi.testclient import TestClient
 
-from app.auth.security import hash_password
+from app.auth.security import create_access_token, hash_password
+from app.config import settings
 from app.database import SessionLocal
 from app.main import app
 from app.models import PlatformAdmin
+from scripts.demo_guard import demo_password, require_demo_database
 
 PLATFORM_ADMIN_EMAIL = "admin@ceylonbellezza.com"
-PLATFORM_ADMIN_PASSWORD = "admin123"
 
 SALONS = [
     {
@@ -28,7 +34,6 @@ SALONS = [
         "latitude": 6.9271,
         "longitude": 79.8612,
         "admin_email": "owner@glamour.lk",
-        "admin_password": "glamour123",
         "services": [
             {
                 "name": "Women's Haircut",
@@ -88,7 +93,6 @@ SALONS = [
         "latitude": 6.9147,
         "longitude": 79.8489,
         "admin_email": "owner@gentsroom.lk",
-        "admin_password": "gents123",
         "services": [
             {
                 "name": "Classic Haircut",
@@ -139,7 +143,6 @@ SALONS = [
         "latitude": 7.2906,
         "longitude": 80.6337,
         "admin_email": "owner@serendibbeauty.lk",
-        "admin_password": "serendib123",
         "services": [
             {
                 "name": "Signature Blowout",
@@ -199,7 +202,6 @@ SALONS = [
         "latitude": 6.0329,
         "longitude": 80.2168,
         "admin_email": "owner@royalbarber.lk",
-        "admin_password": "royalbarber123",
         "services": [
             {
                 "name": "Fort Signature Cut",
@@ -250,7 +252,6 @@ SALONS = [
         "latitude": 7.2083,
         "longitude": 79.8358,
         "admin_email": "owner@negombohair.lk",
-        "admin_password": "negombo123",
         "services": [
             {
                 "name": "Unisex Haircut",
@@ -299,7 +300,6 @@ SALONS = [
         "latitude": 9.6615,
         "longitude": 80.0255,
         "admin_email": "owner@jaffnaglow.lk",
-        "admin_password": "jaffnaglow123",
         "services": [
             {
                 "name": "Classic Haircut & Style",
@@ -343,7 +343,6 @@ SALONS = [
         "latitude": 7.4863,
         "longitude": 80.3623,
         "admin_email": "owner@kurunegalagrooming.lk",
-        "admin_password": "kurunegala123",
         "services": [
             {
                 "name": "Executive Haircut",
@@ -387,7 +386,6 @@ SALONS = [
         "latitude": 6.9497,
         "longitude": 80.7891,
         "admin_email": "owner@teahillsspa.lk",
-        "admin_password": "teahills123",
         "services": [
             {
                 "name": "Mountain Fresh Haircut",
@@ -425,33 +423,42 @@ SALONS = [
 ]
 
 
-def ensure_platform_admin() -> None:
+def ensure_platform_admin(password: str) -> tuple[str, bool]:
+    """Return the platform admin's id and whether the account was created now."""
     db = SessionLocal()
     try:
-        existing = db.query(PlatformAdmin).filter(PlatformAdmin.email == PLATFORM_ADMIN_EMAIL).first()
-        if existing is None:
-            db.add(PlatformAdmin(email=PLATFORM_ADMIN_EMAIL, password_hash=hash_password(PLATFORM_ADMIN_PASSWORD)))
+        admin = db.query(PlatformAdmin).filter(PlatformAdmin.email == PLATFORM_ADMIN_EMAIL).first()
+        created = admin is None
+        if created:
+            admin = PlatformAdmin(email=PLATFORM_ADMIN_EMAIL, password_hash=hash_password(password))
+            db.add(admin)
             db.commit()
             print(f"Created platform admin: {PLATFORM_ADMIN_EMAIL}")
         else:
-            print(f"Platform admin already exists: {PLATFORM_ADMIN_EMAIL}")
+            print(f"Platform admin already exists, password unchanged: {PLATFORM_ADMIN_EMAIL}")
+        return str(admin.id), created
     finally:
         db.close()
 
 
 def main() -> None:
-    ensure_platform_admin()
+    require_demo_database(settings.database_url)
+    platform_password, platform_generated = demo_password("DEMO_PLATFORM_ADMIN_PASSWORD")
+    owner_password, owner_generated = demo_password("DEMO_OWNER_PASSWORD")
+
+    platform_admin_id, platform_created = ensure_platform_admin(platform_password)
+    if platform_created and platform_generated:
+        print(f"  Generated password, shown once: {platform_password}")
     client = TestClient(app)
 
-    login = client.post(
-        "/auth/platform-admin/login",
-        json={"email": PLATFORM_ADMIN_EMAIL, "password": PLATFORM_ADMIN_PASSWORD},
-    )
-    login.raise_for_status()
-    platform_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    # Signed directly instead of signing in, so a second run works even though
+    # the password of an existing account is not known here.
+    token = create_access_token({"sub": platform_admin_id, "role": "platform_admin"})
+    platform_headers = {"Authorization": f"Bearer {token}"}
+    owner_password_shown = False
 
     for salon_data in SALONS:
-        salon_data = dict(salon_data)
+        salon_data = {**salon_data, "admin_password": owner_password}
         services = salon_data.pop("services")
         staff = salon_data.pop("staff")
         gallery = salon_data.pop("gallery")
@@ -462,7 +469,10 @@ def main() -> None:
             print(f"Salon already exists, skipping: {salon_data['slug']}")
             continue
         create_response.raise_for_status()
-        print(f"Created salon: {salon_data['slug']}")
+        print(f"Created salon: {salon_data['slug']} (owner: {salon_data['admin_email']})")
+        if owner_generated and not owner_password_shown:
+            print(f"  Generated password for all new demo owners, shown once: {owner_password}")
+            owner_password_shown = True
 
         salon_login = client.post(
             "/auth/salon-admin/login",
