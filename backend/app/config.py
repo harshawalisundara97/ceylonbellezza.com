@@ -11,6 +11,11 @@ class Settings(BaseSettings):
     resend_api_key: str = ""
     anthropic_api_key: str = ""
     frontend_url: str = "http://localhost:3000"
+    # Raw database panel at /admin and the public API docs. Off unless asked for.
+    enable_sqladmin: bool = False
+    sqladmin_allow_edits: bool = False
+    sqladmin_session_secret: str = ""
+    enable_api_docs: bool = False
 
     model_config = SettingsConfigDict(env_file=".env")
 

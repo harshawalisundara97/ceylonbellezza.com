@@ -51,6 +51,21 @@ salons are still created without it), `RESEND_API_KEY` (emailing new owners thei
 sign-in; without it the platform console shows a temporary password instead),
 `ANTHROPIC_API_KEY` (chat assistant).
 
+### API docs and the raw database panel
+
+Both are off unless you turn them on with these settings:
+
+| Setting | Effect |
+|---|---|
+| `ENABLE_API_DOCS=true` | Shows `/docs`, `/redoc` and `/openapi.json` |
+| `ENABLE_SQLADMIN=true` | Turns on the raw database panel at `/admin` on the API address. View-only |
+| `SQLADMIN_SESSION_SECRET` | Required by the panel: 32 random characters or more, different from `JWT_SECRET_KEY`. Without it the panel stays off and an error is logged |
+| `SQLADMIN_ALLOW_EDITS=true` | Also allows editing and deleting in the panel |
+
+The panel shows every salon's records, and changes made in it are not logged. On the
+live site keep it off, and turn it off again after any use. This panel is separate from
+the salon console, which is at `/admin` on the website.
+
 ### Demo data
 
 ```bash

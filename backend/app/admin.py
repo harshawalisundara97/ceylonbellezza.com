@@ -1,10 +1,13 @@
+import logging
+import time
+
 from fastapi import FastAPI
 from sqladmin import Admin, ModelView
 from sqladmin.authentication import AuthenticationBackend
 from starlette.requests import Request
 
-from app.auth.security import create_access_token, decode_access_token, verify_password
-from app.config import settings
+from app.auth.security import verify_password
+from app.config import Settings
 from app.database import engine, SessionLocal
 from app.models.admin import PlatformAdmin, SalonAdmin
 from app.models.booking import Booking
@@ -16,10 +19,21 @@ from app.models.service import Service
 from app.models.staff import Staff, StaffAvailability
 
 
+logger = logging.getLogger(__name__)
+
+SESSION_KEY = "panel_expires_at"
+
+
 class PlatformAdminAuth(AuthenticationBackend):
+    """The session holds only an expiry time, never an API token."""
+
+    def __init__(self, secret_key: str, session_minutes: int) -> None:
+        super().__init__(secret_key)
+        self.session_seconds = session_minutes * 60
+
     async def login(self, request: Request) -> bool:
         form = await request.form()
-        email, password = form.get("username"), form.get("password")
+        email, password = str(form.get("username", "")), str(form.get("password", ""))
         db = SessionLocal()
         try:
             admin = db.query(PlatformAdmin).filter(PlatformAdmin.email == email).first()
@@ -27,7 +41,8 @@ class PlatformAdminAuth(AuthenticationBackend):
             db.close()
         if not admin or not verify_password(password, admin.password_hash):
             return False
-        request.session["token"] = create_access_token({"sub": str(admin.id), "role": "platform_admin"})
+        request.session.clear()
+        request.session[SESSION_KEY] = time.time() + self.session_seconds
         return True
 
     async def logout(self, request: Request) -> bool:
@@ -35,14 +50,7 @@ class PlatformAdminAuth(AuthenticationBackend):
         return True
 
     async def authenticate(self, request: Request) -> bool:
-        token = request.session.get("token")
-        if not token:
-            return False
-        try:
-            payload = decode_access_token(token)
-        except Exception:
-            return False
-        return payload.get("role") == "platform_admin"
+        return request.session.get(SESSION_KEY, 0) > time.time()
 
 
 class SalonView(ModelView, model=Salon):
@@ -55,12 +63,14 @@ class SalonView(ModelView, model=Salon):
 class PlatformAdminView(ModelView, model=PlatformAdmin):
     name = "Platform Admin"
     column_list = [PlatformAdmin.id, PlatformAdmin.email]
+    column_details_exclude_list = [PlatformAdmin.password_hash]
     form_excluded_columns = [PlatformAdmin.password_hash]
 
 
 class SalonAdminView(ModelView, model=SalonAdmin):
     name = "Salon Admin"
     column_list = [SalonAdmin.id, SalonAdmin.email, SalonAdmin.salon_id]
+    column_details_exclude_list = [SalonAdmin.password_hash]
     form_excluded_columns = [SalonAdmin.password_hash]
 
 
@@ -117,8 +127,20 @@ class SalonLeadView(ModelView, model=SalonLead):
     form_excluded_columns = [SalonLead.created_at]
 
 
-def register_admin(app: FastAPI) -> None:
-    admin = Admin(app, engine, authentication_backend=PlatformAdminAuth(secret_key=settings.jwt_secret_key))
+def register_admin(app: FastAPI, settings: Settings) -> None:
+    if not settings.enable_sqladmin:
+        return
+    secret = settings.sqladmin_session_secret
+    if len(secret) < 32 or secret == settings.jwt_secret_key:
+        # Leave the panel off instead of stopping the whole API over a setting.
+        logger.error(
+            "The /admin panel stays off: SQLADMIN_SESSION_SECRET needs 32 characters or more "
+            "and must differ from JWT_SECRET_KEY"
+        )
+        return
+
+    auth = PlatformAdminAuth(secret, settings.access_token_expire_minutes)
+    admin = Admin(app, engine, authentication_backend=auth)
     for view in (
         SalonView,
         PlatformAdminView,
@@ -131,5 +153,8 @@ def register_admin(app: FastAPI) -> None:
         BookingView,
         SalonLeadView,
     ):
+        view.can_edit = view.can_delete = settings.sqladmin_allow_edits
+        # The form cannot set a password, so an account created here could never sign in.
+        view.can_create = settings.sqladmin_allow_edits and view not in (PlatformAdminView, SalonAdminView)
         admin.add_view(view)
 

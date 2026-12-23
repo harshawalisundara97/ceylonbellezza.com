@@ -2,31 +2,43 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.admin import register_admin
-from app.config import settings
+from app.config import Settings, settings
 from app.routers import auth, bookings_dashboard, chat, content, gallery, leads, public, salons, services, staff
 
-app = FastAPI(title="Ceylon Bellezza API")
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[settings.frontend_url],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-app.include_router(leads.router)
-app.include_router(auth.router)
-app.include_router(salons.router)
-app.include_router(services.router)
-app.include_router(staff.router)
-app.include_router(gallery.router)
-app.include_router(content.router)
-app.include_router(public.router)
-app.include_router(bookings_dashboard.router)
-app.include_router(chat.router)
+def create_app(settings: Settings) -> FastAPI:
+    # Without an OpenAPI file, FastAPI also turns off /docs and /redoc.
+    app = FastAPI(
+        title="Ceylon Bellezza API",
+        openapi_url="/openapi.json" if settings.enable_api_docs else None,
+    )
 
-register_admin(app)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[settings.frontend_url],
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    app.include_router(leads.router)
+    app.include_router(auth.router)
+    app.include_router(salons.router)
+    app.include_router(services.router)
+    app.include_router(staff.router)
+    app.include_router(gallery.router)
+    app.include_router(content.router)
+    app.include_router(public.router)
+    app.include_router(bookings_dashboard.router)
+    app.include_router(chat.router)
+
+    # Must stay after the routers: the panel is mounted at /admin, and the API
+    # routes under /admin/salons and /admin/leads have to match first.
+    register_admin(app, settings)
+
+    @app.get("/health")
+    def health_check():
+        return {"status": "ok"}
+
+    return app
 
 
-@app.get("/health")
-def health_check():
-    return {"status": "ok"}
+app = create_app(settings)
