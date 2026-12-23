@@ -99,6 +99,18 @@ cd backend && pytest
 cd frontend && npm run lint && npm run build
 ```
 
+The backend tests need their own PostgreSQL database, because they **delete every
+table** in it after each test. Create one and set `TEST_DATABASE_URL` in `backend/.env`:
+
+```bash
+createdb ceylon_bellezza_test
+# TEST_DATABASE_URL=postgresql://user:password@localhost:5432/ceylon_bellezza_test
+```
+
+`pytest` stops before connecting if `TEST_DATABASE_URL` is empty, if the database name
+does not have `test` as a separate word (`ceylon_bellezza_test` works, `latest` does
+not), or if it is the same database as `DATABASE_URL`.
+
 ## Images
 
 Photos used by the site are stored in `frontend/public/images/stock/`, with licence

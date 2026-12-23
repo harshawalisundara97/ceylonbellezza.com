@@ -11,8 +11,10 @@ from sqlalchemy.orm import sessionmaker
 from app.config import settings
 from app.database import Base, get_db
 from app.main import app
+from tests.database_guard import safe_test_database_url
 
-test_engine = create_engine(settings.test_database_url or settings.database_url)
+# Must stay before create_engine: db_session drops every table in this database.
+test_engine = create_engine(safe_test_database_url(settings.test_database_url, settings.database_url))
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
 
 
