@@ -32,7 +32,7 @@ Requirements: Python 3.11, Node 20, PostgreSQL.
 ```bash
 cd backend
 python -m venv .venv && .venv/bin/pip install -r requirements.txt
-cp .env.example .env   # then set DATABASE_URL and JWT_SECRET_KEY
+cp .env.example .env   # then set DATABASE_URL and JWT_SECRET_KEY (32 random characters or more)
 .venv/bin/alembic upgrade head
 .venv/bin/uvicorn app.main:app --reload --port 8000
 ```

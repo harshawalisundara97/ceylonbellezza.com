@@ -70,7 +70,7 @@ Payment stays at the salon, so nothing changes at the till.
 ## Technologies actually used
 
 - **Backend:** Python 3.11, FastAPI, SQLAlchemy 2, Alembic, PostgreSQL, Pydantic 2,
-  python-jose (JWT), passlib/bcrypt, Resend (email), Google Maps geocoding,
+  PyJWT, bcrypt, Resend (email), Google Maps geocoding,
   Anthropic API (chat), pytest
 - **Frontend:** Next.js 14 App Router, React 18, TypeScript, Tailwind CSS 3,
   framer-motion, lucide-react; Cormorant Garamond, DM Sans and DM Mono

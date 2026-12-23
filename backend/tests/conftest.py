@@ -1,7 +1,7 @@
 import os
 
 os.environ.setdefault("DATABASE_URL", "postgresql://ceylon:ceylon@localhost:5432/ceylon_bellezza")
-os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key")
+os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-only-used-by-the-tests")
 
 import pytest
 from fastapi.testclient import TestClient
