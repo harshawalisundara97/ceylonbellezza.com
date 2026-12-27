@@ -1,3 +1,4 @@
+import { apiErrorMessage } from "./apiError";
 import { getToken, clearToken } from "./adminAuth";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -30,16 +31,7 @@ export async function adminFetch<T>(path: string, options: RequestInit = {}): Pr
   }
 
   if (!response.ok) {
-    const body = await response.json().catch(() => ({ detail: response.statusText }));
-    let message: string;
-    if (Array.isArray(body.detail)) {
-      message = body.detail.map((entry: any) => (entry && entry.msg) ? entry.msg : String(entry)).join("; ");
-    } else if (typeof body.detail === "string") {
-      message = body.detail;
-    } else {
-      message = "Request failed";
-    }
-    throw new AdminApiError(response.status, message);
+    throw new AdminApiError(response.status, await apiErrorMessage(response, "Request failed"));
   }
 
   if (response.status === 204) {

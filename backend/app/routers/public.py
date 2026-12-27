@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.booking_rules import SlotUnavailable, ensure_staff_free, lock_salon
+from app.booking_rules import InvalidTime, SlotUnavailable, ensure_sensible_time, ensure_staff_free, lock_salon
 from app.database import get_db
 from app.models import Booking, ContentBlock, GalleryItem, Salon, Service, Staff
 from app.schemas.public import (
@@ -85,6 +85,11 @@ def create_booking(slug: str, payload: BookingCreateRequest, db: Session = Depen
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Staff member does not belong to this salon"
             )
+
+    try:
+        ensure_sensible_time(payload.scheduled_at)
+    except InvalidTime as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
 
     ends_at = payload.scheduled_at + timedelta(minutes=service.duration_minutes)
     if payload.staff_id is not None:

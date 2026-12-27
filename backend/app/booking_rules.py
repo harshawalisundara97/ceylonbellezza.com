@@ -4,15 +4,33 @@ Every route that creates, moves or reopens a booking goes through here.
 """
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
 from app.models import Booking, Salon
 
 
+# How far ahead clients can book.
+BOOKING_HORIZON_DAYS = 90
+
+
+class InvalidTime(Exception):
+    """The requested time can never be booked. The message is safe to show to clients."""
+
+
 class SlotUnavailable(Exception):
     """The requested time cannot be booked. The message is safe to show to clients."""
+
+
+def ensure_sensible_time(starts_at: datetime, now: datetime | None = None) -> None:
+    now = now or datetime.now(timezone.utc)
+    if starts_at <= now:
+        raise InvalidTime("That time has already passed. Please choose a later one.")
+    if starts_at > now + timedelta(days=BOOKING_HORIZON_DAYS):
+        raise InvalidTime(f"You can book up to {BOOKING_HORIZON_DAYS} days ahead.")
+    if starts_at.second or starts_at.microsecond:
+        raise InvalidTime("Appointments start on a whole minute.")
 
 
 def lock_salon(db: Session, salon_id: uuid.UUID) -> None:

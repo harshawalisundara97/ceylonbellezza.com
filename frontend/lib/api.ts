@@ -1,3 +1,4 @@
+import { apiErrorMessage } from "./apiError";
 import { Booking, BookingCreatePayload, LeadCreatePayload, SalonDetail, SalonSummary } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -28,8 +29,7 @@ export async function createBooking(slug: string, payload: BookingCreatePayload)
     body: JSON.stringify(payload),
   });
   if (!response.ok) {
-    const body = await response.json().catch(() => null);
-    throw new Error(body?.detail ?? `Booking failed: ${response.status}`);
+    throw new Error(await apiErrorMessage(response, "We couldn't send your booking. Please try again."));
   }
   return response.json();
 }
@@ -41,7 +41,6 @@ export async function createLead(payload: LeadCreatePayload): Promise<void> {
     body: JSON.stringify(payload),
   });
   if (!response.ok) {
-    const body = await response.json().catch(() => null);
-    throw new Error(body?.detail ?? `Submission failed: ${response.status}`);
+    throw new Error(await apiErrorMessage(response, "We couldn't send your details. Please try again."));
   }
 }

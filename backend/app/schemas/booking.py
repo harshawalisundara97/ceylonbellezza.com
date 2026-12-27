@@ -3,7 +3,9 @@ from datetime import datetime
 from enum import Enum
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import AwareDatetime, BaseModel, EmailStr
+
+from app.schemas.fields import Phone, line
 
 
 class Gender(str, Enum):
@@ -19,10 +21,10 @@ BookingStatus = Literal["pending", "confirmed", "completed", "cancelled"]
 class BookingCreateRequest(BaseModel):
     service_id: uuid.UUID
     staff_id: uuid.UUID | None = None
-    scheduled_at: datetime
-    customer_name: str
-    customer_phone: str
-    customer_email: str
+    scheduled_at: AwareDatetime
+    customer_name: line(150)
+    customer_phone: Phone
+    customer_email: EmailStr
     gender: Gender
 
 

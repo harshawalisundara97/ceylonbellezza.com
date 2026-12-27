@@ -14,7 +14,7 @@ def _salon_with_service(db_session, slug="salon-1"):
 
 
 def _future_time():
-    return (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+    return (datetime.now(timezone.utc) + timedelta(days=1)).replace(second=0, microsecond=0).isoformat()
 
 
 def _valid_payload(service_id, staff_id=None):
