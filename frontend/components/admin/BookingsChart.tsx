@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDate } from "@/lib/salonTime";
 import { useState } from "react";
 import { cn } from "@/components/ui/cn";
 
@@ -62,7 +63,7 @@ export default function BookingsChart({ days }: { days: DayCount[] }) {
                   onFocus={() => setHover(i)}
                   onBlur={() => setHover(null)}
                   tabIndex={0}
-                  aria-label={`${d.date.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}: ${d.count} bookings${d.future ? " scheduled" : ""}`}
+                  aria-label={`${formatDate(d.date, { weekday: "short", day: "numeric", month: "short" })}: ${d.count} bookings${d.future ? " scheduled" : ""}`}
                 >
                   {hover === i && <div className="absolute inset-y-0 -inset-x-px rounded-sm bg-ink/[0.04]" aria-hidden />}
                   <div
@@ -93,7 +94,7 @@ export default function BookingsChart({ days }: { days: DayCount[] }) {
               role="tooltip"
             >
               <p className="whitespace-nowrap font-medium text-ink">
-                {hovered.date.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}
+                {formatDate(hovered.date, { weekday: "short", day: "numeric", month: "short" })}
                 {hovered.today && " · Today"}
               </p>
               <p className="whitespace-nowrap text-taupe">
@@ -105,7 +106,7 @@ export default function BookingsChart({ days }: { days: DayCount[] }) {
       </div>
       {/* x-axis: first day, today, last day */}
       <div className="relative ml-9 mt-2 h-4 font-mono text-[10px] text-taupe">
-        <span className="absolute left-0">{days[0]?.date.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
+        <span className="absolute left-0">{days[0] && formatDate(days[0].date, { day: "numeric", month: "short" })}</span>
         {todayIndex > 1 && todayIndex < days.length - 2 && (
           <span
             className="absolute -translate-x-1/2 font-sans font-medium text-ink"
@@ -114,7 +115,7 @@ export default function BookingsChart({ days }: { days: DayCount[] }) {
             Today
           </span>
         )}
-        <span className="absolute right-0">{days[days.length - 1]?.date.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
+        <span className="absolute right-0">{days.length > 0 && formatDate(days[days.length - 1].date, { day: "numeric", month: "short" })}</span>
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 from app.auth.security import create_access_token
+from app.localtime import SALON_TZ
 from app.models import Booking, Salon, Service, Staff
 
 
@@ -165,7 +166,10 @@ def test_list_bookings_to_date_excludes_later_days(client, db_session):
 
     response = client.get(
         "/dashboard/bookings",
-        params={"from_date": target_day.date().isoformat(), "to_date": target_day.date().isoformat()},
+        params={
+            "from_date": target_day.astimezone(SALON_TZ).date().isoformat(),
+            "to_date": target_day.astimezone(SALON_TZ).date().isoformat(),
+        },
         headers={"Authorization": f"Bearer {token}"},
     )
 

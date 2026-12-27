@@ -1,4 +1,5 @@
 import { adminFetch } from "./adminApi";
+import { addDays, startOfDay, toIsoDate } from "./salonTime";
 
 export type BookingStatus = "pending" | "confirmed" | "completed" | "cancelled";
 
@@ -39,37 +40,6 @@ export interface AdminService {
 }
 
 export const BOOKING_STATUSES: BookingStatus[] = ["pending", "confirmed", "completed", "cancelled"];
-
-/** Local calendar date as YYYY-MM-DD (the backend treats dates as whole local days). */
-export function toIsoDate(d: Date): string {
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${d.getFullYear()}-${month}-${day}`;
-}
-
-export function addDays(d: Date, days: number): Date {
-  const next = new Date(d);
-  next.setDate(next.getDate() + days);
-  return next;
-}
-
-export function startOfDay(d: Date): Date {
-  const next = new Date(d);
-  next.setHours(0, 0, 0, 0);
-  return next;
-}
-
-export function isSameDay(a: Date, b: Date): boolean {
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-}
-
-export function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-}
-
-export function formatDate(iso: string | Date, opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" }): string {
-  return new Date(iso).toLocaleDateString("en-GB", opts);
-}
 
 export function fetchBookings(from: Date, to: Date, status?: string): Promise<DashboardBooking[]> {
   const params = new URLSearchParams({ from_date: toIsoDate(from), to_date: toIsoDate(to) });
@@ -146,11 +116,6 @@ export interface Availability {
   day_of_week: number; // 0 = Monday
   start_time: string;
   end_time: string;
-}
-
-/** JS getDay() is 0 = Sunday; the backend uses 0 = Monday. */
-export function backendWeekday(d: Date): number {
-  return (d.getDay() + 6) % 7;
 }
 
 export function clientKey(booking: Pick<DashboardBooking, "customer_email" | "customer_phone">): string {

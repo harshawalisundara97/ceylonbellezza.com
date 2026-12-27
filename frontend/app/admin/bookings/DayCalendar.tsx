@@ -3,14 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import Avatar from "@/components/ui/Avatar";
 import { cn } from "@/components/ui/cn";
-import {
-  Availability,
-  DashboardBooking,
-  StaffMember,
-  backendWeekday,
-  formatTime,
-  isSameDay,
-} from "@/lib/adminData";
+import { Availability, DashboardBooking, StaffMember } from "@/lib/adminData";
+import { weekday, formatTime, isSameDay, minutesOfDay } from "@/lib/salonTime";
 
 const PX_PER_HOUR = 72;
 const DEFAULT_START = 8;
@@ -22,11 +16,6 @@ const BLOCK_TONE: Record<DashboardBooking["status"], string> = {
   completed: "border-l-success bg-success-light/90 hover:bg-success-light text-ink",
   cancelled: "border-l-danger/60 bg-card text-taupe line-through decoration-taupe/50 hover:bg-danger-light/40",
 };
-
-function minutesOfDay(iso: string): number {
-  const d = new Date(iso);
-  return d.getHours() * 60 + d.getMinutes();
-}
 
 function hhmmToMinutes(value: string): number {
   const [h, m] = value.split(":").map(Number);
@@ -56,7 +45,7 @@ export default function DayCalendar({ date, bookings, staff, availability, onSel
     let start = DEFAULT_START;
     let end = DEFAULT_END;
     for (const b of bookings) {
-      const startMin = minutesOfDay(b.scheduled_at);
+      const startMin = minutesOfDay(new Date(b.scheduled_at));
       const endMin = startMin + b.duration_minutes;
       start = Math.min(start, Math.floor(startMin / 60));
       end = Math.max(end, Math.ceil(endMin / 60));
@@ -75,15 +64,16 @@ export default function DayCalendar({ date, bookings, staff, availability, onSel
       name: s.name,
       photo: s.photo_url,
       bookings: bookings.filter((b) => b.staff_id === s.id),
-      hours: (availability.get(s.id) ?? []).filter((a) => a.day_of_week === backendWeekday(date)),
+      hours: (availability.get(s.id) ?? []).filter((a) => a.day_of_week === weekday(date)),
     })),
   ];
   if (unassigned.length > 0) {
     columns.push({ id: "__unassigned__", name: "Any stylist", photo: null, bookings: unassigned });
   }
 
-  const showNow = isSameDay(now, date) && now.getHours() >= startHour && now.getHours() < endHour;
-  const nowTop = toPx(now.getHours() * 60 + now.getMinutes());
+  const nowMinutes = minutesOfDay(now);
+  const showNow = isSameDay(now, date) && nowMinutes >= startHour * 60 && nowMinutes < endHour * 60;
+  const nowTop = toPx(nowMinutes);
 
   return (
     <div className="overflow-hidden rounded-lg border border-line/80 bg-card shadow-xs">
@@ -148,7 +138,7 @@ export default function DayCalendar({ date, bookings, staff, availability, onSel
                   ))}
 
                   {column.bookings.map((booking) => {
-                    const startMin = minutesOfDay(booking.scheduled_at);
+                    const startMin = minutesOfDay(new Date(booking.scheduled_at));
                     const duration = booking.duration_minutes;
                     const top = toPx(startMin);
                     const height = Math.max(26, (duration / 60) * PX_PER_HOUR - 3);

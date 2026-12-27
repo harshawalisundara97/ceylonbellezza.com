@@ -11,7 +11,8 @@ import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { adminFetch, AdminApiError } from "@/lib/adminApi";
 import { useToast } from "@/components/ui/Toast";
 import { formatCurrency } from "@/lib/format";
-import { BookingStatus, DashboardBooking, clientKey, formatDate, formatTime } from "@/lib/adminData";
+import { BookingStatus, DashboardBooking, clientKey } from "@/lib/adminData";
+import { formatDate, formatTime } from "@/lib/salonTime";
 
 interface BookingDetailModalProps {
   booking: DashboardBooking | null;
@@ -66,7 +67,6 @@ export default function BookingDetailModal({ booking, onClose, onStatusChanged }
   }
 
   const status = booking?.status;
-  const end = booking ? new Date(booking.ends_at) : null;
 
   const footer = booking && (
     <>
@@ -127,7 +127,7 @@ export default function BookingDetailModal({ booking, onClose, onStatusChanged }
                 <span className="font-medium">{formatDate(booking.scheduled_at, { weekday: "long", day: "numeric", month: "long" })}</span>
                 <span className="ml-2 font-mono text-[13px] text-taupe">
                   {formatTime(booking.scheduled_at)}
-                  {end && `–${end.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`}
+                  –{formatTime(booking.ends_at)}
                 </span>
               </DetailRow>
               <DetailRow icon={Scissors} label="Service">

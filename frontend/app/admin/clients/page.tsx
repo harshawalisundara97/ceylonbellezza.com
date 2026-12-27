@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarClock, Contact, Mail, Phone, Repeat, Wallet, XCircle, ChevronLeft } from "lucide-react";
 import { adminFetch, AdminApiError } from "@/lib/adminApi";
-import { ClientSummary, DashboardBooking, deriveClients, fetchBookingHistory, formatDate, formatTime } from "@/lib/adminData";
+import { ClientSummary, DashboardBooking, deriveClients, fetchBookingHistory } from "@/lib/adminData";
+import { formatDate, formatTime } from "@/lib/salonTime";
 import { formatCurrency } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeading";
 import SearchInput from "@/components/ui/SearchInput";
@@ -202,18 +203,17 @@ export default function ClientsPage() {
                   <p className="text-[13px] text-taupe">Newest first · select a booking to manage it</p>
                   <ul className="mt-4 divide-y divide-hairline rounded-md border border-line/70">
                     {[...active.bookings].reverse().map((b) => {
-                      const d = new Date(b.scheduled_at);
                       return (
                         <li key={b.id}>
                           <button type="button" onClick={() => setSelectedBooking(b)} className="flex w-full items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-surface/60">
                             <span className="flex w-12 shrink-0 flex-col items-center rounded-sm border border-line/70 bg-card py-1 text-center leading-none">
-                              <span className="text-2xs font-semibold uppercase tracking-wider text-champagne">{d.toLocaleDateString("en-GB", { month: "short" })}</span>
-                              <span className="mt-0.5 font-serif text-xl font-semibold text-ink">{d.getDate()}</span>
+                              <span className="text-2xs font-semibold uppercase tracking-wider text-champagne">{formatDate(b.scheduled_at, { month: "short" })}</span>
+                              <span className="mt-0.5 font-serif text-xl font-semibold text-ink">{formatDate(b.scheduled_at, { day: "numeric" })}</span>
                             </span>
                             <span className="min-w-0 flex-1">
                               <span className="block truncate text-sm font-medium text-ink">{b.service_name}</span>
                               <span className="block truncate text-xs text-taupe">
-                                <span className="font-mono">{formatTime(b.scheduled_at)}</span> · {d.getFullYear()} · {b.staff_name ?? "Any stylist"}
+                                <span className="font-mono">{formatTime(b.scheduled_at)}</span> · {formatDate(b.scheduled_at, { year: "numeric" })} · {b.staff_name ?? "Any stylist"}
                                 {` · ${formatCurrency(b.price)}`}
                               </span>
                             </span>

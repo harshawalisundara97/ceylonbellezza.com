@@ -18,17 +18,8 @@ import {
   FileText,
 } from "lucide-react";
 import { adminFetch, AdminApiError } from "@/lib/adminApi";
-import {
-  AdminService,
-  DashboardBooking,
-  StaffMember,
-  addDays,
-  fetchBookingHistory,
-  formatTime,
-  isSameDay,
-  sortByTime,
-  startOfDay,
-} from "@/lib/adminData";
+import { AdminService, DashboardBooking, StaffMember, fetchBookingHistory, sortByTime } from "@/lib/adminData";
+import { addDays, formatTime, isSameDay, startOfDay, formatDate, minutesOfDay } from "@/lib/salonTime";
 import { formatCurrency } from "@/lib/format";
 import { useAdminSalon } from "@/components/admin/AdminSalonContext";
 import BookingsChart, { DayCount } from "@/components/admin/BookingsChart";
@@ -44,7 +35,7 @@ import EmptyState from "@/components/ui/EmptyState";
 import { useToast } from "@/components/ui/Toast";
 
 function greeting(d: Date) {
-  const h = d.getHours();
+  const h = Math.floor(minutesOfDay(d) / 60);
   if (h < 12) return "Good morning";
   if (h < 17) return "Good afternoon";
   return "Good evening";
@@ -162,7 +153,7 @@ export default function AdminDashboardPage() {
     }
   }
 
-  const dateLine = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const dateLine = formatDate(now, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const isNewSalon = !loading && !error && bookings.length === 0;
 
   return (
@@ -319,7 +310,7 @@ export default function AdminDashboardPage() {
                             <span className="min-w-0">
                               <span className="block truncate text-sm font-medium text-ink hover:text-accent">{b.customer_name}</span>
                               <span className="block truncate text-xs text-taupe">
-                                {new Date(b.scheduled_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })} ·{" "}
+                                {formatDate(b.scheduled_at, { weekday: "short", day: "numeric", month: "short" })} ·{" "}
                                 <span className="font-mono">{formatTime(b.scheduled_at)}</span> · {b.service_name}
                               </span>
                             </span>

@@ -3,19 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, List, CalendarX2, Check, CheckCheck } from "lucide-react";
 import { adminFetch, AdminApiError } from "@/lib/adminApi";
-import {
-  Availability,
-  DashboardBooking,
-  StaffMember,
-  addDays,
-  fetchBookings,
-  formatDate,
-  formatTime,
-  isSameDay,
-  sortByTime,
-  startOfDay,
-  toIsoDate,
-} from "@/lib/adminData";
+import { Availability, DashboardBooking, StaffMember, fetchBookings, sortByTime } from "@/lib/adminData";
+import { addDays, formatDate, formatTime, isSameDay, startOfDay, toIsoDate, fromIsoDate } from "@/lib/salonTime";
 import { PageHeader } from "@/components/ui/PageHeading";
 import Button from "@/components/ui/Button";
 import SegmentedControl from "@/components/ui/SegmentedControl";
@@ -82,14 +71,7 @@ export default function BookingsPage() {
     setLoading(true);
     setError(null);
     try {
-      // The API filters by UTC day; pad by a day either side and filter by local day here.
-      const data = await fetchBookings(addDays(selectedDate, -1), addDays(rangeEnd, 1));
-      const start = selectedDate.getTime();
-      const end = addDays(rangeEnd, 1).getTime();
-      setBookings(data.filter((b) => {
-        const t = new Date(b.scheduled_at).getTime();
-        return t >= start && t < end;
-      }));
+      setBookings(await fetchBookings(selectedDate, rangeEnd));
     } catch (err) {
       setError(err instanceof AdminApiError ? err.message : "Couldn't load bookings. Check your connection and try again.");
     } finally {
@@ -186,8 +168,7 @@ export default function BookingsPage() {
               value={toIsoDate(selectedDate)}
               onChange={(e) => {
                 if (!e.target.value) return;
-                const [y, m, d] = e.target.value.split("-").map(Number);
-                setSelectedDate(new Date(y, m - 1, d));
+                setSelectedDate(fromIsoDate(e.target.value));
               }}
               className="h-10 rounded-sm border border-line bg-card px-2.5 font-mono text-[13px] text-ink focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/10"
             />
@@ -278,7 +259,7 @@ export default function BookingsPage() {
             <section key={day}>
               <h2 className="mb-2 flex items-baseline gap-3 px-1">
                 <span className="font-serif text-xl font-semibold text-ink">
-                  {formatDate(new Date(`${day}T00:00:00`), { weekday: "long", day: "numeric", month: "long" })}
+                  {formatDate(fromIsoDate(day), { weekday: "long", day: "numeric", month: "long" })}
                 </span>
                 <span className="text-xs text-taupe">
                   {items.length} {items.length === 1 ? "booking" : "bookings"}

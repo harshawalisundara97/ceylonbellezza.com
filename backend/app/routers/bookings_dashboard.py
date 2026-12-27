@@ -1,9 +1,10 @@
 import uuid
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app import localtime
 from app.auth.dependencies import get_current_salon_admin
 from app.booking_rules import SlotUnavailable, ensure_staff_free, lock_salon
 from app.database import get_db
@@ -21,8 +22,7 @@ def list_bookings(
     admin: dict = Depends(get_current_salon_admin),
     db: Session = Depends(get_db),
 ):
-    effective_from = from_date or date.today()
-    start = datetime.combine(effective_from, time.min, tzinfo=timezone.utc)
+    start = localtime.day_start(from_date or localtime.today())
 
     query = (
         db.query(Booking, Service.name, Staff.name)
@@ -36,7 +36,7 @@ def list_bookings(
     if to_date is not None:
         # to_date is inclusive of the whole calendar day, so the exclusive
         # upper bound is midnight of the day *after* to_date.
-        end = datetime.combine(to_date, time.min, tzinfo=timezone.utc) + timedelta(days=1)
+        end = localtime.day_start(to_date) + timedelta(days=1)
         query = query.filter(Booking.scheduled_at < end)
     if status is not None:
         query = query.filter(Booking.status == status)

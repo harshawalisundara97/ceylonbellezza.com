@@ -3,19 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarClock, Clock3, Pencil, Plus, Trash2, UserRound, UsersRound, CheckCheck } from "lucide-react";
 import { adminFetch, AdminApiError } from "@/lib/adminApi";
-import {
-  AdminService,
-  Availability,
-  DashboardBooking,
-  StaffMember,
-  addDays,
-  backendWeekday,
-  fetchBookingHistory,
-  formatDate,
-  formatTime,
-  sortByTime,
-  startOfDay,
-} from "@/lib/adminData";
+import { AdminService, Availability, DashboardBooking, StaffMember, fetchBookingHistory, sortByTime } from "@/lib/adminData";
+import { addDays, weekday, formatDate, formatTime, startOfDay } from "@/lib/salonTime";
 import { PageHeader } from "@/components/ui/PageHeading";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
@@ -173,7 +162,7 @@ export default function StaffPage() {
   const serviceById = useMemo(() => new Map(services.map((s) => [s.id, s])), [services]);
   const profileStats = profile ? statsFor(profile.id) : null;
   const profileHours = profile ? (hours.get(profile.id) ?? []).slice().sort((a, b) => a.day_of_week - b.day_of_week) : [];
-  const todayIdx = backendWeekday(new Date());
+  const todayIdx = weekday(new Date());
 
   return (
     <div className="space-y-6">
