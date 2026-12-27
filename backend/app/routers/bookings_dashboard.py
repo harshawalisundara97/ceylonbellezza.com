@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_current_salon_admin
+from app.booking_rules import SlotUnavailable, ensure_staff_free, lock_salon
 from app.database import get_db
 from app.models import Booking, Service, Staff
 from app.schemas.booking import BookingRead, BookingStatus, BookingStatusUpdateRequest, DashboardBookingRead
@@ -67,6 +68,15 @@ def update_booking_status(
     db: Session = Depends(get_db),
 ):
     booking = _get_owned_booking(booking_id, admin, db)
+    if payload.status != "cancelled":
+        # Refresh inside the lock: another request may have cancelled it since it was loaded.
+        lock_salon(db, booking.salon_id)
+        db.refresh(booking)
+        if booking.status == "cancelled" and booking.staff_id is not None:
+            try:
+                ensure_staff_free(db, booking.staff_id, booking.scheduled_at, booking.ends_at, booking.id)
+            except SlotUnavailable as exc:
+                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     booking.status = payload.status
     db.commit()
     db.refresh(booking)

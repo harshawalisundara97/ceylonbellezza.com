@@ -119,10 +119,10 @@ def add_bookings(db, salon: Salon, staff: list[Staff], rng: random.Random) -> in
     regulars = clients[:5]
     today = datetime.now(LOCAL_TZ).date()
     now = datetime.now(timezone.utc)
-    taken: set[tuple] = {
-        (b.staff_id, b.scheduled_at)
+    taken: list[tuple] = [
+        (b.staff_id, b.scheduled_at, b.ends_at)
         for b in db.scalars(select(Booking).where(Booking.salon_id == salon.id)).all()
-    }
+    ]
     created = 0
 
     for offset in range(-60, 15):
@@ -134,9 +134,12 @@ def add_bookings(db, salon: Salon, staff: list[Staff], rng: random.Random) -> in
             member = rng.choice(staff) if staff and rng.random() > 0.15 else None
             local_start = datetime.combine(day, time(rng.randint(9, 16), rng.choice([0, 30])), LOCAL_TZ)
             scheduled = local_start.astimezone(timezone.utc)
-            if (member.id if member else None, scheduled) in taken:
+            service = rng.choice(services)
+            ends_at = scheduled + timedelta(minutes=service.duration_minutes)
+            member_id = member.id if member else None
+            if any(who == member_id and start < ends_at and end > scheduled for who, start, end in taken):
                 continue
-            taken.add((member.id if member else None, scheduled))
+            taken.append((member_id, scheduled, ends_at))
 
             if scheduled < now:
                 status = rng.choices(["completed", "cancelled"], weights=[88, 12])[0]
@@ -149,13 +152,14 @@ def add_bookings(db, salon: Salon, staff: list[Staff], rng: random.Random) -> in
             db.add(
                 Booking(
                     salon_id=salon.id,
-                    service_id=rng.choice(services).id,
+                    service_id=service.id,
                     staff_id=member.id if member else None,
                     customer_name=client["name"],
                     customer_phone=client["phone"],
                     customer_email=client["email"],
                     gender=client["gender"],
                     scheduled_at=scheduled,
+                    ends_at=ends_at,
                     status=status,
                 )
             )

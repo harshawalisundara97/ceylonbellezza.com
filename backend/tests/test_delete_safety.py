@@ -35,6 +35,7 @@ def _book(db_session, salon, service, staff):
         customer_email="demo@example.com",
         gender="female",
         scheduled_at=datetime.now(timezone.utc) + timedelta(days=1),
+        ends_at=datetime.now(timezone.utc) + timedelta(days=1, minutes=30),
     )
     db_session.add(booking)
     db_session.commit()

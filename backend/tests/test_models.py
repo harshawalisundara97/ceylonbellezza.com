@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from sqlalchemy.exc import IntegrityError
@@ -69,6 +69,7 @@ def test_booking_unique_constraint_prevents_double_booking(db_session):
         customer_email="alice@example.com",
         gender="female",
         scheduled_at=scheduled_at,
+        ends_at=scheduled_at + timedelta(minutes=30),
     )
     db_session.add(booking_one)
     db_session.commit()
@@ -82,6 +83,7 @@ def test_booking_unique_constraint_prevents_double_booking(db_session):
         customer_email="bob@example.com",
         gender="male",
         scheduled_at=scheduled_at,
+        ends_at=scheduled_at + timedelta(minutes=30),
     )
     db_session.add(booking_two)
     with pytest.raises(IntegrityError):

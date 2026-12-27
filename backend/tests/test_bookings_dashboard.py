@@ -30,6 +30,7 @@ def _booking(salon, service, staff, when, gender="female"):
         customer_email="jane@example.com",
         gender=gender,
         scheduled_at=when,
+        ends_at=when + timedelta(minutes=service.duration_minutes),
         status="pending",
     )
 

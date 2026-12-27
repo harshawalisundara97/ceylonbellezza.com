@@ -1,8 +1,10 @@
+from datetime import timedelta
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.booking_rules import SlotUnavailable, ensure_staff_free, lock_salon
 from app.database import get_db
 from app.models import Booking, ContentBlock, GalleryItem, Salon, Service, Staff
 from app.schemas.public import (
@@ -84,6 +86,14 @@ def create_booking(slug: str, payload: BookingCreateRequest, db: Session = Depen
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Staff member does not belong to this salon"
             )
 
+    ends_at = payload.scheduled_at + timedelta(minutes=service.duration_minutes)
+    if payload.staff_id is not None:
+        lock_salon(db, salon.id)
+        try:
+            ensure_staff_free(db, payload.staff_id, payload.scheduled_at, ends_at)
+        except SlotUnavailable as exc:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+
     booking = Booking(
         salon_id=salon.id,
         service_id=payload.service_id,
@@ -93,15 +103,10 @@ def create_booking(slug: str, payload: BookingCreateRequest, db: Session = Depen
         customer_email=payload.customer_email,
         gender=payload.gender.value,
         scheduled_at=payload.scheduled_at,
+        ends_at=ends_at,
         status="pending",
     )
     db.add(booking)
-    try:
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail="This staff member is already booked at that time"
-        )
+    db.commit()
     db.refresh(booking)
     return booking
