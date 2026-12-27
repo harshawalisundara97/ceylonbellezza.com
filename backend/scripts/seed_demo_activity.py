@@ -160,6 +160,7 @@ def add_bookings(db, salon: Salon, staff: list[Staff], rng: random.Random) -> in
                     gender=client["gender"],
                     scheduled_at=scheduled,
                     ends_at=ends_at,
+                    price=service.price,
                     status=status,
                 )
             )

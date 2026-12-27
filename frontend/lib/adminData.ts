@@ -12,6 +12,11 @@ export interface DashboardBooking {
   customer_email: string;
   gender: string;
   scheduled_at: string;
+  ends_at: string;
+  /** Length and price as booked, not as the service is now. */
+  duration_minutes: number;
+  price: number;
+  reference: string;
   status: BookingStatus;
   service_name: string;
   staff_name: string | null;
@@ -102,7 +107,7 @@ export interface ClientSummary {
  * Group bookings into clients. The platform has no customer accounts, so a
  * client is identified by email (falling back to phone).
  */
-export function deriveClients(bookings: DashboardBooking[], priceById: Map<string, number>): ClientSummary[] {
+export function deriveClients(bookings: DashboardBooking[]): ClientSummary[] {
   const now = Date.now();
   const groups = new Map<string, DashboardBooking[]>();
   for (const booking of bookings) {
@@ -129,7 +134,7 @@ export function deriveClients(bookings: DashboardBooking[], priceById: Map<strin
       lastVisit: past.length ? past[past.length - 1].scheduled_at : null,
       nextVisit: future.length ? future[0].scheduled_at : null,
       firstSeen: sorted[0].scheduled_at,
-      spend: past.reduce((sum, b) => sum + (priceById.get(b.service_id) ?? 0), 0),
+      spend: past.reduce((sum, b) => sum + b.price, 0),
     });
   }
   return clients.sort((a, b) => a.name.localeCompare(b.name));

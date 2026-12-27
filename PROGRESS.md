@@ -7,12 +7,12 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 | Status | In development. The live site is a demo, not ready for real clients |
 | Phase | 1. Booking reliability and data integrity |
 | Current task | None in progress |
-| Last completed task | CBZ-001: Prevent overlapping appointments |
-| Completed | 1 of 69 |
-| Remaining | 68 (11 of them blocked) |
-| Latest tests | 210 backend tests pass (27 December 2026) |
+| Last completed task | CBZ-002: Save price, duration and a reference on each booking |
+| Completed | 2 of 69 |
+| Remaining | 67 (11 of them blocked) |
+| Latest tests | 212 backend tests, site lint, types, build and smoke tests pass (27 December 2026) |
 | Latest commit | `git log -1` |
-| Next task | CBZ-002 |
+| Next task | CBZ-003 |
 
 ## How to resume
 

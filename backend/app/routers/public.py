@@ -104,6 +104,7 @@ def create_booking(slug: str, payload: BookingCreateRequest, db: Session = Depen
         gender=payload.gender.value,
         scheduled_at=payload.scheduled_at,
         ends_at=ends_at,
+        price=service.price,
         status="pending",
     )
     db.add(booking)

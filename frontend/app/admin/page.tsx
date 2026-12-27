@@ -103,7 +103,7 @@ export default function AdminDashboardPage() {
     const upcomingWeek = live.filter((b) => t(b) >= tomorrow.getTime() && t(b) < weekEnd.getTime() && (b.status === "pending" || b.status === "confirmed"));
     const pending = sortByTime(bookings.filter((b) => b.status === "pending" && t(b) >= today.getTime()));
     const completed30 = bookings.filter((b) => b.status === "completed" && t(b) >= monthAgo.getTime() && t(b) < tomorrow.getTime());
-    const value30 = completed30.reduce((sum, b) => sum + (serviceById.get(b.service_id)?.price ?? 0), 0);
+    const value30 = completed30.reduce((sum, b) => sum + b.price, 0);
     const recent30 = bookings.filter((b) => t(b) >= monthAgo.getTime() && t(b) < tomorrow.getTime());
     const statusMix = (["completed", "confirmed", "pending", "cancelled"] as const).map((s) => ({
       status: s,
@@ -144,7 +144,7 @@ export default function AdminDashboardPage() {
     const uniqueClients = new Set(recent30.map((b) => (b.customer_email || b.customer_phone).toLowerCase())).size;
 
     return { todays, nextUp, upcomingWeek, pending, completed30, value30, statusMix, recent30, days, topServices, teamLoad, uniqueClients };
-  }, [bookings, now, serviceById, staff]);
+  }, [bookings, now, staff]);
 
   function applyUpdate(updated: DashboardBooking) {
     setBookings((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
@@ -229,7 +229,7 @@ export default function AdminDashboardPage() {
               label="Service value · last 30 days"
               icon={Wallet}
               value={<span className="text-[2rem]">{formatCurrency(stats.value30)}</span>}
-              detail="Completed bookings at list price"
+              detail="Completed bookings at the price booked"
             />
           </div>
 
@@ -268,8 +268,7 @@ export default function AdminDashboardPage() {
                   ) : (
                     <ol className="relative max-h-[380px] overflow-y-auto px-5 pb-4 scrollbar-thin">
                       {stats.todays.map((b) => {
-                        const svc = serviceById.get(b.service_id);
-                        const past = new Date(b.scheduled_at).getTime() + (svc?.duration_minutes ?? 30) * 60_000 < now.getTime();
+                        const past = new Date(b.scheduled_at).getTime() + b.duration_minutes * 60_000 < now.getTime();
                         return (
                           <li key={b.id} className="relative flex gap-4 pb-1 last:pb-0">
                             <div className="flex w-12 shrink-0 flex-col items-end pt-3">
@@ -288,7 +287,7 @@ export default function AdminDashboardPage() {
                                 <span className="block truncate text-sm font-semibold text-ink">{b.customer_name}</span>
                                 <span className="block truncate text-[13px] text-taupe">
                                   {b.service_name}
-                                  {svc ? ` · ${svc.duration_minutes} min` : ""} · {b.staff_name ?? "Any stylist"}
+                                  {` · ${b.duration_minutes} min`} · {b.staff_name ?? "Any stylist"}
                                 </span>
                               </span>
                               <StatusBadge status={b.status} />
@@ -465,8 +464,6 @@ export default function AdminDashboardPage() {
 
       <BookingDetailModal
         booking={selected}
-        durationMinutes={selected ? serviceById.get(selected.service_id)?.duration_minutes : undefined}
-        price={selected ? serviceById.get(selected.service_id)?.price : undefined}
         onClose={() => setSelected(null)}
         onStatusChanged={applyUpdate}
       />

@@ -66,6 +66,10 @@ export interface Booking {
   customer_email: string;
   gender: string;
   scheduled_at: string;
+  ends_at: string;
+  duration_minutes: number;
+  price: number;
+  reference: string;
   status: string;
 }
 

@@ -36,6 +36,10 @@ class BookingRead(BaseModel):
     customer_email: str
     gender: str
     scheduled_at: datetime
+    ends_at: datetime
+    duration_minutes: int
+    price: float
+    reference: str
     status: BookingStatus
 
     model_config = {"from_attributes": True}

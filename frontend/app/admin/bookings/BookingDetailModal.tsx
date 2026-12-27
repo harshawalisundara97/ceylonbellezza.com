@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { CalendarClock, Check, CheckCheck, Clock3, Mail, Phone, Scissors, UserRound, XCircle, RotateCcw } from "lucide-react";
+import { CalendarClock, Check, CheckCheck, Clock3, Hash, Mail, Phone, Scissors, UserRound, XCircle, RotateCcw } from "lucide-react";
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
 import Avatar from "@/components/ui/Avatar";
@@ -15,8 +15,6 @@ import { BookingStatus, DashboardBooking, clientKey, formatDate, formatTime } fr
 
 interface BookingDetailModalProps {
   booking: DashboardBooking | null;
-  durationMinutes?: number;
-  price?: number;
   onClose: () => void;
   onStatusChanged: (updated: DashboardBooking) => void;
 }
@@ -46,7 +44,7 @@ function DetailRow({ icon: Icon, label, children }: { icon: typeof Clock3; label
   );
 }
 
-export default function BookingDetailModal({ booking, durationMinutes, price, onClose, onStatusChanged }: BookingDetailModalProps) {
+export default function BookingDetailModal({ booking, onClose, onStatusChanged }: BookingDetailModalProps) {
   const [updating, setUpdating] = useState<BookingStatus | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const { showToast } = useToast();
@@ -68,7 +66,7 @@ export default function BookingDetailModal({ booking, durationMinutes, price, on
   }
 
   const status = booking?.status;
-  const end = booking && durationMinutes ? new Date(new Date(booking.scheduled_at).getTime() + durationMinutes * 60_000) : null;
+  const end = booking ? new Date(booking.ends_at) : null;
 
   const footer = booking && (
     <>
@@ -134,16 +132,15 @@ export default function BookingDetailModal({ booking, durationMinutes, price, on
               </DetailRow>
               <DetailRow icon={Scissors} label="Service">
                 {booking.service_name}
-                {(durationMinutes || price !== undefined) && (
-                  <span className="ml-2 text-taupe">
-                    {durationMinutes ? `${durationMinutes} min` : ""}
-                    {durationMinutes && price !== undefined ? " · " : ""}
-                    {price !== undefined ? formatCurrency(price) : ""}
-                  </span>
-                )}
+                <span className="ml-2 text-taupe">
+                  {booking.duration_minutes} min · {formatCurrency(booking.price)}
+                </span>
               </DetailRow>
               <DetailRow icon={UserRound} label="With">
                 {booking.staff_name ?? <span className="text-taupe">Any available stylist</span>}
+              </DetailRow>
+              <DetailRow icon={Hash} label="Reference">
+                <span className="font-mono text-[13px]">{booking.reference}</span>
               </DetailRow>
               <DetailRow icon={Phone} label="Phone">
                 <a href={`tel:${booking.customer_phone.replace(/\s+/g, "")}`} className="font-mono text-[13px] hover:text-accent">

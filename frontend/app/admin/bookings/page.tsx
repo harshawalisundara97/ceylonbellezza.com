@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, List, CalendarX2, Check, CheckCheck } from "lucide-react";
 import { adminFetch, AdminApiError } from "@/lib/adminApi";
 import {
-  AdminService,
   Availability,
   DashboardBooking,
   StaffMember,
@@ -38,7 +37,7 @@ const LIST_DAYS = 7;
 
 function matchesSearch(b: DashboardBooking, q: string) {
   if (!q) return true;
-  const hay = `${b.customer_name} ${b.customer_phone} ${b.customer_email} ${b.service_name} ${b.staff_name ?? ""}`.toLowerCase();
+  const hay = `${b.customer_name} ${b.customer_phone} ${b.customer_email} ${b.reference} ${b.service_name} ${b.staff_name ?? ""}`.toLowerCase();
   return hay.includes(q.toLowerCase());
 }
 
@@ -49,7 +48,6 @@ export default function BookingsPage() {
   const [query, setQuery] = useState("");
   const [bookings, setBookings] = useState<DashboardBooking[]>([]);
   const [staff, setStaff] = useState<StaffMember[]>([]);
-  const [services, setServices] = useState<AdminService[]>([]);
   const [availability, setAvailability] = useState<Map<string, Availability[]>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -57,18 +55,14 @@ export default function BookingsPage() {
   const [quickUpdating, setQuickUpdating] = useState<string | null>(null);
   const { showToast } = useToast();
 
-  // Reference data (staff, services, working hours) loads once.
+  // Reference data (staff, working hours) loads once.
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const [staffData, serviceData] = await Promise.all([
-          adminFetch<StaffMember[]>("/dashboard/staff"),
-          adminFetch<AdminService[]>("/dashboard/services"),
-        ]);
+        const staffData = await adminFetch<StaffMember[]>("/dashboard/staff");
         if (cancelled) return;
         setStaff(staffData);
-        setServices(serviceData);
         const hours = await Promise.all(
           staffData.map((s) => adminFetch<Availability[]>(`/dashboard/staff/${s.id}/availability`).catch(() => [] as Availability[]))
         );
@@ -107,9 +101,6 @@ export default function BookingsPage() {
   useEffect(() => {
     load();
   }, [load]);
-
-  const serviceById = useMemo(() => new Map(services.map((s) => [s.id, s])), [services]);
-  const durationByService = useMemo(() => new Map(services.map((s) => [s.id, s.duration_minutes])), [services]);
 
   const searched = useMemo(() => bookings.filter((b) => matchesSearch(b, query)), [bookings, query]);
   const counts = useMemo(() => {
@@ -247,7 +238,6 @@ export default function BookingsPage() {
               date={selectedDate}
               bookings={visible}
               staff={staff}
-              durationByService={durationByService}
               availability={availability}
               onSelectBooking={setSelected}
             />
@@ -296,7 +286,6 @@ export default function BookingsPage() {
               </h2>
               <ul className="divide-y divide-hairline overflow-hidden rounded-lg border border-line/80 bg-card shadow-xs">
                 {items.map((b) => {
-                  const svc = serviceById.get(b.service_id);
                   return (
                     <li key={b.id} className="group flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-surface/50 sm:flex-row sm:items-center">
                       <button type="button" onClick={() => setSelected(b)} className="flex min-w-0 flex-1 items-center gap-4 text-left">
@@ -306,7 +295,7 @@ export default function BookingsPage() {
                           <span className="block truncate text-sm font-semibold text-ink group-hover:text-accent">{b.customer_name}</span>
                           <span className="block truncate text-[13px] text-taupe">
                             {b.service_name}
-                            {svc ? ` · ${svc.duration_minutes} min` : ""} · {b.staff_name ?? "Any stylist"}
+                            {` · ${b.duration_minutes} min`} · {b.staff_name ?? "Any stylist"}
                           </span>
                         </span>
                       </button>
@@ -334,8 +323,6 @@ export default function BookingsPage() {
 
       <BookingDetailModal
         booking={selected}
-        durationMinutes={selected ? serviceById.get(selected.service_id)?.duration_minutes : undefined}
-        price={selected ? serviceById.get(selected.service_id)?.price : undefined}
         onClose={() => setSelected(null)}
         onStatusChanged={applyUpdate}
       />

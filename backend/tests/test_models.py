@@ -70,6 +70,7 @@ def test_booking_unique_constraint_prevents_double_booking(db_session):
         gender="female",
         scheduled_at=scheduled_at,
         ends_at=scheduled_at + timedelta(minutes=30),
+        price=1500,
     )
     db_session.add(booking_one)
     db_session.commit()
@@ -84,6 +85,7 @@ def test_booking_unique_constraint_prevents_double_booking(db_session):
         gender="male",
         scheduled_at=scheduled_at,
         ends_at=scheduled_at + timedelta(minutes=30),
+        price=1500,
     )
     db_session.add(booking_two)
     with pytest.raises(IntegrityError):

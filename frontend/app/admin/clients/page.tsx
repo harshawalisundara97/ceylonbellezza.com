@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarClock, Contact, Mail, Phone, Repeat, Wallet, XCircle, ChevronLeft } from "lucide-react";
 import { adminFetch, AdminApiError } from "@/lib/adminApi";
-import { AdminService, ClientSummary, DashboardBooking, deriveClients, fetchBookingHistory, formatDate, formatTime } from "@/lib/adminData";
+import { ClientSummary, DashboardBooking, deriveClients, fetchBookingHistory, formatDate, formatTime } from "@/lib/adminData";
 import { formatCurrency } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeading";
 import SearchInput from "@/components/ui/SearchInput";
@@ -32,7 +32,6 @@ function ClientStat({ icon: Icon, label, value }: { icon: typeof Repeat; label: 
 
 export default function ClientsPage() {
   const [bookings, setBookings] = useState<DashboardBooking[]>([]);
-  const [services, setServices] = useState<AdminService[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -45,9 +44,8 @@ export default function ClientsPage() {
     setLoading(true);
     setError(null);
     try {
-      const [b, s] = await Promise.all([fetchBookingHistory(730, 365), adminFetch<AdminService[]>("/dashboard/services")]);
+      const b = await fetchBookingHistory(730, 365);
       setBookings(b);
-      setServices(s);
     } catch (err) {
       setError(err instanceof AdminApiError ? err.message : "Couldn't load clients. Check your connection and try again.");
     } finally {
@@ -61,9 +59,7 @@ export default function ClientsPage() {
     if (fromUrl) setActiveKey(fromUrl);
   }, [load]);
 
-  const serviceById = useMemo(() => new Map(services.map((s) => [s.id, s])), [services]);
-  const priceById = useMemo(() => new Map(services.map((s) => [s.id, s.price])), [services]);
-  const clients = useMemo(() => deriveClients(bookings, priceById), [bookings, priceById]);
+  const clients = useMemo(() => deriveClients(bookings), [bookings]);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -206,7 +202,6 @@ export default function ClientsPage() {
                   <p className="text-[13px] text-taupe">Newest first · select a booking to manage it</p>
                   <ul className="mt-4 divide-y divide-hairline rounded-md border border-line/70">
                     {[...active.bookings].reverse().map((b) => {
-                      const svc = serviceById.get(b.service_id);
                       const d = new Date(b.scheduled_at);
                       return (
                         <li key={b.id}>
@@ -219,7 +214,7 @@ export default function ClientsPage() {
                               <span className="block truncate text-sm font-medium text-ink">{b.service_name}</span>
                               <span className="block truncate text-xs text-taupe">
                                 <span className="font-mono">{formatTime(b.scheduled_at)}</span> · {d.getFullYear()} · {b.staff_name ?? "Any stylist"}
-                                {svc ? ` · ${formatCurrency(svc.price)}` : ""}
+                                {` · ${formatCurrency(b.price)}`}
                               </span>
                             </span>
                             <StatusBadge status={b.status} />
@@ -237,8 +232,6 @@ export default function ClientsPage() {
 
       <BookingDetailModal
         booking={selectedBooking}
-        durationMinutes={selectedBooking ? serviceById.get(selectedBooking.service_id)?.duration_minutes : undefined}
-        price={selectedBooking ? serviceById.get(selectedBooking.service_id)?.price : undefined}
         onClose={() => setSelectedBooking(null)}
         onStatusChanged={(u) => setBookings((prev) => prev.map((b) => (b.id === u.id ? u : b)))}
       />

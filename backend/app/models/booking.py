@@ -1,11 +1,20 @@
+import secrets
 import uuid
 from datetime import datetime
+from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, text
+from sqlalchemy import DateTime, ForeignKey, Index, Numeric, String, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+
+# No 0, 1, I, L, O or U: references are read out over the phone.
+REFERENCE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ"
+
+
+def new_reference() -> str:
+    return "CB-" + "".join(secrets.choice(REFERENCE_ALPHABET) for _ in range(8))
 
 
 class Booking(Base):
@@ -31,4 +40,12 @@ class Booking(Base):
     gender: Mapped[str] = mapped_column(String(20))
     scheduled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Copied from the service when booked, so later price changes don't rewrite history.
+    price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    # For people to quote. It is not a secret and must never grant access on its own.
+    reference: Mapped[str] = mapped_column(String(20), unique=True, index=True, default=new_reference)
     status: Mapped[str] = mapped_column(String(20), default="pending")
+
+    @property
+    def duration_minutes(self) -> int:
+        return round((self.ends_at - self.scheduled_at).total_seconds() / 60)

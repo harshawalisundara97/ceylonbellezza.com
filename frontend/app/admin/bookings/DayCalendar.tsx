@@ -37,16 +37,15 @@ interface DayCalendarProps {
   date: Date;
   bookings: DashboardBooking[];
   staff: StaffMember[];
-  durationByService: Map<string, number>;
   availability: Map<string, Availability[]>;
   onSelectBooking: (booking: DashboardBooking) => void;
 }
 
 /**
- * Staff-by-time day view. Blocks are sized by the service's real duration and
+ * Staff-by-time day view. Blocks are sized by the length booked and
  * hours outside each person's working hours are shaded.
  */
-export default function DayCalendar({ date, bookings, staff, durationByService, availability, onSelectBooking }: DayCalendarProps) {
+export default function DayCalendar({ date, bookings, staff, availability, onSelectBooking }: DayCalendarProps) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60_000);
@@ -58,12 +57,12 @@ export default function DayCalendar({ date, bookings, staff, durationByService, 
     let end = DEFAULT_END;
     for (const b of bookings) {
       const startMin = minutesOfDay(b.scheduled_at);
-      const endMin = startMin + (durationByService.get(b.service_id) ?? 30);
+      const endMin = startMin + b.duration_minutes;
       start = Math.min(start, Math.floor(startMin / 60));
       end = Math.max(end, Math.ceil(endMin / 60));
     }
     return { startHour: Math.max(0, start), endHour: Math.min(24, end) };
-  }, [bookings, durationByService]);
+  }, [bookings]);
 
   const hours = Array.from({ length: endHour - startHour }, (_, i) => startHour + i);
   const gridHeight = (endHour - startHour) * PX_PER_HOUR;
@@ -150,7 +149,7 @@ export default function DayCalendar({ date, bookings, staff, durationByService, 
 
                   {column.bookings.map((booking) => {
                     const startMin = minutesOfDay(booking.scheduled_at);
-                    const duration = durationByService.get(booking.service_id) ?? 30;
+                    const duration = booking.duration_minutes;
                     const top = toPx(startMin);
                     const height = Math.max(26, (duration / 60) * PX_PER_HOUR - 3);
                     const compact = height < 50;
