@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_current_salon_admin
 from app.database import get_db
-from app.models import Booking, Service, staff_services
+from app.models import Booking, Service, Staff, staff_services
 from app.schemas.service import ServiceCreateRequest, ServiceRead, ServiceUpdateRequest
 
 router = APIRouter(prefix="/dashboard/services", tags=["services"])
@@ -19,6 +19,10 @@ def create_service(
 ):
     service = Service(salon_id=uuid.UUID(admin["salon_id"]), **payload.model_dump())
     db.add(service)
+    db.flush()
+    # Everyone performs a new service until the owner says otherwise on the Team page.
+    for staff in db.query(Staff).filter(Staff.salon_id == service.salon_id):
+        staff.services.append(service)
     db.commit()
     db.refresh(service)
     return service

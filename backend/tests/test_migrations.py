@@ -75,6 +75,7 @@ def test_upgrade_keeps_and_completes_existing_bookings(alembic_config, old_data)
     assert rows[0]["ends_at"] == old_data + timedelta(minutes=45)
     assert rows[0]["price"] == 1500
     assert len({row["reference"] for row in rows}) == 2
+    assert len(_run("SELECT * FROM staff_services")) == 1
 
 
 def test_migrations_match_the_models(alembic_config):

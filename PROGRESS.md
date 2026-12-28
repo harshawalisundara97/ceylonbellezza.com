@@ -7,12 +7,12 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 | Status | In development. The live site is a demo, not ready for real clients |
 | Phase | 1. Booking reliability and data integrity |
 | Current task | None in progress |
-| Last completed task | CBZ-010: Sri Lankan day boundaries |
-| Completed | 4 of 69 |
-| Remaining | 65 (11 of them blocked) |
-| Latest tests | 239 backend tests, site lint, types, build and smoke tests pass (27 December 2026) |
+| Last completed task | CBZ-005: Salon opening hours |
+| Completed | 6 of 69 |
+| Remaining | 63 (11 of them blocked) |
+| Latest tests | 253 backend tests, site lint, types, build and smoke tests pass (28 December 2026) |
 | Latest commit | `git log -1` |
-| Next task | CBZ-005 |
+| Next task | CBZ-006 |
 
 ## How to resume
 

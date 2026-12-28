@@ -28,6 +28,7 @@ export interface StaffMember {
   name: string;
   photo_url: string | null;
   bio: string;
+  service_ids: string[];
 }
 
 export interface AdminService {

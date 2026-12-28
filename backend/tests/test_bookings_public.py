@@ -60,7 +60,7 @@ def test_create_booking_service_from_other_salon(client, db_session):
 
 def test_create_booking_staff_double_booking_conflict(client, db_session):
     salon, service = _salon_with_service(db_session)
-    staff = Staff(salon_id=salon.id, name="Nadeesha", bio="")
+    staff = Staff(salon_id=salon.id, name="Nadeesha", bio="", services=[service])
     db_session.add(staff)
     db_session.commit()
 

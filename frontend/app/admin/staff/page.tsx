@@ -21,11 +21,11 @@ import Tabs from "@/components/ui/Tabs";
 import Card from "@/components/ui/Card";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
+import { WEEKDAYS as DAY_LONG } from "@/lib/weekdays";
 import StaffAvailabilityEditor from "@/components/admin/StaffAvailabilityEditor";
 
-const EMPTY_FORM = { name: "", photo_url: "", bio: "" };
+const EMPTY_FORM = { name: "", photo_url: "", bio: "", service_ids: [] as string[] };
 const DAY_SHORT = ["M", "T", "W", "T", "F", "S", "S"];
-const DAY_LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 function WeekDots({ hours }: { hours: Availability[] }) {
   const working = new Set(hours.map((h) => h.day_of_week));
@@ -112,13 +112,13 @@ export default function StaffPage() {
 
   function openCreate() {
     setEditingId(null);
-    setForm(EMPTY_FORM);
+    setForm({ ...EMPTY_FORM, service_ids: services.map((s) => s.id) });
     setFormOpen(true);
   }
 
   function openEdit(member: StaffMember) {
     setEditingId(member.id);
-    setForm({ name: member.name, photo_url: member.photo_url ?? "", bio: member.bio });
+    setForm({ name: member.name, photo_url: member.photo_url ?? "", bio: member.bio, service_ids: member.service_ids });
     setProfile(null);
     setFormOpen(true);
   }
@@ -126,7 +126,7 @@ export default function StaffPage() {
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setSaving(true);
-    const payload = { name: form.name.trim(), photo_url: form.photo_url.trim() || null, bio: form.bio.trim() };
+    const payload = { name: form.name.trim(), photo_url: form.photo_url.trim() || null, bio: form.bio.trim(), service_ids: form.service_ids };
     try {
       if (editingId) {
         await adminFetch(`/dashboard/staff/${editingId}`, { method: "PATCH", body: JSON.stringify(payload) });
@@ -159,7 +159,6 @@ export default function StaffPage() {
     }
   }
 
-  const serviceById = useMemo(() => new Map(services.map((s) => [s.id, s])), [services]);
   const profileStats = profile ? statsFor(profile.id) : null;
   const profileHours = profile ? (hours.get(profile.id) ?? []).slice().sort((a, b) => a.day_of_week - b.day_of_week) : [];
   const todayIdx = weekday(new Date());
@@ -180,7 +179,7 @@ export default function StaffPage() {
       <Tabs
         tabs={[
           { key: "team", label: "Team members", count: staff.length },
-          { key: "hours", label: "Working hours" },
+          { key: "hours", label: "Hours" },
         ]}
         activeKey={activeTab}
         onChange={setActiveTab}
@@ -234,7 +233,7 @@ export default function StaffPage() {
                 <div className="flex items-center justify-between gap-3 px-5 py-3.5">
                   <WeekDots hours={h} />
                   <p className="whitespace-nowrap text-right text-xs text-taupe">
-                    {h.length === 0 ? "No hours set" : todayHours ? (
+                    {h.length === 0 ? "Follows salon hours" : todayHours ? (
                       <>Today <span className="font-mono text-ink">{todayHours.start_time}–{todayHours.end_time}</span></>
                     ) : "Off today"}
                   </p>
@@ -277,6 +276,31 @@ export default function StaffPage() {
           <Field label="Name" htmlFor="staff-name">
             <Input id="staff-name" required maxLength={150} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Nadeesha Perera" />
           </Field>
+          {services.length > 0 && (
+            <fieldset>
+              <legend className="text-[13px] font-medium text-ink">Services they perform</legend>
+              <p className="mt-0.5 text-xs text-taupe">Clients can only book them for these.</p>
+              <div className="mt-2 grid max-h-48 gap-x-4 gap-y-1 overflow-y-auto rounded-md border border-line/70 p-3 scrollbar-thin sm:grid-cols-2">
+                {services.map((s) => (
+                  <label key={s.id} className="flex cursor-pointer items-center gap-2.5 py-1 text-sm text-ink">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-accent"
+                      checked={form.service_ids.includes(s.id)}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          service_ids: e.target.checked ? [...form.service_ids, s.id] : form.service_ids.filter((id) => id !== s.id),
+                        })
+                      }
+                    />
+                    {s.name}
+                  </label>
+                ))}
+              </div>
+              {form.service_ids.length === 0 && <p className="mt-1.5 text-xs text-warning">With no services chosen, clients can&rsquo;t book this person.</p>}
+            </fieldset>
+          )}
           <Field label="Photo URL" htmlFor="staff-photo" optional hint="Link to a square portrait, or a path like /images/team/name.jpg.">
             <Input id="staff-photo" maxLength={500} value={form.photo_url} onChange={(e) => setForm({ ...form, photo_url: e.target.value })} placeholder="https://…" />
           </Field>
@@ -315,7 +339,7 @@ export default function StaffPage() {
               <div className="rounded-md border border-line/70 p-4">
                 <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink"><Clock3 className="h-4 w-4 text-taupe" aria-hidden /> Working hours</p>
                 {profileHours.length === 0 ? (
-                  <p className="mt-2 text-sm text-taupe">Not set yet. Add them on the Working hours tab.</p>
+                  <p className="mt-2 text-sm text-taupe">Not set yet. Add them on the Hours tab. Until then the salon&rsquo;s opening hours apply.</p>
                 ) : (
                   <ul className="mt-2 space-y-1 text-sm">
                     {DAY_LONG.map((day, i) => {
@@ -361,7 +385,7 @@ export default function StaffPage() {
                       </span>
                       <span className="min-w-0 flex-1 truncate">
                         <span className="font-medium text-ink">{b.customer_name}</span>
-                        <span className="text-taupe"> · {b.service_name}{serviceById.get(b.service_id) ? "" : ""}</span>
+                        <span className="text-taupe"> · {b.service_name}</span>
                       </span>
                       <StatusBadge status={b.status} />
                     </li>

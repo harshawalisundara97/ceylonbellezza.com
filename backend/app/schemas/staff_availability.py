@@ -1,18 +1,16 @@
 import uuid
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
+
+from app.schemas.hours import DayHours
 
 
-class AvailabilityCreateRequest(BaseModel):
-    day_of_week: int = Field(ge=0, le=6)
-    start_time: str
-    end_time: str
+class AvailabilityCreateRequest(DayHours):
+    pass
 
 
-class AvailabilityUpdateRequest(BaseModel):
-    day_of_week: int = Field(ge=0, le=6)
-    start_time: str
-    end_time: str
+class AvailabilityUpdateRequest(DayHours):
+    pass
 
 
 class AvailabilityRead(BaseModel):

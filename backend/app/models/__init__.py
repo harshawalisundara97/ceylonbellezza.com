@@ -3,12 +3,13 @@ from app.models.booking import Booking
 from app.models.content import ContentBlock
 from app.models.gallery import GalleryItem
 from app.models.lead import SalonLead
-from app.models.salon import Salon
+from app.models.salon import Salon, SalonHours
 from app.models.service import Service
 from app.models.staff import Staff, StaffAvailability, staff_services
 
 __all__ = [
     "Salon",
+    "SalonHours",
     "SalonAdmin",
     "PlatformAdmin",
     "Service",

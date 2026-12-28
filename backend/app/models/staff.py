@@ -2,9 +2,10 @@ import uuid
 
 from sqlalchemy import ForeignKey, String, Table, Column
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+from app.models.service import Service
 
 staff_services = Table(
     "staff_services",
@@ -22,6 +23,12 @@ class Staff(Base):
     name: Mapped[str] = mapped_column(String(150))
     photo_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     bio: Mapped[str] = mapped_column(String(1000), default="")
+    # The services this person performs. They can only be booked for these.
+    services: Mapped[list["Service"]] = relationship(secondary=staff_services, lazy="selectin")
+
+    @property
+    def service_ids(self) -> list[uuid.UUID]:
+        return [service.id for service in self.services]
 
 
 class StaffAvailability(Base):

@@ -2,6 +2,8 @@ import uuid
 
 from pydantic import BaseModel
 
+from app.schemas.hours import DayHours
+
 
 class PublicSalonSummary(BaseModel):
     id: uuid.UUID
@@ -31,6 +33,7 @@ class PublicStaffRead(BaseModel):
     name: str
     photo_url: str | None
     bio: str
+    service_ids: list[uuid.UUID]
 
     model_config = {"from_attributes": True}
 
@@ -56,4 +59,5 @@ class PublicSalonDetail(BaseModel):
     services: list[PublicServiceRead]
     staff: list[PublicStaffRead]
     gallery: list[PublicGalleryItemRead]
+    opening_hours: list[DayHours]
     content: dict[str, str]

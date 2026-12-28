@@ -1,6 +1,7 @@
 import { Clock3, MapPin, Navigation } from "lucide-react";
 import { SalonDetail } from "@/lib/types";
 import { formatCurrency } from "@/lib/format";
+import { WEEKDAYS } from "@/lib/weekdays";
 
 function directionsUrl(salon: SalonDetail): string {
   const destination =
@@ -32,6 +33,23 @@ export default function SalonRightRail({ salon }: { salon: SalonDetail }) {
         </a>
         <p className="mt-3 text-center text-xs text-white/60">Pay at the salon. The salon confirms your time.</p>
       </div>
+
+      {salon.opening_hours?.length > 0 && (
+        <div className="rounded-xl border border-line/80 bg-card p-6 shadow-xs">
+          <h2 className="text-2xs font-semibold uppercase tracking-[0.16em] text-taupe">Opening hours</h2>
+          <dl className="mt-3 space-y-1.5 text-sm">
+            {WEEKDAYS.map((day, index) => {
+              const hours = salon.opening_hours.find((h) => h.day_of_week === index);
+              return (
+                <div key={day} className="flex justify-between gap-4">
+                  <dt className={hours ? "text-ink" : "text-taupe"}>{day}</dt>
+                  <dd className={hours ? "font-mono text-[13px] text-ink" : "text-taupe"}>{hours ? `${hours.start_time} – ${hours.end_time}` : "Closed"}</dd>
+                </div>
+              );
+            })}
+          </dl>
+        </div>
+      )}
 
       <div className="rounded-xl border border-line/80 bg-card p-6 shadow-xs">
         <p className="text-2xs font-semibold uppercase tracking-[0.16em] text-taupe">Location</p>

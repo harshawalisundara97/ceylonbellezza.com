@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.booking_rules import InvalidTime, SlotUnavailable, ensure_sensible_time, ensure_staff_free, lock_salon
 from app.database import get_db
-from app.models import Booking, ContentBlock, GalleryItem, Salon, Service, Staff
+from app.models import Booking, ContentBlock, GalleryItem, Salon, SalonHours, Service, Staff
 from app.schemas.public import (
     PublicGalleryItemRead,
     PublicSalonDetail,
@@ -15,6 +15,7 @@ from app.schemas.public import (
     PublicStaffRead,
 )
 from app.schemas.booking import BookingCreateRequest, BookingRead
+from app.schemas.hours import DayHours
 
 router = APIRouter(prefix="/salons", tags=["public"])
 
@@ -52,6 +53,8 @@ def get_salon_by_slug(slug: str, db: Session = Depends(get_db)):
     gallery = db.query(GalleryItem).filter(GalleryItem.salon_id == salon.id).all()
     content_blocks = db.query(ContentBlock).filter(ContentBlock.salon_id == salon.id).all()
 
+    hours = db.query(SalonHours).filter(SalonHours.salon_id == salon.id).order_by(SalonHours.day_of_week).all()
+
     return PublicSalonDetail(
         id=salon.id,
         slug=salon.slug,
@@ -65,6 +68,7 @@ def get_salon_by_slug(slug: str, db: Session = Depends(get_db)):
         services=[PublicServiceRead.model_validate(s) for s in services],
         staff=[PublicStaffRead.model_validate(s) for s in staff],
         gallery=[PublicGalleryItemRead.model_validate(g) for g in gallery],
+        opening_hours=[DayHours.model_validate(h) for h in hours],
         content={block.key: block.value for block in content_blocks},
     )
 
@@ -84,6 +88,10 @@ def create_booking(slug: str, payload: BookingCreateRequest, db: Session = Depen
         if staff is None or staff.salon_id != salon.id:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Staff member does not belong to this salon"
+            )
+        if service.id not in staff.service_ids:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"{staff.name} doesn't offer this service"
             )
 
     try:

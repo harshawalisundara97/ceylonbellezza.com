@@ -5,11 +5,24 @@ from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_current_salon_admin
 from app.database import get_db
-from app.models import Booking, Staff, StaffAvailability, staff_services
+from app.models import Booking, Service, Staff, StaffAvailability
 from app.schemas.staff import StaffCreateRequest, StaffRead, StaffUpdateRequest
 from app.schemas.staff_availability import AvailabilityCreateRequest, AvailabilityRead, AvailabilityUpdateRequest
 
 router = APIRouter(prefix="/dashboard/staff", tags=["staff"])
+
+
+def _salon_services(service_ids: list[uuid.UUID] | None, salon_id: uuid.UUID, db: Session) -> list[Service]:
+    """The salon's services with these ids, or all of them for None."""
+    query = db.query(Service).filter(Service.salon_id == salon_id)
+    if service_ids is None:
+        return query.all()
+    services = query.filter(Service.id.in_(service_ids)).all()
+    if len(services) != len(set(service_ids)):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Choose services from your own salon"
+        )
+    return services
 
 
 @router.post("", response_model=StaffRead, status_code=status.HTTP_201_CREATED)
@@ -18,7 +31,9 @@ def create_staff(
     admin: dict = Depends(get_current_salon_admin),
     db: Session = Depends(get_db),
 ):
-    staff = Staff(salon_id=uuid.UUID(admin["salon_id"]), **payload.model_dump())
+    salon_id = uuid.UUID(admin["salon_id"])
+    staff = Staff(salon_id=salon_id, **payload.model_dump(exclude={"service_ids"}))
+    staff.services = _salon_services(payload.service_ids, salon_id, db)
     db.add(staff)
     db.commit()
     db.refresh(staff)
@@ -45,8 +60,10 @@ def update_staff(
     db: Session = Depends(get_db),
 ):
     staff = _get_owned_staff(staff_id, admin, db)
-    for field, value in payload.model_dump().items():
+    for field, value in payload.model_dump(exclude={"service_ids"}).items():
         setattr(staff, field, value)
+    if payload.service_ids is not None:
+        staff.services = _salon_services(payload.service_ids, staff.salon_id, db)
     db.commit()
     db.refresh(staff)
     return staff
@@ -65,8 +82,7 @@ def delete_staff(
             detail="This staff member has bookings and can't be deleted. Reassign or cancel their bookings first.",
         )
     db.query(StaffAvailability).filter(StaffAvailability.staff_id == staff.id).delete()
-    db.execute(staff_services.delete().where(staff_services.c.staff_id == staff.id))
-    db.delete(staff)
+    db.delete(staff)  # also removes its links to services
     db.commit()
 
 

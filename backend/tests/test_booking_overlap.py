@@ -32,8 +32,8 @@ def service(db_session, salon):
 
 
 @pytest.fixture()
-def staff(db_session, salon):
-    staff = Staff(salon_id=salon.id, name="Nadeesha", bio="")
+def staff(db_session, salon, service):
+    staff = Staff(salon_id=salon.id, name="Nadeesha", bio="", services=[service])
     db_session.add(staff)
     db_session.commit()
     return staff
@@ -77,7 +77,7 @@ def test_back_to_back_bookings_are_allowed(client, salon, service, staff, offset
 
 
 def test_another_stylist_is_not_affected(client, db_session, salon, service, staff):
-    other = Staff(salon_id=salon.id, name="Kavindi", bio="")
+    other = Staff(salon_id=salon.id, name="Kavindi", bio="", services=[service])
     db_session.add(other)
     db_session.commit()
     assert _book(client, salon, service, staff, START).status_code == 201

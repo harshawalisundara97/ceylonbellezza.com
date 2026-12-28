@@ -1,15 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Copy } from "lucide-react";
+import { Copy, Store } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Avatar from "@/components/ui/Avatar";
 import Skeleton from "@/components/ui/Skeleton";
-import EmptyState from "@/components/ui/EmptyState";
 import { adminFetch, AdminApiError } from "@/lib/adminApi";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
 import type { Availability } from "@/lib/adminData";
+import type { DayHours } from "@/lib/types";
+import { WEEKDAYS as DAY_LABELS } from "@/lib/weekdays";
 
 interface StaffOption {
   id: string;
@@ -25,13 +26,14 @@ interface DayRow {
   existingId: string | null;
 }
 
-const DAY_LABELS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+/** The first entry in the list: the opening hours of the salon itself. */
+const SALON = "salon";
 
-function buildRows(existing: Availability[]): DayRow[] {
+function buildRows(existing: (DayHours & { id?: string })[]): DayRow[] {
   return DAY_LABELS.map((_, dayOfWeek) => {
     const match = existing.find((a) => a.day_of_week === dayOfWeek);
     return match
-      ? { dayOfWeek, available: true, startTime: match.start_time, endTime: match.end_time, existingId: match.id }
+      ? { dayOfWeek, available: true, startTime: match.start_time, endTime: match.end_time, existingId: match.id ?? null }
       : { dayOfWeek, available: false, startTime: "09:00", endTime: "17:00", existingId: null };
   });
 }
@@ -45,20 +47,17 @@ const timeInput =
   "h-9 rounded-sm border border-line bg-card px-2 font-mono text-[13px] text-ink focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/10";
 
 export default function StaffAvailabilityEditor({ staff, onSaved }: StaffAvailabilityEditorProps) {
-  const [selectedStaffId, setSelectedStaffId] = useState(staff[0]?.id ?? "");
+  const [selectedStaffId, setSelectedStaffId] = useState(SALON);
   const [rows, setRows] = useState<DayRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const { showToast } = useToast();
 
-  useEffect(() => {
-    if (!selectedStaffId && staff[0]) setSelectedStaffId(staff[0].id);
-  }, [staff, selectedStaffId]);
+  const forSalon = selectedStaffId === SALON;
 
   useEffect(() => {
-    if (!selectedStaffId) return;
     setLoading(true);
-    adminFetch<Availability[]>(`/dashboard/staff/${selectedStaffId}/availability`)
+    adminFetch<DayHours[]>(forSalon ? "/dashboard/hours" : `/dashboard/staff/${selectedStaffId}/availability`)
       .then((data) => setRows(buildRows(data)))
       .catch((err) => {
         const message = err instanceof AdminApiError ? err.message : "Couldn't load working hours";
@@ -87,9 +86,18 @@ export default function StaffAvailabilityEditor({ staff, onSaved }: StaffAvailab
   const invalid = rows.some((r) => r.available && r.endTime <= r.startTime);
 
   async function handleSave() {
-    if (!selectedStaffId || invalid) return;
+    if (invalid) return;
     setSaving(true);
     try {
+      if (forSalon) {
+        const days = rows
+          .filter((r) => r.available)
+          .map((r) => ({ day_of_week: r.dayOfWeek, start_time: r.startTime, end_time: r.endTime }));
+        const saved = await adminFetch<DayHours[]>("/dashboard/hours", { method: "PUT", body: JSON.stringify({ days }) });
+        setRows(buildRows(saved));
+        showToast("Opening hours saved", "success");
+        return;
+      }
       for (const row of rows) {
         if (row.available && !row.existingId) {
           await adminFetch(`/dashboard/staff/${selectedStaffId}/availability`, {
@@ -119,10 +127,6 @@ export default function StaffAvailabilityEditor({ staff, onSaved }: StaffAvailab
     }
   }
 
-  if (staff.length === 0) {
-    return <EmptyState title="No team members yet" description="Add a team member first, then set the days and hours they work." />;
-  }
-
   const selected = staff.find((s) => s.id === selectedStaffId);
   const totalHours = rows
     .filter((r) => r.available && r.endTime > r.startTime)
@@ -134,7 +138,23 @@ export default function StaffAvailabilityEditor({ staff, onSaved }: StaffAvailab
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[260px_1fr]">
-      <ul className="flex gap-2 overflow-x-auto no-scrollbar lg:flex-col lg:gap-1 lg:overflow-visible" aria-label="Choose a team member">
+      <ul className="flex gap-2 overflow-x-auto no-scrollbar lg:flex-col lg:gap-1 lg:overflow-visible" aria-label="Choose whose hours to edit">
+        <li className="shrink-0">
+          <button
+            type="button"
+            onClick={() => setSelectedStaffId(SALON)}
+            aria-current={forSalon || undefined}
+            className={cn(
+              "flex w-full items-center gap-3 rounded-md border px-3 py-2.5 text-left text-sm transition-colors",
+              forSalon ? "border-accent/30 bg-card font-semibold text-ink shadow-xs" : "border-transparent text-taupe hover:bg-card/70 hover:text-ink"
+            )}
+          >
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-light text-accent">
+              <Store className="h-4 w-4" aria-hidden />
+            </span>
+            <span className="truncate">Salon opening hours</span>
+          </button>
+        </li>
         {staff.map((member) => {
           const active = member.id === selectedStaffId;
           return (
@@ -159,9 +179,9 @@ export default function StaffAvailabilityEditor({ staff, onSaved }: StaffAvailab
       <div className="overflow-hidden rounded-lg border border-line/80 bg-card shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-4">
           <div>
-            <h2 className="font-serif text-2xl font-semibold text-ink">{selected?.name}</h2>
+            <h2 className="font-serif text-2xl font-semibold text-ink">{forSalon ? "Salon opening hours" : selected?.name}</h2>
             <p className="text-[13px] text-taupe">
-              {loading ? "Loading…" : `${rows.filter((r) => r.available).length} working days · ${Math.round(totalHours * 10) / 10} hours a week`}
+              {loading ? "Loading…" : `${rows.filter((r) => r.available).length} ${forSalon ? "open" : "working"} days · ${Math.round(totalHours * 10) / 10} hours a week`}
             </p>
           </div>
           <Button variant="ghost" size="sm" onClick={copyMondayToWeekdays} disabled={loading}>
@@ -215,17 +235,22 @@ export default function StaffAvailabilityEditor({ staff, onSaved }: StaffAvailab
                       {bad && <span className="text-xs text-danger">End must be after start</span>}
                     </div>
                   ) : (
-                    <span className="text-sm text-taupe">Day off</span>
+                    <span className="text-sm text-taupe">{forSalon ? "Closed" : "Day off"}</span>
                   )}
                 </li>
               );
             })}
           </ul>
         )}
+        <p className="border-t border-hairline px-5 py-3 text-[13px] text-taupe">
+          {forSalon
+            ? "Shown on your public page. Clients can only book inside these hours."
+            : "Clients can book this person when they are working and the salon is open. With no days set, they follow the salon's opening hours."}
+        </p>
         <div className="flex items-center justify-end gap-3 border-t border-hairline bg-surface/50 px-5 py-3">
           {invalid && <p className="mr-auto text-xs text-danger">Fix the highlighted times to save.</p>}
           <Button onClick={handleSave} loading={saving} disabled={loading || invalid}>
-            Save working hours
+            {forSalon ? "Save opening hours" : "Save working hours"}
           </Button>
         </div>
       </div>

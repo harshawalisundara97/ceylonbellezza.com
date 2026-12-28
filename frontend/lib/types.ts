@@ -22,12 +22,19 @@ export interface Staff {
   name: string;
   photo_url: string | null;
   bio: string;
+  service_ids: string[];
 }
 
 export interface GalleryItem {
   id: string;
   image_url: string;
   caption: string;
+}
+
+export interface DayHours {
+  day_of_week: number; // 0 = Monday
+  start_time: string;
+  end_time: string;
 }
 
 export interface SalonDetail {
@@ -44,6 +51,7 @@ export interface SalonDetail {
   staff: Staff[];
   gallery: GalleryItem[];
   content: Record<string, string>;
+  opening_hours: DayHours[];
 }
 
 export interface BookingCreatePayload {

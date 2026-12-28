@@ -22,6 +22,7 @@ const SALON = {
   staff: [],
   gallery: [],
   content: {},
+  opening_hours: [{ day_of_week: 0, start_time: "09:00", end_time: "18:00" }],
 };
 
 const api = createServer((request, response) => {

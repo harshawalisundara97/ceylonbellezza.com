@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, DateTime, String
+from sqlalchemy import JSON, DateTime, ForeignKey, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -27,3 +27,14 @@ class Salon(Base):
     enabled_modules: Mapped[dict] = mapped_column(JSON, default=lambda: {"gallery": True, "booking": True, "contact_form": True})
     template_settings: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class SalonHours(Base):
+    __tablename__ = "salon_hours"
+    __table_args__ = (UniqueConstraint("salon_id", "day_of_week", name="uq_salon_hours_day"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    salon_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("salons.id"))
+    day_of_week: Mapped[int]  # 0=Monday .. 6=Sunday, in Sri Lankan time
+    start_time: Mapped[str] = mapped_column(String(5))  # "09:00"
+    end_time: Mapped[str] = mapped_column(String(5))
