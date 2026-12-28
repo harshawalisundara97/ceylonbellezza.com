@@ -1,10 +1,18 @@
-from datetime import timedelta
+import uuid
+from datetime import date, datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.booking_rules import InvalidTime, SlotUnavailable, ensure_sensible_time, ensure_staff_free, lock_salon
+from app import localtime
+from app.booking_rules import (
+    BOOKING_HORIZON_DAYS,
+    InvalidTime,
+    SlotUnavailable,
+    ensure_sensible_time,
+    lock_salon,
+)
 from app.database import get_db
 from app.models import Booking, ContentBlock, GalleryItem, Salon, SalonHours, Service, Staff
 from app.schemas.public import (
@@ -14,8 +22,9 @@ from app.schemas.public import (
     PublicServiceRead,
     PublicStaffRead,
 )
-from app.schemas.booking import BookingCreateRequest, BookingRead
+from app.schemas.booking import AvailabilityResponse, BookingCreateRequest, BookingRead, DayAvailability
 from app.schemas.hours import DayHours
+from app.schedule import Schedule
 
 router = APIRouter(prefix="/salons", tags=["public"])
 
@@ -44,9 +53,7 @@ def list_active_salons(db: Session = Depends(get_db)):
 
 @router.get("/{slug}", response_model=PublicSalonDetail)
 def get_salon_by_slug(slug: str, db: Session = Depends(get_db)):
-    salon = db.query(Salon).filter(Salon.slug == slug, Salon.status == "active").first()
-    if salon is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Salon not found")
+    salon = _active_salon(slug, db)
 
     services = db.query(Service).filter(Service.salon_id == salon.id).all()
     staff = db.query(Staff).filter(Staff.salon_id == salon.id).all()
@@ -73,18 +80,19 @@ def get_salon_by_slug(slug: str, db: Session = Depends(get_db)):
     )
 
 
-@router.post("/{slug}/bookings", response_model=BookingRead, status_code=status.HTTP_201_CREATED)
-def create_booking(slug: str, payload: BookingCreateRequest, db: Session = Depends(get_db)):
+def _active_salon(slug: str, db: Session) -> Salon:
     salon = db.query(Salon).filter(Salon.slug == slug, Salon.status == "active").first()
     if salon is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Salon not found")
+    return salon
 
-    service = db.get(Service, payload.service_id)
+
+def _check_choice(salon: Salon, service_id: uuid.UUID, staff_id: uuid.UUID | None, db: Session) -> Service:
+    service = db.get(Service, service_id)
     if service is None or service.salon_id != salon.id:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Service does not belong to this salon")
-
-    if payload.staff_id is not None:
-        staff = db.get(Staff, payload.staff_id)
+    if staff_id is not None:
+        staff = db.get(Staff, staff_id)
         if staff is None or staff.salon_id != salon.id:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Staff member does not belong to this salon"
@@ -93,30 +101,64 @@ def create_booking(slug: str, payload: BookingCreateRequest, db: Session = Depen
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"{staff.name} doesn't offer this service"
             )
+    return service
+
+
+@router.get("/{slug}/availability", response_model=AvailabilityResponse)
+def list_free_times(
+    slug: str,
+    service_id: uuid.UUID,
+    staff_id: uuid.UUID | None = None,
+    from_date: date | None = None,
+    days: int = Query(default=14, ge=1, le=31),
+    db: Session = Depends(get_db),
+):
+    salon = _active_salon(slug, db)
+    service = _check_choice(salon, service_id, staff_id, db)
+
+    now = datetime.now(timezone.utc)
+    latest = now + timedelta(days=BOOKING_HORIZON_DAYS)
+    today, last_bookable = localtime.today(), latest.astimezone(localtime.SALON_TZ).date()
+    first = max(from_date or today, today)
+    last = min(first, last_bookable) + timedelta(days=days - 1)
+    last = min(last, last_bookable)
+    calendar = [first + timedelta(days=n) for n in range((last - first).days + 1)]
+
+    schedule = Schedule(db, salon, service, first, last)
+    return AvailabilityResponse(
+        takes_bookings=schedule.takes_bookings,
+        last_date=last_bookable,
+        days=[DayAvailability(date=day, times=schedule.times(day, staff_id, now, latest)) for day in calendar],
+    )
+
+
+@router.post("/{slug}/bookings", response_model=BookingRead, status_code=status.HTTP_201_CREATED)
+def create_booking(slug: str, payload: BookingCreateRequest, db: Session = Depends(get_db)):
+    salon = _active_salon(slug, db)
+    service = _check_choice(salon, payload.service_id, payload.staff_id, db)
 
     try:
         ensure_sensible_time(payload.scheduled_at)
     except InvalidTime as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
 
-    ends_at = payload.scheduled_at + timedelta(minutes=service.duration_minutes)
-    if payload.staff_id is not None:
-        lock_salon(db, salon.id)
-        try:
-            ensure_staff_free(db, payload.staff_id, payload.scheduled_at, ends_at)
-        except SlotUnavailable as exc:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    lock_salon(db, salon.id)
+    day = payload.scheduled_at.astimezone(localtime.SALON_TZ).date()
+    try:
+        staff_id = Schedule(db, salon, service, day, day).assign(payload.scheduled_at, payload.staff_id)
+    except SlotUnavailable as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
 
     booking = Booking(
         salon_id=salon.id,
-        service_id=payload.service_id,
-        staff_id=payload.staff_id,
+        service_id=service.id,
+        staff_id=staff_id,
         customer_name=payload.customer_name,
         customer_phone=payload.customer_phone,
         customer_email=payload.customer_email,
         gender=payload.gender.value,
         scheduled_at=payload.scheduled_at,
-        ends_at=ends_at,
+        ends_at=payload.scheduled_at + timedelta(minutes=service.duration_minutes),
         price=service.price,
         status="pending",
     )

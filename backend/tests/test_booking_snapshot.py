@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 from app.auth.security import create_access_token
 from app.models import Salon, Service
+from tests.conftest import open_every_day
 
 START = (datetime.now(timezone.utc) + timedelta(days=2)).replace(hour=5, minute=0, second=0, microsecond=0)
 
@@ -12,6 +13,7 @@ def _setup(db_session):
     salon = Salon(slug="salon-1", name="Salon", category="unisex", address="Addr", city="Colombo")
     db_session.add(salon)
     db_session.commit()
+    open_every_day(db_session, salon)
     service = Service(salon_id=salon.id, name="Colour", description="", category="hair", price=5000, duration_minutes=60)
     db_session.add(service)
     db_session.commit()

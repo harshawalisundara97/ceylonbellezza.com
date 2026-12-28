@@ -7,6 +7,7 @@ import pytest
 from app.auth.security import create_access_token
 from app.booking_rules import BOOKING_HORIZON_DAYS
 from app.models import Booking, Salon, Service
+from tests.conftest import open_every_day
 
 NOW = datetime.now(timezone.utc)
 VALID_TIME = (NOW + timedelta(days=2)).replace(hour=5, minute=0, second=0, microsecond=0)
@@ -17,6 +18,7 @@ def book(client, db_session):
     salon = Salon(slug="salon-1", name="Salon", category="unisex", address="Addr", city="Colombo")
     db_session.add(salon)
     db_session.commit()
+    open_every_day(db_session, salon)
     service = Service(salon_id=salon.id, name="Cut", description="", category="hair", price=1500, duration_minutes=30)
     db_session.add(service)
     db_session.commit()

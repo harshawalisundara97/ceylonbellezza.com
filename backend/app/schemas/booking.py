@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from enum import Enum
 from typing import Literal
 
@@ -45,6 +45,18 @@ class BookingRead(BaseModel):
     status: BookingStatus
 
     model_config = {"from_attributes": True}
+
+
+class DayAvailability(BaseModel):
+    date: date
+    times: list[datetime]
+
+
+class AvailabilityResponse(BaseModel):
+    # False when neither the salon nor a stylist for this service has set any hours.
+    takes_bookings: bool
+    last_date: date
+    days: list[DayAvailability]
 
 
 class DashboardBookingRead(BookingRead):

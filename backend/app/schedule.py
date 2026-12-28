@@ -1,0 +1,143 @@
+"""Works out when a salon can take an appointment.
+
+`Schedule` is the only place that knows the answer. The free-time lookup and
+the booking route both ask it, so a time offered to a client is one the
+booking route accepts.
+
+The rules, all in Sri Lankan time:
+- The whole appointment fits inside the salon's opening hours.
+- The stylist performs the service, is working for the whole appointment and
+  has nothing else on.
+- A stylist with no working hours of their own follows the opening hours. If
+  the salon has no opening hours, only stylists with their own hours can be
+  booked.
+- A booking without a stylist still needs someone to do it, so it uses up one
+  of the people who are free. A salon without a team takes one at a time.
+"""
+
+import uuid
+from collections import defaultdict
+from datetime import date, datetime, time, timedelta
+
+from sqlalchemy.orm import Session
+
+from app.booking_rules import SlotUnavailable
+from app.localtime import SALON_TZ, day_start
+from app.models import Booking, Salon, SalonHours, Service, Staff, StaffAvailability
+
+SLOT_STEP = timedelta(minutes=15)
+
+Window = tuple[datetime, datetime]
+
+
+def _window(day: date, hours: SalonHours | StaffAvailability) -> Window:
+    return (
+        datetime.combine(day, time.fromisoformat(hours.start_time), SALON_TZ),
+        datetime.combine(day, time.fromisoformat(hours.end_time), SALON_TZ),
+    )
+
+
+def _overlap(first: list[Window], second: list[Window]) -> list[Window]:
+    both = [(max(a, c), min(b, d)) for a, b in first for c, d in second]
+    return sorted((start, end) for start, end in both if start < end)
+
+
+class Schedule:
+    """Everything needed to answer for one service between two days, loaded once."""
+
+    def __init__(
+        self,
+        db: Session,
+        salon: Salon,
+        service: Service,
+        first_day: date,
+        last_day: date,
+        ignore_booking_id: uuid.UUID | None = None,
+    ):
+        self.length = timedelta(minutes=service.duration_minutes)
+        self.team = db.query(Staff).filter(Staff.salon_id == salon.id).order_by(Staff.name, Staff.id).all()
+        self.qualified = [member for member in self.team if service.id in member.service_ids]
+
+        # Plain dicts: whether they are empty means "no hours set", so a lookup must not add keys.
+        self._opening: dict[int, list] = {}
+        for row in db.query(SalonHours).filter(SalonHours.salon_id == salon.id):
+            self._opening.setdefault(row.day_of_week, []).append(row)
+        self._working: dict[uuid.UUID, dict[int, list]] = {}
+        for row in db.query(StaffAvailability).filter(StaffAvailability.staff_id.in_([m.id for m in self.team])):
+            self._working.setdefault(row.staff_id, {}).setdefault(row.day_of_week, []).append(row)
+
+        bookings = db.query(Booking).filter(
+            Booking.salon_id == salon.id,
+            Booking.status != "cancelled",
+            Booking.scheduled_at < day_start(last_day + timedelta(days=1)),
+            Booking.ends_at > day_start(first_day),
+        )
+        if ignore_booking_id is not None:
+            bookings = bookings.filter(Booking.id != ignore_booking_id)
+        self._booked: dict[uuid.UUID | None, list[Booking]] = defaultdict(list)
+        for booking in bookings:
+            self._booked[booking.staff_id].append(booking)
+
+    @property
+    def takes_bookings(self) -> bool:
+        return bool(self._opening) or any(member.id in self._working for member in self.qualified)
+
+    def _windows(self, member: Staff | None, day: date) -> list[Window]:
+        opening = [_window(day, row) for row in self._opening.get(day.weekday(), [])]
+        if member is None or member.id not in self._working:
+            return opening
+        working = [_window(day, row) for row in self._working[member.id].get(day.weekday(), [])]
+        return _overlap(working, opening) if self._opening else working
+
+    def _clashes(self, staff_id: uuid.UUID | None, start: datetime, end: datetime) -> int:
+        return sum(b.scheduled_at < end and b.ends_at > start for b in self._booked[staff_id])
+
+    def _is_free(self, member: Staff, start: datetime, end: datetime) -> bool:
+        windows = self._windows(member, start.astimezone(SALON_TZ).date())
+        return any(a <= start and end <= b for a, b in windows) and not self._clashes(member.id, start, end)
+
+    def free_staff(self, start: datetime) -> list[Staff]:
+        """Who could take this appointment."""
+        end = start + self.length
+        free = [member for member in self.team if self._is_free(member, start, end)]
+        if len(free) <= self._clashes(None, start, end):
+            return []  # everyone who is free is needed for bookings that name nobody
+        return [member for member in free if member in self.qualified]
+
+    def _room_without_team(self, start: datetime) -> bool:
+        end = start + self.length
+        windows = self._windows(None, start.astimezone(SALON_TZ).date())
+        return any(a <= start and end <= b for a, b in windows) and not self._clashes(None, start, end)
+
+    def is_possible(self, start: datetime, staff_id: uuid.UUID | None) -> bool:
+        if not self.team:
+            return staff_id is None and self._room_without_team(start)
+        free = self.free_staff(start)
+        return bool(free) if staff_id is None else any(member.id == staff_id for member in free)
+
+    def assign(self, start: datetime, staff_id: uuid.UUID | None) -> uuid.UUID | None:
+        """The stylist for this appointment, or SlotUnavailable.
+
+        For "anyone", picks the free person with the least booked that day.
+        None is only returned for a salon that has no team.
+        """
+        if not self.takes_bookings:
+            raise SlotUnavailable("This salon isn't taking online bookings yet. Please contact them directly.")
+        if not self.is_possible(start, staff_id):
+            raise SlotUnavailable("That time isn't available. Please choose another one.")
+        if staff_id is not None or not self.team:
+            return staff_id
+        return min(self.free_staff(start), key=lambda member: len(self._booked[member.id])).id
+
+    def times(self, day: date, staff_id: uuid.UUID | None, after: datetime, until: datetime) -> list[datetime]:
+        """Start times on this day, on the quarter hour, later than `after` and no later than `until`."""
+        found = []
+        start = datetime.combine(day, time.min, SALON_TZ)
+        members = [None] if not self.team else [m for m in self.qualified if staff_id in (None, m.id)]
+        windows = [window for member in members for window in self._windows(member, day)]
+        while start.date() == day:
+            if after < start <= until and any(a <= start and start + self.length <= b for a, b in windows):
+                if self.is_possible(start, staff_id):
+                    found.append(start)
+            start += SLOT_STEP
+        return found

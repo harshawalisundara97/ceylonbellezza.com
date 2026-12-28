@@ -11,6 +11,7 @@ from sqlalchemy.orm import sessionmaker
 from app.config import settings
 from app.database import Base, get_db
 from app.main import app
+from app.models import SalonHours
 from tests.database_guard import safe_test_database_url
 
 # Must stay before create_engine: db_session drops every table in this database.
@@ -40,3 +41,11 @@ def client(db_session):
     app.dependency_overrides[get_db] = override_get_db
     yield TestClient(app)
     app.dependency_overrides.clear()
+
+
+def open_every_day(db_session, salon, start="08:00", end="20:00"):
+    """Give a salon opening hours, without which it takes no online bookings."""
+    db_session.add_all(
+        SalonHours(salon_id=salon.id, day_of_week=day, start_time=start, end_time=end) for day in range(7)
+    )
+    db_session.commit()

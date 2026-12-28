@@ -1,12 +1,14 @@
 from datetime import datetime, timedelta, timezone
 
 from app.models import Salon, Service, Staff
+from tests.conftest import open_every_day
 
 
 def _salon_with_service(db_session, slug="salon-1"):
     salon = Salon(slug=slug, name="Salon", category="unisex", address="Addr", city="Colombo")
     db_session.add(salon)
     db_session.commit()
+    open_every_day(db_session, salon)
     service = Service(salon_id=salon.id, name="Haircut", description="", category="hair", price=1500.0, duration_minutes=30)
     db_session.add(service)
     db_session.commit()
@@ -14,7 +16,7 @@ def _salon_with_service(db_session, slug="salon-1"):
 
 
 def _future_time():
-    return (datetime.now(timezone.utc) + timedelta(days=1)).replace(second=0, microsecond=0).isoformat()
+    return (datetime.now(timezone.utc) + timedelta(days=1)).replace(hour=5, minute=0, second=0, microsecond=0).isoformat()
 
 
 def _valid_payload(service_id, staff_id=None):

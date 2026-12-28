@@ -10,7 +10,7 @@ from app.auth.security import create_access_token
 from app.database import get_db
 from app.main import app
 from app.models import Booking, Salon, Service, Staff
-from tests.conftest import TestSessionLocal
+from tests.conftest import TestSessionLocal, open_every_day
 
 START = (datetime.now(timezone.utc) + timedelta(days=2)).replace(hour=5, minute=0, second=0, microsecond=0)
 
@@ -20,6 +20,7 @@ def salon(db_session):
     salon = Salon(slug="salon-1", name="Salon", category="unisex", address="Addr", city="Colombo")
     db_session.add(salon)
     db_session.commit()
+    open_every_day(db_session, salon)
     return salon
 
 
