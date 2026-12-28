@@ -88,7 +88,12 @@ def approve_lead(lead_id: uuid.UUID, payload: LeadApproveRequest, db: Session = 
         db.rollback()
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A salon with this slug already exists")
 
-    admin = SalonAdmin(salon_id=salon.id, email=lead.contact_email, password_hash=hash_password(temp_password))
+    admin = SalonAdmin(
+        salon_id=salon.id,
+        email=lead.contact_email,
+        password_hash=hash_password(temp_password),
+        must_change_password=True,
+    )
     db.add(admin)
 
     try:

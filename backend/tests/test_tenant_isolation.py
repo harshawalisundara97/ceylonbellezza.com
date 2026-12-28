@@ -1,5 +1,5 @@
-from app.auth.security import create_access_token
 from app.models import ContentBlock, GalleryItem, Salon, Service, Staff
+from tests.conftest import owner_token
 
 
 def _two_salons_with_tokens(db_session):
@@ -8,8 +8,8 @@ def _two_salons_with_tokens(db_session):
     db_session.add_all([salon_a, salon_b])
     db_session.commit()
 
-    token_a = create_access_token({"sub": "admin-a", "role": "salon_admin", "salon_id": str(salon_a.id)})
-    token_b = create_access_token({"sub": "admin-b", "role": "salon_admin", "salon_id": str(salon_b.id)})
+    token_a = owner_token(salon_a)
+    token_b = owner_token(salon_b)
     return salon_a, salon_b, token_a, token_b
 
 

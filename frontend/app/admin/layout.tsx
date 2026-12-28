@@ -12,6 +12,7 @@ import {
   Scissors,
   UsersRound,
   Contact,
+  KeyRound,
 } from "lucide-react";
 import { getToken, clearToken } from "@/lib/adminAuth";
 import AppShell, { NavGroup } from "@/components/admin/AppShell";
@@ -36,6 +37,7 @@ const NAV: NavGroup[] = [
       { href: "/admin/content", label: "Page content", icon: FileText },
     ],
   },
+  { label: "You", items: [{ href: "/admin/account", label: "Password and sign-in", icon: KeyRound }] },
 ];
 
 function SalonIdentity() {

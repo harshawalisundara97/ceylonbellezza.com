@@ -23,10 +23,10 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-def create_access_token(data: dict) -> str:
+def create_access_token(data: dict, lifetime: timedelta | None = None, not_after: datetime | None = None) -> str:
     to_encode = data.copy()
-    expire = datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_expire_minutes)
-    to_encode["exp"] = expire
+    expire = datetime.now(timezone.utc) + (lifetime or timedelta(minutes=settings.access_token_expire_minutes))
+    to_encode["exp"] = min(expire, not_after) if not_after else expire
     return jwt.encode(to_encode, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
 
 

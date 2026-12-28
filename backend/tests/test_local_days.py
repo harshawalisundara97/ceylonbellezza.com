@@ -5,9 +5,9 @@ from datetime import date, datetime, timedelta, timezone
 import pytest
 
 from app import localtime
-from app.auth.security import create_access_token
 from app.localtime import SALON_TZ, day_start
 from app.models import Booking, Salon, Service
+from tests.conftest import owner_token
 
 DAY = date(2026, 11, 10)
 
@@ -35,7 +35,7 @@ def listed(client, db_session):
             )
         )
     db_session.commit()
-    token = create_access_token({"sub": "admin-1", "role": "salon_admin", "salon_id": str(salon.id)})
+    token = owner_token(salon)
 
     def _listed(**params):
         response = client.get("/dashboard/bookings", params=params, headers={"Authorization": f"Bearer {token}"})

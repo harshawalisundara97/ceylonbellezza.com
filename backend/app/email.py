@@ -96,7 +96,20 @@ def send_owner_invite(to_email: str, temp_password: str, salon_name: str) -> boo
         "owner-invite",
         to_email,
         f"You're set up to manage {salon_name} on Ceylon Bellezza",
-        [f"{salon_name} is now on Ceylon Bellezza. Sign in with the details below."],
+        [f"{salon_name} is now on Ceylon Bellezza. Sign in with the details below. You'll be asked to choose your own password."],
         {"Email": to_email, "Temporary password": temp_password},
         ("Sign in", site_link("/admin/login")),
+    )
+
+
+def send_password_reset(to_email: str, token: str) -> bool:
+    return send(
+        "password-reset",
+        to_email,
+        "Reset your Ceylon Bellezza password",
+        [
+            "Someone asked to reset the password for this account. The link works once, for one hour.",
+            "If it wasn't you, you can ignore this email. Your password stays the same.",
+        ],
+        button=("Choose a new password", site_link(f"/reset-password#{token}")),
     )

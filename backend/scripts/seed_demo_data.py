@@ -15,11 +15,12 @@ so the UI shows their initials rather than a stranger's portrait.
 
 from fastapi.testclient import TestClient
 
-from app.auth.security import create_access_token, hash_password
+from app.auth.dependencies import session_token
+from app.auth.security import hash_password
 from app.config import settings
 from app.database import SessionLocal
 from app.main import app
-from app.models import PlatformAdmin
+from app.models import PlatformAdmin, SalonAdmin
 from scripts.demo_guard import demo_password, require_demo_database
 
 PLATFORM_ADMIN_EMAIL = "admin@ceylonbellezza.com"
@@ -424,7 +425,7 @@ SALONS = [
 
 
 def ensure_platform_admin(password: str) -> tuple[str, bool]:
-    """Return the platform admin's id and whether the account was created now."""
+    """Return a session token for the platform admin and whether the account was created now."""
     db = SessionLocal()
     try:
         admin = db.query(PlatformAdmin).filter(PlatformAdmin.email == PLATFORM_ADMIN_EMAIL).first()
@@ -436,7 +437,17 @@ def ensure_platform_admin(password: str) -> tuple[str, bool]:
             print(f"Created platform admin: {PLATFORM_ADMIN_EMAIL}")
         else:
             print(f"Platform admin already exists, password unchanged: {PLATFORM_ADMIN_EMAIL}")
-        return str(admin.id), created
+        return session_token(admin), created
+    finally:
+        db.close()
+
+
+def skip_password_change(owner_email: str) -> None:
+    """Demo owners keep the demo password, so they aren't made to replace it."""
+    db = SessionLocal()
+    try:
+        db.query(SalonAdmin).filter(SalonAdmin.email == owner_email).one().must_change_password = False
+        db.commit()
     finally:
         db.close()
 
@@ -446,14 +457,13 @@ def main() -> None:
     platform_password, platform_generated = demo_password("DEMO_PLATFORM_ADMIN_PASSWORD")
     owner_password, owner_generated = demo_password("DEMO_OWNER_PASSWORD")
 
-    platform_admin_id, platform_created = ensure_platform_admin(platform_password)
+    token, platform_created = ensure_platform_admin(platform_password)
     if platform_created and platform_generated:
         print(f"  Generated password, shown once: {platform_password}")
     client = TestClient(app)
 
     # Signed directly instead of signing in, so a second run works even though
     # the password of an existing account is not known here.
-    token = create_access_token({"sub": platform_admin_id, "role": "platform_admin"})
     platform_headers = {"Authorization": f"Bearer {token}"}
     owner_password_shown = False
 
@@ -474,6 +484,7 @@ def main() -> None:
             print(f"  Generated password for all new demo owners, shown once: {owner_password}")
             owner_password_shown = True
 
+        skip_password_change(salon_data["admin_email"])
         salon_login = client.post(
             "/auth/salon-admin/login",
             json={"email": salon_data["admin_email"], "password": salon_data["admin_password"]},

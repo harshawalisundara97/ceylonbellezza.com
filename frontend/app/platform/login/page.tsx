@@ -16,10 +16,11 @@ export default function PlatformLoginPage() {
       imageSrc={STOCK.loginPlatform.src}
       imageAlt={STOCK.loginPlatform.alt}
       quote="Bringing Sri Lanka's best salons online, one listing at a time."
+      forgotHref="/forgot-password?for=platform"
       onLogin={async (email, password) => {
-        const token = await loginPlatformAdmin(email, password);
-        saveToken(token);
-        router.push("/platform");
+        const session = await loginPlatformAdmin(email, password);
+        saveToken(session.access_token);
+        router.push(session.must_change_password ? "/platform/account" : "/platform");
       }}
       errorMessage={(err) => (err instanceof PlatformApiError ? err.message : "Couldn't reach the server. Check your connection and try again.")}
     />

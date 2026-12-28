@@ -1,12 +1,12 @@
-from app.auth.security import create_access_token
 from app.models import Salon, Staff
+from tests.conftest import owner_token
 
 
 def _salon_and_token(db_session):
     salon = Salon(slug="salon-1", name="Salon", category="unisex", address="Addr", city="Colombo")
     db_session.add(salon)
     db_session.commit()
-    token = create_access_token({"sub": "admin-1", "role": "salon_admin", "salon_id": str(salon.id)})
+    token = owner_token(salon)
     return salon, token
 
 
@@ -67,7 +67,7 @@ def test_availability_wrong_salon_staff_id_404(client, db_session):
     salon_b = Salon(slug="salon-b", name="Salon B", category="unisex", address="Addr B", city="Kandy")
     db_session.add_all([salon_a, salon_b])
     db_session.commit()
-    token_a = create_access_token({"sub": "admin-a", "role": "salon_admin", "salon_id": str(salon_a.id)})
+    token_a = owner_token(salon_a)
     staff_b = _staff(db_session, salon_b)
 
     response = client.get(

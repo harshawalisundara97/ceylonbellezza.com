@@ -2,8 +2,8 @@
 
 import pytest
 
-from app.auth.security import create_access_token
 from app.models import Salon
+from tests.conftest import owner_token
 
 WEEK = [
     {"day_of_week": 0, "start_time": "09:00", "end_time": "18:00"},
@@ -15,7 +15,7 @@ def _salon(db_session, slug):
     salon = Salon(slug=slug, name="Salon", category="unisex", address="Addr", city="Colombo")
     db_session.add(salon)
     db_session.commit()
-    token = create_access_token({"sub": "admin-1", "role": "salon_admin", "salon_id": str(salon.id)})
+    token = owner_token(salon)
     return {"Authorization": f"Bearer {token}"}
 
 

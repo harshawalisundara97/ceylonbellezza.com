@@ -1,7 +1,10 @@
 import { apiErrorMessage } from "./apiError";
-import { getToken, clearToken } from "./platformAuth";
+import { getToken, clearToken, saveToken } from "./platformAuth";
+import { SignInResult, tokenRenewer } from "./session";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+
+const renewToken = tokenRenewer({ getToken, saveToken });
 
 export class PlatformApiError extends Error {
   status: number;
@@ -13,6 +16,7 @@ export class PlatformApiError extends Error {
 }
 
 export async function platformFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+  await renewToken();
   const token = getToken();
   const headers = new Headers(options.headers);
   headers.set("Content-Type", "application/json");
@@ -30,6 +34,11 @@ export async function platformFetch<T>(path: string, options: RequestInit = {}):
     throw new PlatformApiError(401, "Not authenticated");
   }
 
+  // A temporary password has to be replaced before anything else.
+  if (response.status === 428 && window.location.pathname !== "/platform/account") {
+    window.location.href = "/platform/account";
+  }
+
   if (!response.ok) {
     throw new PlatformApiError(response.status, await apiErrorMessage(response, "Request failed"));
   }
@@ -41,7 +50,7 @@ export async function platformFetch<T>(path: string, options: RequestInit = {}):
   return response.json();
 }
 
-export async function loginPlatformAdmin(email: string, password: string): Promise<string> {
+export async function loginPlatformAdmin(email: string, password: string): Promise<SignInResult> {
   const response = await fetch(`${API_URL}/auth/platform-admin/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -50,6 +59,5 @@ export async function loginPlatformAdmin(email: string, password: string): Promi
   if (!response.ok) {
     throw new PlatformApiError(response.status, await apiErrorMessage(response, "We couldn't sign you in. Please try again."));
   }
-  const data = await response.json();
-  return data.access_token;
+  return response.json();
 }

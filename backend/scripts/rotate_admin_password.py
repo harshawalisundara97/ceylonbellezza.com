@@ -14,7 +14,6 @@ import sys
 
 from sqlalchemy.engine import make_url
 
-from app.auth.security import hash_password
 from app.config import settings
 from app.database import SessionLocal
 from app.models import PlatformAdmin, SalonAdmin
@@ -44,14 +43,11 @@ def main(argv: list[str] | None = None) -> None:
         if getpass.getpass("Repeat new password: ") != password:
             sys.exit("The passwords do not match. Nothing was changed.")
 
-        admin.password_hash = hash_password(password)
+        admin.set_password(password)
         db.commit()
     finally:
         db.close()
-    print(
-        "Password changed. Anyone already signed in stays signed in for up to "
-        f"{settings.access_token_expire_minutes} minutes."
-    )
+    print("Password changed. Anyone signed in to this account has been signed out.")
 
 
 if __name__ == "__main__":

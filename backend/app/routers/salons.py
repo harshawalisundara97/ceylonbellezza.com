@@ -45,7 +45,12 @@ def create_salon(payload: SalonCreateRequest, db: Session = Depends(get_db)):
             detail="A salon with this slug or an admin with this email already exists",
         )
 
-    admin = SalonAdmin(salon_id=salon.id, email=payload.admin_email, password_hash=hash_password(payload.admin_password))
+    admin = SalonAdmin(
+        salon_id=salon.id,
+        email=payload.admin_email,
+        password_hash=hash_password(payload.admin_password),
+        must_change_password=True,  # the operator chose it, not the owner
+    )
     db.add(admin)
 
     try:

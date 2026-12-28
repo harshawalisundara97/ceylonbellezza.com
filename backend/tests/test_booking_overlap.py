@@ -6,11 +6,10 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from fastapi.testclient import TestClient
 
-from app.auth.security import create_access_token
 from app.database import get_db
 from app.main import app
 from app.models import Booking, Salon, Service, Staff
-from tests.conftest import TestSessionLocal, open_every_day
+from tests.conftest import open_every_day, owner_token, TestSessionLocal
 
 START = (datetime.now(timezone.utc) + timedelta(days=2)).replace(hour=5, minute=0, second=0, microsecond=0)
 
@@ -53,7 +52,7 @@ def _payload(service, staff, when):
 
 
 def _headers(salon):
-    token = create_access_token({"sub": "admin-1", "role": "salon_admin", "salon_id": str(salon.id)})
+    token = owner_token(salon)
     return {"Authorization": f"Bearer {token}"}
 
 

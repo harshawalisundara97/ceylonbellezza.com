@@ -16,10 +16,11 @@ export default function AdminLoginPage() {
       imageSrc={STOCK.loginSalon.src}
       imageAlt={STOCK.loginSalon.alt}
       quote="Every appointment, every chair, every client, in one calm place."
+      forgotHref="/forgot-password"
       onLogin={async (email, password) => {
-        const token = await loginSalonAdmin(email, password);
-        saveToken(token);
-        router.push("/admin");
+        const session = await loginSalonAdmin(email, password);
+        saveToken(session.access_token);
+        router.push(session.must_change_password ? "/admin/account" : "/admin");
       }}
       errorMessage={(err) => (err instanceof AdminApiError ? err.message : "Couldn't reach the server. Check your connection and try again.")}
     />

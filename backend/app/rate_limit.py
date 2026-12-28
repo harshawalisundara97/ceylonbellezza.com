@@ -30,6 +30,8 @@ class Limit:
 # Many phones in Sri Lanka share one address, so limits per address stay generous.
 LOGIN_PER_ACCOUNT = Limit("login-account", 10, timedelta(minutes=15))  # one address trying one account
 LOGIN_PER_ADDRESS = Limit("login-address", 60, timedelta(minutes=15))
+RESET_PER_ACCOUNT = Limit("reset-account", 5, timedelta(hours=1))
+RESET_PER_ADDRESS = Limit("reset-address", 20, timedelta(hours=1))
 BOOKING = Limit("booking", 20, timedelta(hours=1))
 PARTNER_FORM = Limit("partner-form", 10, timedelta(hours=1))
 CHAT = Limit("chat", 10, timedelta(minutes=1))

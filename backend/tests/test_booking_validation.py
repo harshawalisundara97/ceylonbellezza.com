@@ -4,10 +4,9 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from app.auth.security import create_access_token
 from app.booking_rules import BOOKING_HORIZON_DAYS
 from app.models import Booking, Salon, Service
-from tests.conftest import open_every_day
+from tests.conftest import open_every_day, owner_token
 
 NOW = datetime.now(timezone.utc)
 VALID_TIME = (NOW + timedelta(days=2)).replace(hour=5, minute=0, second=0, microsecond=0)
@@ -99,7 +98,7 @@ def test_bad_service_details_are_refused(client, db_session, changes):
     salon = Salon(slug="salon-2", name="Salon", category="unisex", address="Addr", city="Colombo")
     db_session.add(salon)
     db_session.commit()
-    token = create_access_token({"sub": "admin-1", "role": "salon_admin", "salon_id": str(salon.id)})
+    token = owner_token(salon)
     payload = {"name": "Cut", "category": "hair", "price": 1500, "duration_minutes": 30, **changes}
 
     response = client.post("/dashboard/services", json=payload, headers={"Authorization": f"Bearer {token}"})

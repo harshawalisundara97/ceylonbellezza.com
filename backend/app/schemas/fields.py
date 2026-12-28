@@ -29,3 +29,14 @@ def line(max_length: int):
 
 
 Phone = Annotated[str, StringConstraints(strip_whitespace=True, max_length=30), AfterValidator(_phone)]
+
+
+def _new_password(value: str) -> str:
+    if len(value) < 12:
+        raise ValueError("Use at least 12 characters")
+    if len(value.encode()) > 72:  # bcrypt ignores everything after this
+        raise ValueError("That password is too long")
+    return value
+
+
+NewPassword = Annotated[str, AfterValidator(_new_password)]

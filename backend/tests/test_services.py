@@ -1,12 +1,12 @@
-from app.auth.security import create_access_token
 from app.models import Salon
+from tests.conftest import owner_token
 
 
 def _salon_and_token(db_session, salon_id_suffix="1"):
     salon = Salon(slug=f"salon-{salon_id_suffix}", name="Salon", category="unisex", address="Addr", city="Colombo")
     db_session.add(salon)
     db_session.commit()
-    token = create_access_token({"sub": "admin-1", "role": "salon_admin", "salon_id": str(salon.id)})
+    token = owner_token(salon)
     return salon, token
 
 

@@ -15,12 +15,13 @@ interface ConsoleLoginProps {
   imageSrc: string;
   imageAlt: string;
   quote: string;
+  forgotHref: string;
   onLogin: (email: string, password: string) => Promise<void>;
   errorMessage: (err: unknown) => string;
 }
 
 /** Split-screen sign-in used by the salon console and platform console. */
-export default function ConsoleLogin({ eyebrow, title, subtitle, imageSrc, imageAlt, quote, onLogin, errorMessage }: ConsoleLoginProps) {
+export default function ConsoleLogin({ eyebrow, title, subtitle, imageSrc, imageAlt, quote, forgotHref, onLogin, errorMessage }: ConsoleLoginProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -101,6 +102,9 @@ export default function ConsoleLogin({ eyebrow, title, subtitle, imageSrc, image
             <Button type="submit" size="lg" loading={submitting} className="mt-2 w-full">
               {submitting ? "Signing in…" : "Sign in"}
             </Button>
+            <p className="text-center text-sm">
+              <Link href={forgotHref} className="text-taupe underline underline-offset-4 transition-colors hover:text-ink">Forgot your password?</Link>
+            </p>
           </form>
         </div>
       </section>

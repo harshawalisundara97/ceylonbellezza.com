@@ -1,7 +1,10 @@
 import { apiErrorMessage } from "./apiError";
-import { getToken, clearToken } from "./adminAuth";
+import { getToken, clearToken, saveToken } from "./adminAuth";
+import { SignInResult, tokenRenewer } from "./session";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+
+const renewToken = tokenRenewer({ getToken, saveToken });
 
 export class AdminApiError extends Error {
   status: number;
@@ -13,6 +16,7 @@ export class AdminApiError extends Error {
 }
 
 export async function adminFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+  await renewToken();
   const token = getToken();
   const headers = new Headers(options.headers);
   headers.set("Content-Type", "application/json");
@@ -30,6 +34,11 @@ export async function adminFetch<T>(path: string, options: RequestInit = {}): Pr
     throw new AdminApiError(401, "Not authenticated");
   }
 
+  // A temporary password has to be replaced before anything else.
+  if (response.status === 428 && window.location.pathname !== "/admin/account") {
+    window.location.href = "/admin/account";
+  }
+
   if (!response.ok) {
     throw new AdminApiError(response.status, await apiErrorMessage(response, "Request failed"));
   }
@@ -41,7 +50,7 @@ export async function adminFetch<T>(path: string, options: RequestInit = {}): Pr
   return response.json();
 }
 
-export async function loginSalonAdmin(email: string, password: string): Promise<string> {
+export async function loginSalonAdmin(email: string, password: string): Promise<SignInResult> {
   const response = await fetch(`${API_URL}/auth/salon-admin/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -50,6 +59,5 @@ export async function loginSalonAdmin(email: string, password: string): Promise<
   if (!response.ok) {
     throw new AdminApiError(response.status, await apiErrorMessage(response, "We couldn't sign you in. Please try again."));
   }
-  const data = await response.json();
-  return data.access_token;
+  return response.json();
 }

@@ -4,8 +4,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from app.auth.security import create_access_token
 from app.models import Salon, Service
+from tests.conftest import owner_token
 
 START = (datetime.now(timezone.utc) + timedelta(days=2)).replace(hour=5, minute=0, second=0, microsecond=0)
 
@@ -20,7 +20,7 @@ def _salon(db_session, slug):
     ]
     db_session.add_all(services)
     db_session.commit()
-    token = create_access_token({"sub": "admin-1", "role": "salon_admin", "salon_id": str(salon.id)})
+    token = owner_token(salon)
     return salon, [str(s.id) for s in services], {"Authorization": f"Bearer {token}"}
 
 

@@ -1,4 +1,5 @@
 import os
+import uuid
 
 os.environ.setdefault("DATABASE_URL", "postgresql://ceylon:ceylon@localhost:5432/ceylon_bellezza")
 os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-only-used-by-the-tests")
@@ -9,10 +10,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
+from app.auth.dependencies import session_token
 from app.config import settings
 from app.database import Base, get_db
 from app.main import app
-from app.models import SalonHours
+from app.models import PlatformAdmin, SalonAdmin, SalonHours
 from tests.database_guard import safe_test_database_url
 
 # Must stay before create_engine: db_session drops every table in this database.
@@ -64,3 +66,22 @@ def open_every_day(db_session, salon, start="08:00", end="20:00"):
         SalonHours(salon_id=salon.id, day_of_week=day, start_time=start, end_time=end) for day in range(7)
     )
     db_session.commit()
+
+
+def _token_for(model, **values) -> str:
+    """Tokens only work for accounts that exist, so this adds one if needed."""
+    with TestSessionLocal() as session:
+        account = session.query(model).filter_by(**values).first()
+        if account is None:
+            account = model(email=f"{uuid.uuid4()}@example.com", password_hash="x", **values)
+            session.add(account)
+            session.commit()
+        return session_token(account)
+
+
+def owner_token(salon) -> str:
+    return _token_for(SalonAdmin, salon_id=salon.id)
+
+
+def platform_token() -> str:
+    return _token_for(PlatformAdmin)

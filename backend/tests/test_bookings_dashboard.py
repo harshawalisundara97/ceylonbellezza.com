@@ -1,15 +1,15 @@
 from datetime import datetime, timedelta, timezone
 
-from app.auth.security import create_access_token
 from app.localtime import SALON_TZ
 from app.models import Booking, Salon, Service, Staff
+from tests.conftest import owner_token
 
 
 def _salon_and_token(db_session):
     salon = Salon(slug="salon-1", name="Salon", category="unisex", address="Addr", city="Colombo")
     db_session.add(salon)
     db_session.commit()
-    token = create_access_token({"sub": "admin-1", "role": "salon_admin", "salon_id": str(salon.id)})
+    token = owner_token(salon)
     return salon, token
 
 
@@ -58,7 +58,7 @@ def test_list_bookings_tenant_isolation(client, db_session):
     salon_b = Salon(slug="salon-b", name="Salon B", category="unisex", address="Addr B", city="Kandy")
     db_session.add_all([salon_a, salon_b])
     db_session.commit()
-    token_a = create_access_token({"sub": "admin-a", "role": "salon_admin", "salon_id": str(salon_a.id)})
+    token_a = owner_token(salon_a)
 
     service_b, _ = _service_and_staff(db_session, salon_b)
     db_session.add(_booking(salon_b, service_b, None, datetime.now(timezone.utc) + timedelta(days=1)))
@@ -105,7 +105,7 @@ def test_update_booking_status_wrong_salon_404(client, db_session):
     salon_b = Salon(slug="salon-b", name="Salon B", category="unisex", address="Addr B", city="Kandy")
     db_session.add_all([salon_a, salon_b])
     db_session.commit()
-    token_a = create_access_token({"sub": "admin-a", "role": "salon_admin", "salon_id": str(salon_a.id)})
+    token_a = owner_token(salon_a)
 
     service_b, staff_b = _service_and_staff(db_session, salon_b)
     booking_b = _booking(salon_b, service_b, staff_b, datetime.now(timezone.utc) + timedelta(days=1))

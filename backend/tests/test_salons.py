@@ -2,10 +2,11 @@ from unittest.mock import patch
 
 from app.auth.security import create_access_token
 from app.models import Salon
+from tests.conftest import platform_token
 
 
 def _platform_token():
-    return create_access_token({"sub": "platform-1", "role": "platform_admin"})
+    return platform_token()
 
 
 def test_create_salon_geocodes_when_lat_lng_missing(client, db_session):

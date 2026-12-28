@@ -8,11 +8,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 
 from app.admin import SESSION_KEY
-from app.auth.security import create_access_token, hash_password
+from app.auth.security import hash_password
 from app.config import Settings, settings
 from app.database import get_db
 from app.main import create_app
 from app.models import PlatformAdmin, Salon, SalonAdmin
+from tests.conftest import platform_token
 
 PANEL_SECRET = "panel-session-secret-only-used-by-the-tests"
 OFF = {"enable_sqladmin": False, "sqladmin_allow_edits": False, "sqladmin_session_secret": "", "enable_api_docs": False}
@@ -51,7 +52,7 @@ def _sign_in(client, password="adminpass"):
 
 
 def _platform_headers():
-    token = create_access_token({"sub": "admin-1", "role": "platform_admin"})
+    token = platform_token()
     return {"Authorization": f"Bearer {token}"}
 
 
@@ -170,7 +171,7 @@ def test_session_does_not_contain_an_api_token(make_client, records):
 
 @pytest.mark.parametrize("secret", [settings.jwt_secret_key, PANEL_SECRET])
 def test_api_token_is_not_a_panel_session(make_client, records, secret):
-    token = create_access_token({"sub": "admin-1", "role": "platform_admin"})
+    token = platform_token()
     client = make_client(VIEW_ONLY)
     assert _is_sent_to_login(client.get("/admin/salon/list", headers={"Authorization": f"Bearer {token}"}))
     client.cookies.set("session", _session_cookie({"token": token}, secret))

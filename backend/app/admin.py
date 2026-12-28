@@ -68,14 +68,14 @@ class PlatformAdminView(ModelView, model=PlatformAdmin):
     name = "Platform Admin"
     column_list = [PlatformAdmin.id, PlatformAdmin.email]
     column_details_exclude_list = [PlatformAdmin.password_hash]
-    form_excluded_columns = [PlatformAdmin.password_hash]
+    form_excluded_columns = [PlatformAdmin.password_hash, PlatformAdmin.session_version]
 
 
 class SalonAdminView(ModelView, model=SalonAdmin):
     name = "Salon Admin"
     column_list = [SalonAdmin.id, SalonAdmin.email, SalonAdmin.salon_id]
     column_details_exclude_list = [SalonAdmin.password_hash]
-    form_excluded_columns = [SalonAdmin.password_hash]
+    form_excluded_columns = [SalonAdmin.password_hash, SalonAdmin.session_version]
 
 
 class ServiceView(ModelView, model=Service):

@@ -1,7 +1,7 @@
 from unittest.mock import patch
 
-from app.auth.security import create_access_token
 from app.models import SalonLead
+from tests.conftest import platform_token
 
 
 def test_create_lead(client, db_session):
@@ -21,7 +21,7 @@ def test_create_lead(client, db_session):
 
 
 def _platform_token():
-    return create_access_token({"sub": "platform-1", "role": "platform_admin"})
+    return platform_token()
 
 
 def _create_lead(db_session):

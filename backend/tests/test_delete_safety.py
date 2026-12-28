@@ -3,15 +3,15 @@ records still referenced by bookings are protected with a 409."""
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
-from app.auth.security import create_access_token
 from app.models import Booking, Salon, Service, Staff, StaffAvailability, staff_services
+from tests.conftest import owner_token, platform_token
 
 
 def _salon_and_token(db_session):
     salon = Salon(slug="salon-del", name="Salon", category="unisex", address="Addr", city="Colombo")
     db_session.add(salon)
     db_session.commit()
-    token = create_access_token({"sub": "admin-1", "role": "salon_admin", "salon_id": str(salon.id)})
+    token = owner_token(salon)
     return salon, {"Authorization": f"Bearer {token}"}
 
 
@@ -98,7 +98,7 @@ def test_delete_service_with_bookings_returns_409(client, db_session):
 
 
 def test_create_salon_still_succeeds_when_geocoding_raises(client, db_session):
-    token = create_access_token({"sub": "platform-1", "role": "platform_admin"})
+    token = platform_token()
     with patch("app.routers.salons.geocode_address", side_effect=ValueError("Must provide API key")):
         response = client.post(
             "/admin/salons",

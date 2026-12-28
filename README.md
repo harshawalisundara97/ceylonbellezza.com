@@ -102,12 +102,15 @@ keep a history, so clear the statement from it afterwards.
 ```sql
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 UPDATE platform_admins
-SET password_hash = crypt('NEW-PASSWORD-HERE', gen_salt('bf', 12))
+SET password_hash = crypt('NEW-PASSWORD-HERE', gen_salt('bf', 12)),
+    session_version = session_version + 1  -- signs out everyone using the old password
 WHERE email = 'someone@example.com';
 ```
 
-Use `salon_admins` for a salon owner. Anyone already signed in stays signed in until
-their token expires (30 minutes by default).
+Use `salon_admins` for a salon owner. Both ways sign the account out everywhere.
+
+Changing `JWT_SECRET_KEY` signs everyone out and also ends every private booking link
+and password link already sent.
 
 ## Tests
 

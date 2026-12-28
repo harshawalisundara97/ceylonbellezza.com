@@ -2,8 +2,9 @@
 
 import pytest
 
-from app.auth.security import create_access_token, hash_password
+from app.auth.security import hash_password
 from app.models import PlatformAdmin, Salon, SalonAdmin
+from tests.conftest import platform_token
 
 LOGIN = {"email": "owner@example.com", "password": "secret123"}
 
@@ -16,7 +17,7 @@ def world(client, db_session):
     db_session.commit()
     db_session.add(SalonAdmin(salon_id=salon.id, email=LOGIN["email"], password_hash=hash_password(LOGIN["password"])))
     db_session.commit()
-    platform = {"Authorization": f"Bearer {create_access_token({'sub': str(operator.id), 'role': 'platform_admin'})}"}
+    platform = {"Authorization": f"Bearer {platform_token()}"}
 
     def set_status(value):
         response = client.patch(f"/admin/salons/{salon.id}/status", json={"status": value}, headers=platform)

@@ -5,9 +5,8 @@ from datetime import datetime, timedelta, timezone
 import httpx
 import pytest
 
-from app.auth.security import create_access_token
 from app.models import Booking, Salon, SalonAdmin, Service, Staff
-from tests.conftest import open_every_day
+from tests.conftest import open_every_day, owner_token
 
 # 05:00 UTC is 10:30 in Sri Lanka
 START = (datetime.now(timezone.utc) + timedelta(days=2)).replace(hour=5, minute=0, second=0, microsecond=0)
@@ -24,7 +23,7 @@ def world(client, db_session):
     db_session.commit()
     db_session.add(Staff(salon_id=salon.id, name="Nadeesha", bio="", services=[service]))
     db_session.commit()
-    token = create_access_token({"sub": "admin-1", "role": "salon_admin", "salon_id": str(salon.id)})
+    token = owner_token(salon)
 
     class World:
         def book(self):
