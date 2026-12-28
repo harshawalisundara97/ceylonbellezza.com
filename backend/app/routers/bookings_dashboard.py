@@ -1,10 +1,10 @@
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app import localtime
+from app import booking_emails, localtime
 from app.auth.dependencies import get_current_salon_admin
 from app.booking_rules import SlotUnavailable, ensure_staff_free, lock_salon
 from app.database import get_db
@@ -68,16 +68,23 @@ def update_booking_status(
     db: Session = Depends(get_db),
 ):
     booking = _get_owned_booking(booking_id, admin, db)
-    if payload.status != "cancelled":
-        # Refresh inside the lock: another request may have cancelled it since it was loaded.
-        lock_salon(db, booking.salon_id)
-        db.refresh(booking)
-        if booking.status == "cancelled" and booking.staff_id is not None:
-            try:
-                ensure_staff_free(db, booking.staff_id, booking.scheduled_at, booking.ends_at, booking.id)
-            except SlotUnavailable as exc:
-                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    # Refresh inside the lock: another request may have changed it since it was loaded.
+    lock_salon(db, booking.salon_id)
+    db.refresh(booking)
+    previous = booking.status
+    if payload.status != "cancelled" and previous == "cancelled" and booking.staff_id is not None:
+        try:
+            ensure_staff_free(db, booking.staff_id, booking.scheduled_at, booking.ends_at, booking.id)
+        except SlotUnavailable as exc:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     booking.status = payload.status
     db.commit()
     db.refresh(booking)
+
+    # Only a real change is news, and only while the appointment is still ahead.
+    if booking.status != previous and booking.scheduled_at > datetime.now(timezone.utc):
+        if booking.status == "confirmed":
+            booking_emails.booking_confirmed(db, booking)
+        elif booking.status == "cancelled":
+            booking_emails.booking_cancelled_by_salon(db, booking)
     return booking

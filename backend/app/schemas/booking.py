@@ -47,6 +47,10 @@ class BookingRead(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class BookingCreated(BookingRead):
+    email_sent: bool = False
+
+
 class DayAvailability(BaseModel):
     date: date
     times: list[datetime]

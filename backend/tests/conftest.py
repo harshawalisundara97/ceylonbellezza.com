@@ -3,6 +3,7 @@ import os
 os.environ.setdefault("DATABASE_URL", "postgresql://ceylon:ceylon@localhost:5432/ceylon_bellezza")
 os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-only-used-by-the-tests")
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -17,6 +18,20 @@ from tests.database_guard import safe_test_database_url
 # Must stay before create_engine: db_session drops every table in this database.
 test_engine = create_engine(safe_test_database_url(settings.test_database_url, settings.database_url))
 TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
+
+
+@pytest.fixture(autouse=True)
+def outbox(monkeypatch):
+    """Collects emails instead of sending them, even if the developer's .env has a real key."""
+    sent = []
+
+    def post(url, *, headers, json, timeout):
+        sent.append(json)
+        return httpx.Response(200, json={"id": "test"})
+
+    monkeypatch.setattr(settings, "resend_api_key", "test-key")
+    monkeypatch.setattr("app.email.httpx.post", post)
+    return sent
 
 
 @pytest.fixture()

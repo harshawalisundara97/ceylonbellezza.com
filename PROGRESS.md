@@ -7,12 +7,12 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 | Status | In development. The live site is a demo, not ready for real clients |
 | Phase | 1. Booking reliability and data integrity |
 | Current task | None in progress |
-| Last completed task | CBZ-022: Shared rate limiting |
-| Completed | 12 of 69 |
-| Remaining | 57 (11 of them blocked) |
-| Latest tests | 279 backend tests, site lint, types, build and smoke tests pass (28 December 2026) |
+| Last completed task | CBZ-013: Booking emails to client and salon |
+| Completed | 14 of 69 |
+| Remaining | 55 (11 of them blocked) |
+| Latest tests | 290 backend tests, site lint, types, build and smoke tests pass (28 December 2026) |
 | Latest commit | `git log -1` |
-| Next task | CBZ-012 |
+| Next task | CBZ-014 |
 
 ## How to resume
 
@@ -48,4 +48,4 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 
 ## Known limitations
 
-- See the open tasks in the backlog. The most visible: no emails are sent for bookings yet (CBZ-013).
+- See the open tasks in the backlog. Emails are built and tested with a stand-in sender, not with a real delivery. Until a domain is verified (CBZ-019) Resend only delivers to its own account address.

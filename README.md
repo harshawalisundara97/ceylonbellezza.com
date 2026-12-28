@@ -47,8 +47,10 @@ Open http://localhost:3000. CORS in `backend/app/main.py` only allows
 `http://localhost:3000`, so use that address (not `127.0.0.1`) in the browser.
 
 Optional keys in `backend/.env`: `GOOGLE_MAPS_API_KEY` (geocoding salon addresses;
-salons are still created without it), `RESEND_API_KEY` (emailing new owners their
-sign-in; without it the platform console shows a temporary password instead),
+salons are still created without it), `RESEND_API_KEY` (booking emails and new
+owners' sign-in details; without it nothing is emailed and the platform console shows
+the temporary password), `EMAIL_FROM` (the sender; the default only delivers to the
+Resend account's own address, so set one on a verified domain for real use),
 `ANTHROPIC_API_KEY` (chat assistant).
 
 ### API docs and the raw database panel
