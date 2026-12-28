@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import TimePicker from "./TimePicker";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarCheck2, Check, Clock3, Scissors, UserRound, Wallet } from "lucide-react";
-import { BookingError, createBooking } from "@/lib/api";
-import { Booking, SalonDetail } from "@/lib/types";
-import { formatDate, formatTime } from "@/lib/salonTime";
+import { BookingError, createBooking, getFreeTimes } from "@/lib/api";
+import { CreatedBooking, SalonDetail } from "@/lib/types";
+import { formatWhen } from "@/lib/salonTime";
 import { formatCurrency } from "@/lib/format";
 import { useToast } from "@/components/ui/Toast";
 import Input from "@/components/ui/Input";
@@ -14,6 +14,7 @@ import Button from "@/components/ui/Button";
 import Avatar from "@/components/ui/Avatar";
 import { cn } from "@/components/ui/cn";
 import { SELECT_SERVICE_EVENT } from "./BookServiceButton";
+import TimePicker from "./TimePicker";
 
 type Gender = "" | "male" | "female" | "other" | "child";
 
@@ -33,10 +34,6 @@ const GENDER_OPTIONS: { value: Exclude<Gender, "">; label: string }[] = [
   { value: "child", label: "Child" },
   { value: "other", label: "Other" },
 ];
-
-function formatWhen(startsAt: string) {
-  return `${formatDate(startsAt, { weekday: "short", day: "numeric", month: "short" })}, ${formatTime(startsAt)}`;
-}
 
 function StepTitle({ n, title, done }: { n: number; title: string; done: boolean }) {
   return (
@@ -59,9 +56,15 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
   const { showToast } = useToast();
   const [form, setForm] = useState(EMPTY_FORM);
   const [error, setError] = useState<string | null>(null);
-  const [confirmed, setConfirmed] = useState<Booking | null>(null);
+  const [confirmed, setConfirmed] = useState<CreatedBooking | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [reload, setReload] = useState(0);
+
+  const loadTimes = useCallback(
+    (from: string, days: number) =>
+      getFreeTimes(salon.slug, { serviceId: form.service_id, staffId: form.staff_id, from, days }),
+    [salon.slug, form.service_id, form.staff_id]
+  );
 
   /** The free times depend on the service and stylist, so changing either clears the time. */
   function chooseService(id: string) {
@@ -147,7 +150,7 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
             </span>
             <div>
               <h2 className="font-serif text-3xl font-semibold leading-tight text-ink">Request sent</h2>
-              <p className="mt-1 text-sm text-taupe">{salon.name} still has to confirm it. Your reference is <strong className="whitespace-nowrap font-mono text-ink">{confirmed.reference}</strong>. Please keep it in case you need to contact them.</p>
+              <p className="mt-1 text-sm text-taupe">{salon.name} still has to confirm it. Your reference is <strong className="whitespace-nowrap font-mono text-ink">{confirmed.reference}</strong>.{confirmed.email_sent ? " We've emailed you a copy." : " Please save the link below: it is the only way back to this booking."}</p>
             </div>
           </div>
           <dl className="grid gap-px bg-hairline sm:grid-cols-3">
@@ -162,7 +165,10 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
               </div>
             ))}
           </dl>
-          <div className="border-t border-hairline px-6 py-4">
+          <div className="flex flex-wrap items-center gap-3 border-t border-hairline px-6 py-4">
+            <Link href={`/booking#${confirmed.manage_token}`} className="inline-flex h-10 items-center rounded-sm bg-accent px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-accent/90">
+              View, move or cancel
+            </Link>
             <Button variant="secondary" onClick={() => setConfirmed(null)}>Book another appointment</Button>
           </div>
         </div>
@@ -252,9 +258,7 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
             {service ? (
               <TimePicker
                 key={`${form.service_id}|${form.staff_id}|${reload}`}
-                slug={salon.slug}
-                serviceId={form.service_id}
-                staffId={form.staff_id}
+                loadTimes={loadTimes}
                 value={form.scheduled_at}
                 onChange={(startsAt) => setForm((f) => ({ ...f, scheduled_at: startsAt }))}
               />

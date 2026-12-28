@@ -1,13 +1,13 @@
 import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app import booking_emails, localtime
+from app.booking_link import token_for
 from app.booking_rules import (
-    BOOKING_HORIZON_DAYS,
     InvalidTime,
     SlotUnavailable,
     ensure_sensible_time,
@@ -23,9 +23,9 @@ from app.schemas.public import (
     PublicServiceRead,
     PublicStaffRead,
 )
-from app.schemas.booking import AvailabilityResponse, BookingCreated, BookingCreateRequest, DayAvailability
+from app.schemas.booking import AvailabilityResponse, BookingCreated, BookingCreateRequest, BookingRead
 from app.schemas.hours import DayHours
-from app.schedule import Schedule
+from app.schedule import Schedule, bookable_days, free_times
 
 router = APIRouter(prefix="/salons", tags=["public"])
 
@@ -134,20 +134,8 @@ def list_free_times(
     salon = _bookable_salon(slug, db)
     service = _check_choice(salon, service_id, staff_id, db)
 
-    now = datetime.now(timezone.utc)
-    latest = now + timedelta(days=BOOKING_HORIZON_DAYS)
-    today, last_bookable = localtime.today(), latest.astimezone(localtime.SALON_TZ).date()
-    first = max(from_date or today, today)
-    last = min(first, last_bookable) + timedelta(days=days - 1)
-    last = min(last, last_bookable)
-    calendar = [first + timedelta(days=n) for n in range((last - first).days + 1)]
-
-    schedule = Schedule(db, salon, service, first, last)
-    return AvailabilityResponse(
-        takes_bookings=schedule.takes_bookings,
-        last_date=last_bookable,
-        days=[DayAvailability(date=day, times=schedule.times(day, staff_id, now, latest)) for day in calendar],
-    )
+    first, last = bookable_days(from_date, days)
+    return free_times(Schedule(db, salon, service, first, last), first, last, staff_id)
 
 
 @router.post("/{slug}/bookings", response_model=BookingCreated, status_code=status.HTTP_201_CREATED)
@@ -186,6 +174,6 @@ def create_booking(slug: str, payload: BookingCreateRequest, request: Request, d
     db.add(booking)
     db.commit()
     db.refresh(booking)
-    created = BookingCreated.model_validate(booking)
+    created = BookingCreated(**BookingRead.model_validate(booking).model_dump(), manage_token=token_for(booking.id))
     created.email_sent = booking_emails.booking_requested(db, booking)
     return created

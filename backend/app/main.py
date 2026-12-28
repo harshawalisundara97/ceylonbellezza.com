@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.admin import register_admin
 from app.config import Settings, settings
-from app.routers import auth, bookings_dashboard, chat, content, gallery, hours, leads, public, salons, services, staff
+from app.routers import auth, bookings_dashboard, chat, client_booking, content, gallery, hours, leads, public, salons, services, staff
 
 
 def create_app(settings: Settings) -> FastAPI:
@@ -29,6 +29,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(content.router)
     app.include_router(public.router)
     app.include_router(bookings_dashboard.router)
+    app.include_router(client_booking.router)
     app.include_router(chat.router)
 
     # Must stay after the routers: the panel is mounted at /admin, and the API

@@ -52,3 +52,8 @@ export function formatDate(
 ): string {
   return new Date(value).toLocaleDateString("en-GB", { ...options, timeZone: TIME_ZONE });
 }
+
+/** "Wed, 30 Dec, 10:30" */
+export function formatWhen(value: string | Date): string {
+  return `${formatDate(value, { weekday: "short", day: "numeric", month: "short" })}, ${formatTime(value)}`;
+}

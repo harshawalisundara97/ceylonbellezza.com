@@ -48,7 +48,30 @@ class BookingRead(BaseModel):
 
 
 class BookingCreated(BookingRead):
+    # Opens the client's own booking page. Only the person who made the booking gets it.
+    manage_token: str
     email_sent: bool = False
+
+
+class ClientBookingRead(BaseModel):
+    """What the private link shows. No phone or email, in case the link is passed on."""
+
+    reference: str
+    status: BookingStatus
+    salon_name: str
+    salon_slug: str | None  # None when the salon has no public page
+    salon_address: str
+    service_name: str
+    staff_name: str | None
+    scheduled_at: datetime
+    duration_minutes: int
+    price: float
+    can_cancel: bool
+    can_move: bool
+
+
+class RescheduleRequest(BaseModel):
+    scheduled_at: AwareDatetime
 
 
 class DayAvailability(BaseModel):

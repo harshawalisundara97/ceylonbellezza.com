@@ -89,6 +89,28 @@ export interface Booking {
   status: string;
 }
 
+export interface CreatedBooking extends Booking {
+  /** Opens the client's own booking page. */
+  manage_token: string;
+  email_sent: boolean;
+}
+
+/** What the private booking link shows. */
+export interface ClientBooking {
+  reference: string;
+  status: "pending" | "confirmed" | "completed" | "cancelled";
+  salon_name: string;
+  salon_slug: string | null;
+  salon_address: string;
+  service_name: string;
+  staff_name: string | null;
+  scheduled_at: string;
+  duration_minutes: number;
+  price: number;
+  can_cancel: boolean;
+  can_move: boolean;
+}
+
 export interface LeadCreatePayload {
   contact_name: string;
   contact_phone: string;

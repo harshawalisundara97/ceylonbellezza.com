@@ -4,15 +4,18 @@ Call these after the booking is saved. They return whether the client's email
 was accepted and never raise, so a mail problem cannot undo a booking.
 """
 
+from datetime import datetime
+
 from sqlalchemy.orm import Session
 
+from app.booking_link import link_for
 from app.email import send, site_link
 from app.localtime import SALON_TZ
 from app.models import Booking, Salon, SalonAdmin, Service, Staff
 
 
-def _when(booking: Booking) -> str:
-    start = booking.scheduled_at.astimezone(SALON_TZ)
+def _when(starts_at: datetime) -> str:
+    start = starts_at.astimezone(SALON_TZ)
     return f"{start:%A} {start.day} {start:%B %Y}, {start:%H:%M} (Sri Lankan time)"
 
 
@@ -20,7 +23,7 @@ def _details(db: Session, booking: Booking, salon: Salon) -> dict[str, str]:
     details = {
         "Salon": salon.name,
         "Service": db.get(Service, booking.service_id).name,
-        "When": _when(booking),
+        "When": _when(booking.scheduled_at),
         "Price": f"Rs. {booking.price:,.0f}, paid at the salon",
         "Reference": booking.reference,
     }
@@ -29,7 +32,7 @@ def _details(db: Session, booking: Booking, salon: Salon) -> dict[str, str]:
     return details
 
 
-def _to_client(db: Session, booking: Booking, kind: str, subject: str, text: str) -> bool:
+def _to_client(db: Session, booking: Booking, kind: str, subject: str, text: str, button: str) -> bool:
     salon = db.get(Salon, booking.salon_id)
     details = _details(db, booking, salon)
     details["Address"] = f"{salon.address}, {salon.city}"
@@ -39,7 +42,7 @@ def _to_client(db: Session, booking: Booking, kind: str, subject: str, text: str
         subject.format(salon=salon.name),
         [f"Hello {booking.customer_name},", text.format(salon=salon.name)],
         details,
-        ("See the salon", site_link(f"/salons/{salon.slug}")),
+        (button, link_for(booking.id)),
     )
 
 
@@ -60,12 +63,18 @@ def booking_requested(db: Session, booking: Booking) -> bool:
         "requested-client",
         "Your booking request to {salon}",
         "We've passed your request to {salon}. It isn't confirmed yet: you'll get another email when the salon answers.",
+        "View, move or cancel",
     )
 
 
 def booking_confirmed(db: Session, booking: Booking) -> bool:
     return _to_client(
-        db, booking, "confirmed-client", "Confirmed: your appointment at {salon}", "{salon} has confirmed your appointment."
+        db,
+        booking,
+        "confirmed-client",
+        "Confirmed: your appointment at {salon}",
+        "{salon} has confirmed your appointment.",
+        "View, move or cancel",
     )
 
 
@@ -76,4 +85,37 @@ def booking_cancelled_by_salon(db: Session, booking: Booking) -> bool:
         "cancelled-client",
         "Cancelled: your appointment at {salon}",
         "{salon} can't take this appointment, so it has been cancelled. You can book another time on the salon's page.",
+        "View booking",
+    )
+
+
+def booking_cancelled_by_client(db: Session, booking: Booking) -> bool:
+    _to_salon(
+        db, booking, "client-cancelled-salon", "Booking cancelled by the client", "The client cancelled this booking. The time is free again."
+    )
+    return _to_client(
+        db,
+        booking,
+        "client-cancelled-client",
+        "Cancelled: your appointment at {salon}",
+        "You cancelled this appointment, and we've told {salon}.",
+        "View booking",
+    )
+
+
+def booking_moved_by_client(db: Session, booking: Booking, previous_start: datetime) -> bool:
+    _to_salon(
+        db,
+        booking,
+        "moved-salon",
+        "Booking moved by the client",
+        f"The client moved this booking from {_when(previous_start)}. Please confirm or decline the new time.",
+    )
+    return _to_client(
+        db,
+        booking,
+        "moved-client",
+        "Your new time at {salon}",
+        "We've passed your new time to {salon}. It isn't confirmed yet: you'll get another email when the salon answers.",
+        "View, move or cancel",
     )

@@ -17,13 +17,14 @@ The rules, all in Sri Lankan time:
 
 import uuid
 from collections import defaultdict
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
-from app.booking_rules import SlotUnavailable
-from app.localtime import SALON_TZ, day_start
+from app.booking_rules import BOOKING_HORIZON_DAYS, SlotUnavailable
+from app.localtime import SALON_TZ, day_start, today
 from app.models import Booking, Salon, SalonHours, Service, Staff, StaffAvailability
+from app.schemas.booking import AvailabilityResponse, DayAvailability
 
 SLOT_STEP = timedelta(minutes=15)
 
@@ -53,8 +54,9 @@ class Schedule:
         first_day: date,
         last_day: date,
         ignore_booking_id: uuid.UUID | None = None,
+        length: timedelta | None = None,
     ):
-        self.length = timedelta(minutes=service.duration_minutes)
+        self.length = length or timedelta(minutes=service.duration_minutes)
         self.team = db.query(Staff).filter(Staff.salon_id == salon.id).order_by(Staff.name, Staff.id).all()
         self.qualified = [member for member in self.team if service.id in member.service_ids]
 
@@ -141,3 +143,30 @@ class Schedule:
                     found.append(start)
             start += SLOT_STEP
         return found
+
+
+def _last_bookable_day() -> date:
+    return today() + timedelta(days=BOOKING_HORIZON_DAYS)
+
+
+def bookable_days(from_date: date | None, days: int) -> tuple[date, date]:
+    """The asked-for days, cut to those that can be booked. Empty (last before first) if none can."""
+    first = max(from_date or today(), today())
+    last_bookable = _last_bookable_day()
+    return first, min(min(first, last_bookable) + timedelta(days=days - 1), last_bookable)
+
+
+def free_times(
+    schedule: Schedule, first: date, last: date, staff_id: uuid.UUID | None, leave_out: datetime | None = None
+) -> AvailabilityResponse:
+    now = datetime.now(timezone.utc)
+    latest = now + timedelta(days=BOOKING_HORIZON_DAYS)
+    calendar = [first + timedelta(days=n) for n in range((last - first).days + 1)]
+    return AvailabilityResponse(
+        takes_bookings=schedule.takes_bookings,
+        last_date=_last_bookable_day(),
+        days=[
+            DayAvailability(date=day, times=[t for t in schedule.times(day, staff_id, now, latest) if t != leave_out])
+            for day in calendar
+        ],
+    )

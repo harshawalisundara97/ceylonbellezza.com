@@ -1,0 +1,148 @@
+"""What a client can do with the private link to their booking."""
+
+from datetime import date, datetime, timezone
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
+from sqlalchemy.orm import Session
+
+from app import booking_emails, localtime
+from app.booking_link import booking_id_from
+from app.booking_rules import InvalidTime, SlotUnavailable, ensure_sensible_time, lock_salon
+from app.database import get_db
+from app.models import Booking, Salon, Service, Staff
+from app.rate_limit import BOOKING, client_address, enforce
+from app.schedule import Schedule, bookable_days, free_times
+from app.schemas.booking import AvailabilityResponse, ClientBookingRead, RescheduleRequest
+
+router = APIRouter(prefix="/booking", tags=["client booking"])
+
+
+def get_booking(x_booking_token: str = Header(default="", max_length=200), db: Session = Depends(get_db)) -> Booking:
+    # In a header, not the address, so it stays out of access logs.
+    booking_id = booking_id_from(x_booking_token)
+    booking = db.get(Booking, booking_id) if booking_id else None
+    if booking is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="This booking link isn't valid. Please check the whole link was copied."
+        )
+    return booking
+
+
+def _can_cancel(booking: Booking) -> bool:
+    return booking.status in ("pending", "confirmed") and booking.scheduled_at > datetime.now(timezone.utc)
+
+
+def _can_move(booking: Booking, salon: Salon) -> bool:
+    return _can_cancel(booking) and salon.status == "active" and salon.has_module("booking")
+
+
+def _read(db: Session, booking: Booking) -> ClientBookingRead:
+    salon = db.get(Salon, booking.salon_id)
+    staff = db.get(Staff, booking.staff_id) if booking.staff_id else None
+    return ClientBookingRead(
+        reference=booking.reference,
+        status=booking.status,
+        salon_name=salon.name,
+        salon_slug=salon.slug if salon.status == "active" else None,
+        salon_address=f"{salon.address}, {salon.city}",
+        service_name=db.get(Service, booking.service_id).name,
+        staff_name=staff.name if staff else None,
+        scheduled_at=booking.scheduled_at,
+        duration_minutes=booking.duration_minutes,
+        price=booking.price,
+        can_cancel=_can_cancel(booking),
+        can_move=_can_move(booking, salon),
+    )
+
+
+def _lock_for_change(db: Session, booking: Booking) -> Salon:
+    # Refresh inside the lock: the salon may have changed it since it was loaded.
+    lock_salon(db, booking.salon_id)
+    db.refresh(booking)
+    return db.get(Salon, booking.salon_id)
+
+
+def _schedule(db: Session, booking: Booking, salon: Salon, first: date, last: date) -> Schedule:
+    """The usual rules, for the length first agreed, as if this booking were not in the way."""
+    return Schedule(
+        db, salon, db.get(Service, booking.service_id), first, last,
+        ignore_booking_id=booking.id, length=booking.ends_at - booking.scheduled_at,
+    )
+
+
+def _same_stylist(schedule: Schedule, booking: Booking):
+    """Keep the stylist, unless they have stopped doing this service."""
+    return booking.staff_id if any(member.id == booking.staff_id for member in schedule.qualified) else None
+
+
+@router.get("", response_model=ClientBookingRead)
+def read_booking(booking: Booking = Depends(get_booking), db: Session = Depends(get_db)):
+    return _read(db, booking)
+
+
+@router.post("/cancel", response_model=ClientBookingRead)
+def cancel_booking(booking: Booking = Depends(get_booking), db: Session = Depends(get_db)):
+    _lock_for_change(db, booking)
+    if booking.status == "cancelled":
+        return _read(db, booking)  # pressed twice, or the salon was first
+    if not _can_cancel(booking):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="This appointment can't be cancelled any more. Please call the salon."
+        )
+    booking.status = "cancelled"
+    db.commit()
+    db.refresh(booking)
+    booking_emails.booking_cancelled_by_client(db, booking)
+    return _read(db, booking)
+
+
+CANNOT_MOVE = "This appointment can't be moved online. Please call the salon."
+
+
+@router.get("/availability", response_model=AvailabilityResponse)
+def list_new_times(
+    from_date: date | None = None,
+    days: int = Query(default=14, ge=1, le=31),
+    booking: Booking = Depends(get_booking),
+    db: Session = Depends(get_db),
+):
+    salon = db.get(Salon, booking.salon_id)
+    if not _can_move(booking, salon):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=CANNOT_MOVE)
+    first, last = bookable_days(from_date, days)
+    schedule = _schedule(db, booking, salon, first, last)
+    return free_times(schedule, first, last, _same_stylist(schedule, booking), leave_out=booking.scheduled_at)
+
+
+@router.post("/reschedule", response_model=ClientBookingRead)
+def move_booking(
+    payload: RescheduleRequest, request: Request, booking: Booking = Depends(get_booking), db: Session = Depends(get_db)
+):
+    enforce(db, BOOKING, client_address(request), message="Too many changes. Please wait a while or call the salon.")
+    try:
+        ensure_sensible_time(payload.scheduled_at)
+    except InvalidTime as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+
+    salon = _lock_for_change(db, booking)
+    if not _can_move(booking, salon):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=CANNOT_MOVE)
+    if payload.scheduled_at == booking.scheduled_at:
+        return _read(db, booking)
+
+    day = payload.scheduled_at.astimezone(localtime.SALON_TZ).date()
+    schedule = _schedule(db, booking, salon, day, day)
+    try:
+        staff_id = schedule.assign(payload.scheduled_at, _same_stylist(schedule, booking))
+    except SlotUnavailable as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+
+    previous_start = booking.scheduled_at
+    booking.staff_id = staff_id
+    booking.scheduled_at = payload.scheduled_at
+    booking.ends_at = payload.scheduled_at + schedule.length
+    booking.status = "pending"  # the salon agreed to the old time, not this one
+    db.commit()
+    db.refresh(booking)
+    booking_emails.booking_moved_by_client(db, booking, previous_start)
+    return _read(db, booking)

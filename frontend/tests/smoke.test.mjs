@@ -88,7 +88,7 @@ test("unknown salons and unknown addresses answer 404", async () => {
 
 test("search, sign-in, console and platform pages open", async () => {
   const paths = [
-    "/search", "/join",
+    "/search", "/join", "/booking",
     "/admin/login", "/admin", "/admin/bookings", "/admin/clients", "/admin/services", "/admin/staff", "/admin/gallery", "/admin/content",
     "/platform/login", "/platform", "/platform/leads",
   ];

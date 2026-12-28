@@ -1,5 +1,5 @@
 import { apiErrorMessage } from "./apiError";
-import { Booking, BookingCreatePayload, FreeTimes, LeadCreatePayload, SalonDetail, SalonSummary } from "./types";
+import { BookingCreatePayload, ClientBooking, CreatedBooking, FreeTimes, LeadCreatePayload, SalonDetail, SalonSummary } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -22,9 +22,9 @@ export async function getSalonBySlug(slug: string): Promise<SalonDetail | null> 
   return response.json();
 }
 
-/** A refused booking. `taken` means the time has gone and the free times need reloading. */
+/** A refused booking or change. `taken` means the time has gone and the free times need reloading. */
 export class BookingError extends Error {
-  constructor(message: string, readonly taken: boolean) {
+  constructor(message: string, readonly taken: boolean, readonly notFound = false) {
     super(message);
   }
 }
@@ -42,7 +42,7 @@ export async function getFreeTimes(
   return response.json();
 }
 
-export async function createBooking(slug: string, payload: BookingCreatePayload): Promise<Booking> {
+export async function createBooking(slug: string, payload: BookingCreatePayload): Promise<CreatedBooking> {
   const response = await fetch(`${API_URL}/salons/${slug}/bookings`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -56,6 +56,34 @@ export async function createBooking(slug: string, payload: BookingCreatePayload)
   }
   return response.json();
 }
+
+/** Calls for the private booking link. Its code goes in a header, so it never appears in an address. */
+async function clientBookingFetch<T>(token: string, path: string, body?: unknown): Promise<T> {
+  const response = await fetch(`${API_URL}/booking${path}`, {
+    method: body === undefined ? "GET" : "POST",
+    headers: { "Content-Type": "application/json", "X-Booking-Token": token },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new BookingError(
+      await apiErrorMessage(response, "Something went wrong. Please try again."),
+      response.status === 409,
+      response.status === 404
+    );
+  }
+  return response.json();
+}
+
+export const getClientBooking = (token: string) => clientBookingFetch<ClientBooking>(token, "");
+
+export const cancelClientBooking = (token: string) => clientBookingFetch<ClientBooking>(token, "/cancel", {});
+
+export const moveClientBooking = (token: string, scheduledAt: string) =>
+  clientBookingFetch<ClientBooking>(token, "/reschedule", { scheduled_at: scheduledAt });
+
+export const getClientFreeTimes = (token: string, from: string, days: number) =>
+  clientBookingFetch<FreeTimes>(token, `/availability?${new URLSearchParams({ from_date: from, days: String(days) })}`);
 
 export async function createLead(payload: LeadCreatePayload): Promise<void> {
   const response = await fetch(`${API_URL}/leads`, {

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { CalendarX2, ChevronLeft, ChevronRight, Clock3 } from "lucide-react";
-import { getFreeTimes } from "@/lib/api";
 import { FreeTimes } from "@/lib/types";
 import { addDays, formatDate, formatTime, fromIsoDate, minutesOfDay, startOfDay, toIsoDate } from "@/lib/salonTime";
 import Button from "@/components/ui/Button";
@@ -20,31 +19,30 @@ const PARTS_OF_DAY = [
 const focusRing = "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-champagne has-[:focus-visible]:ring-offset-2";
 
 interface TimePickerProps {
-  slug: string;
-  serviceId: string;
-  staffId: string;
+  /** Fetches the free times. Must keep its identity between renders (useCallback). */
+  loadTimes: (from: string, days: number) => Promise<FreeTimes>;
   value: string;
   onChange: (startsAt: string) => void;
 }
 
 /** Shows the salon's free times a week at a time. Give it a new `key` to reload them. */
-export default function TimePicker({ slug, serviceId, staffId, value, onChange }: TimePickerProps) {
+export default function TimePicker({ loadTimes, value, onChange }: TimePickerProps) {
   const [firstDay, setFirstDay] = useState(() => toIsoDate(new Date()));
   const [day, setDay] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  // The question each answer belongs to, so an old answer is never shown for a new choice.
-  const query = [slug, serviceId, staffId, firstDay, attempt].join("|");
+  // The question each answer belongs to, so an old answer is never shown for a new week.
+  const query = `${firstDay}|${attempt}`;
   const [answer, setAnswer] = useState<{ query: string; free: FreeTimes | null } | null>(null);
 
   useEffect(() => {
     let current = true;
-    getFreeTimes(slug, { serviceId, staffId, from: firstDay, days: DAYS_SHOWN })
+    loadTimes(firstDay, DAYS_SHOWN)
       .then((free) => current && setAnswer({ query, free }))
       .catch(() => current && setAnswer({ query, free: null }));
     return () => {
       current = false;
     };
-  }, [slug, serviceId, staffId, firstDay, query]);
+  }, [loadTimes, firstDay, query]);
 
   const loading = answer?.query !== query;
   const free = loading ? null : answer.free;

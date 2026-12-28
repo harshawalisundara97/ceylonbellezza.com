@@ -43,11 +43,11 @@ The gaps in that older numbering (such as CBZ-SEC-003 to 008) come from a list t
 
 | ID | Task | Priority | Category | Depends on | Acceptance criteria | Tests | Status | Commit |
 |---|---|---|---|---|---|---|---|---|
-| CBZ-012 | **Email foundation.** Shared sender, templates, escaping, logged failures, configurable sender address | High | Email | – | Failures are logged without personal data; sender comes from settings; user text is escaped | Fake sender; escaping; failure path | Completed | see log |
-| CBZ-013 | **Booking emails to client and salon** (request received, confirmed, cancelled) | High | Email | CBZ-002, CBZ-012 | Each event sends once; a mail failure never loses a booking | One per event, failure path | Completed | see log |
-| CBZ-014 | **Secure booking lookup.** Client opens a booking from a private link | High | Self-service | CBZ-002 | An unguessable token is needed; the reference alone reveals nothing | Wrong token, enumeration | Pending | |
-| CBZ-015 | **Client cancellation** | High | Self-service | CBZ-014 | Cancel from the private link until the start time; salon is told; slot is freed | Late, repeated, wrong token | Pending | |
-| CBZ-016 | **Client rescheduling** | High | Self-service | CBZ-007, CBZ-014 | Picks a new free time with the same rules; the old slot is freed in the same step | Taken slot keeps the old booking | Pending | |
+| CBZ-012 | **Email foundation.** Shared sender, templates, escaping, logged failures, configurable sender address | High | Email | – | Failures are logged without personal data; sender comes from settings; user text is escaped | Fake sender; escaping; failure path | Completed | 7e57b9b |
+| CBZ-013 | **Booking emails to client and salon** (request received, confirmed, cancelled) | High | Email | CBZ-002, CBZ-012 | Each event sends once; a mail failure never loses a booking | One per event, failure path | Completed | 7e57b9b |
+| CBZ-014 | **Secure booking lookup.** Client opens a booking from a private link | High | Self-service | CBZ-002 | An unguessable token is needed; the reference alone reveals nothing | Wrong token, enumeration | Completed | see log |
+| CBZ-015 | **Client cancellation** | High | Self-service | CBZ-014 | Cancel from the private link until the start time; salon is told; slot is freed | Late, repeated, wrong token | Completed | see log |
+| CBZ-016 | **Client rescheduling** | High | Self-service | CBZ-007, CBZ-014 | Picks a new free time with the same rules; the old slot is freed in the same step | Taken slot keeps the old booking | Completed | see log |
 | CBZ-017 | **Password reset for owners and operators** | High | Accounts | CBZ-012 | Single-use, expiring link; same answer whether or not the email exists; old sessions end | Expiry, reuse, unknown email | Pending | |
 | CBZ-018 | **Change password, and force it after a temporary one** | High | Accounts | – | Owner changes it in the console; a temporary password only allows changing it | Wrong current password, forced change | Pending | |
 | CBZ-019 | **Verified sending domain** | High | Email | CBZ-012 | Mail arrives from the salon marketplace's own domain | Real test email | Blocked: needs a domain and DNS access | |
