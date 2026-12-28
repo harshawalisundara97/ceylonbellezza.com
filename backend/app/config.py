@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     # Resend's shared test sender only delivers to the Resend account's own address.
     # Set a sender on a verified domain before real clients use the site.
     email_from: str = "Ceylon Bellezza <onboarding@resend.dev>"
+    # Where to report server errors. Empty turns the reports off.
+    alert_email: str = ""
     anthropic_api_key: str = ""
     frontend_url: str = "http://localhost:3000"
     # Raw database panel at /admin and the public API docs. Off unless asked for.

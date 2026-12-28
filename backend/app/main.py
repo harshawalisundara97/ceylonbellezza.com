@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.admin import register_admin
 from app.config import Settings, settings
+from app.observability import ObservabilityMiddleware, configure_logging
 from app.routers import audit, auth, bookings_dashboard, chat, client_booking, content, gallery, hours, leads, public, salons, services, staff
 
 
@@ -13,11 +14,14 @@ def create_app(settings: Settings) -> FastAPI:
         openapi_url="/openapi.json" if settings.enable_api_docs else None,
     )
 
+    configure_logging()
+    app.add_middleware(ObservabilityMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[settings.frontend_url],
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["X-Request-ID"],
     )
     app.include_router(leads.router)
     app.include_router(auth.router)

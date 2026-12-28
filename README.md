@@ -51,6 +51,7 @@ salons are still created without it), `RESEND_API_KEY` (booking emails and new
 owners' sign-in details; without it nothing is emailed and the platform console shows
 the temporary password), `EMAIL_FROM` (the sender; the default only delivers to the
 Resend account's own address, so set one on a verified domain for real use),
+`ALERT_EMAIL` (where to report server errors, at most hourly for each kind),
 `ANTHROPIC_API_KEY` (chat assistant).
 
 ### API docs and the raw database panel

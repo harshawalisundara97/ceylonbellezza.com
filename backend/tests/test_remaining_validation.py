@@ -97,8 +97,7 @@ def test_failed_approval_leaves_nothing_behind(client, lead, db_session, monkeyp
 
     headers = _bearer(platform_token())
     monkeypatch.setattr("app.onboarding.hash_password", fail)
-    with pytest.raises(RuntimeError):
-        client.post(f"/admin/leads/{lead.id}/approve", json=DETAILS, headers=headers)
+    assert client.post(f"/admin/leads/{lead.id}/approve", json=DETAILS, headers=headers).status_code == 500
 
     db_session.rollback()
     assert db_session.query(Salon).count() == 0

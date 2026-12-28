@@ -94,3 +94,17 @@ test("search, sign-in, console and platform pages open", async () => {
   ];
   for (const path of paths) assert.equal((await get(path)).status, 200, path);
 });
+
+test("every page sends the security headers", async () => {
+  for (const path of ["/", "/admin/login", "/nope"]) {
+    const { headers } = await fetch(base + path);
+    const policy = headers.get("content-security-policy") ?? "";
+    assert.match(policy, /default-src 'self'/, path);
+    assert.match(policy, /frame-ancestors 'none'/, path);
+    assert.match(policy, /connect-src 'self' http/, path);
+    assert.doesNotMatch(policy, /unsafe-eval/, path);
+    assert.equal(headers.get("x-content-type-options"), "nosniff");
+    assert.equal(headers.get("x-powered-by"), null);
+    assert.ok(headers.get("referrer-policy"));
+  }
+});
