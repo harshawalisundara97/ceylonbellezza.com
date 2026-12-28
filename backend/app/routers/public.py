@@ -57,7 +57,9 @@ def get_salon_by_slug(slug: str, db: Session = Depends(get_db)):
 
     services = db.query(Service).filter(Service.salon_id == salon.id).all()
     staff = db.query(Staff).filter(Staff.salon_id == salon.id).all()
-    gallery = db.query(GalleryItem).filter(GalleryItem.salon_id == salon.id).all()
+    gallery = (
+        db.query(GalleryItem).filter(GalleryItem.salon_id == salon.id).all() if salon.has_module("gallery") else []
+    )
     content_blocks = db.query(ContentBlock).filter(ContentBlock.salon_id == salon.id).all()
 
     hours = db.query(SalonHours).filter(SalonHours.salon_id == salon.id).order_by(SalonHours.day_of_week).all()
@@ -76,7 +78,12 @@ def get_salon_by_slug(slug: str, db: Session = Depends(get_db)):
         staff=[PublicStaffRead.model_validate(s) for s in staff],
         gallery=[PublicGalleryItemRead.model_validate(g) for g in gallery],
         opening_hours=[DayHours.model_validate(h) for h in hours],
-        content={block.key: block.value for block in content_blocks},
+        takes_online_bookings=salon.has_module("booking"),
+        content={
+            block.key: block.value
+            for block in content_blocks
+            if block.key != "contact_info" or salon.has_module("contact_form")
+        },
     )
 
 
@@ -84,6 +91,16 @@ def _active_salon(slug: str, db: Session) -> Salon:
     salon = db.query(Salon).filter(Salon.slug == slug, Salon.status == "active").first()
     if salon is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Salon not found")
+    return salon
+
+
+def _bookable_salon(slug: str, db: Session) -> Salon:
+    salon = _active_salon(slug, db)
+    if not salon.has_module("booking"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This salon doesn't take online bookings. Please contact them directly.",
+        )
     return salon
 
 
@@ -113,7 +130,7 @@ def list_free_times(
     days: int = Query(default=14, ge=1, le=31),
     db: Session = Depends(get_db),
 ):
-    salon = _active_salon(slug, db)
+    salon = _bookable_salon(slug, db)
     service = _check_choice(salon, service_id, staff_id, db)
 
     now = datetime.now(timezone.utc)
@@ -134,7 +151,7 @@ def list_free_times(
 
 @router.post("/{slug}/bookings", response_model=BookingRead, status_code=status.HTTP_201_CREATED)
 def create_booking(slug: str, payload: BookingCreateRequest, db: Session = Depends(get_db)):
-    salon = _active_salon(slug, db)
+    salon = _bookable_salon(slug, db)
     service = _check_choice(salon, payload.service_id, payload.staff_id, db)
 
     try:

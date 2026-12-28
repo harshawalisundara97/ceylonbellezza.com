@@ -52,6 +52,14 @@ export interface SalonDetail {
   gallery: GalleryItem[];
   content: Record<string, string>;
   opening_hours: DayHours[];
+  takes_online_bookings: boolean;
+}
+
+export interface FreeTimes {
+  /** False when no hours have been set, so nothing can be booked. */
+  takes_bookings: boolean;
+  last_date: string;
+  days: { date: string; times: string[] }[];
 }
 
 export interface BookingCreatePayload {

@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!salon) return { title: "Salon not found" };
   return {
     title: `${salon.name}, ${salon.city}`,
-    description: `${categoryLabel(salon.category)} salon in ${salon.city}. See services, prices and the team, and book online.`,
+    description: `${categoryLabel(salon.category)} salon in ${salon.city}. See services, prices and the team${salon.takes_online_bookings ? ", and book online" : ""}.`,
   };
 }
 
@@ -39,7 +39,7 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1fr_330px] lg:gap-14">
           <div className="min-w-0">
             <Reveal>
-              <ServiceList services={salon.services} />
+              <ServiceList services={salon.services} bookable={salon.takes_online_bookings} />
             </Reveal>
             {salon.staff.length > 0 && (
               <Reveal>
@@ -54,9 +54,11 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
             <Reveal>
               <AboutContact content={salon.content} />
             </Reveal>
-            <div className="border-t border-line/70">
-              <BookingForm salon={salon} />
-            </div>
+            {salon.takes_online_bookings && (
+              <div className="border-t border-line/70">
+                <BookingForm salon={salon} />
+              </div>
+            )}
           </div>
           <div className="pt-10">
             <SalonRightRail salon={salon} />

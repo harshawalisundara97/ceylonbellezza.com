@@ -28,6 +28,10 @@ class Salon(Base):
     template_settings: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
+    def has_module(self, name: str) -> bool:
+        """Whether the operator has left this feature on. Features are on unless switched off."""
+        return (self.enabled_modules or {}).get(name, True)
+
 
 class SalonHours(Base):
     __tablename__ = "salon_hours"

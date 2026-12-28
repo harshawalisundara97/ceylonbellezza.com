@@ -45,9 +45,11 @@ export default function SalonHero({ salon }: { salon: SalonDetail }) {
             )}
           </p>
         </div>
-        <a href="#book" className="inline-flex h-12 items-center justify-center rounded-pill bg-accent px-7 text-[15px] font-semibold text-white shadow-xs transition-colors hover:bg-accent/90">
-          Book an appointment
-        </a>
+        {salon.takes_online_bookings && (
+          <a href="#book" className="inline-flex h-12 items-center justify-center rounded-pill bg-accent px-7 text-[15px] font-semibold text-white shadow-xs transition-colors hover:bg-accent/90">
+            Book an appointment
+          </a>
+        )}
       </div>
 
       <nav className="sticky top-16 z-30 -mx-5 mt-8 overflow-x-auto border-b border-line/80 bg-bg/90 px-5 backdrop-blur-md no-scrollbar sm:top-[72px] sm:-mx-8 sm:px-8" aria-label="Salon sections">
@@ -57,7 +59,7 @@ export default function SalonHero({ salon }: { salon: SalonDetail }) {
             { href: "#team", label: "Team", show: salon.staff.length > 0 },
             { href: "#gallery", label: "Gallery", show: salon.gallery.length > 0 },
             { href: "#about", label: "About", show: Boolean(salon.content.about_us || salon.content.contact_info) },
-            { href: "#book", label: "Book", show: true },
+            { href: "#book", label: "Book", show: salon.takes_online_bookings },
           ]
             .filter((l) => l.show)
             .map((l) => (

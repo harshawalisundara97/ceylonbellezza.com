@@ -60,4 +60,5 @@ class PublicSalonDetail(BaseModel):
     staff: list[PublicStaffRead]
     gallery: list[PublicGalleryItemRead]
     opening_hours: list[DayHours]
+    takes_online_bookings: bool
     content: dict[str, str]

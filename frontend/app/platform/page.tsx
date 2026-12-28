@@ -46,7 +46,7 @@ interface Lead {
 const MODULES: { key: ModuleKey; label: string; description: string }[] = [
   { key: "booking", label: "Online booking", description: "Clients can book appointments from the salon page." },
   { key: "gallery", label: "Gallery", description: "Show the salon's photo gallery." },
-  { key: "contact_form", label: "Contact form", description: "Let visitors send the salon a message." },
+  { key: "contact_form", label: "Contact details", description: "Show the salon's contact details on its page." },
 ];
 
 const CATEGORY_LABEL: Record<string, string> = { mens: "Men's", womens: "Women's", unisex: "Unisex" };

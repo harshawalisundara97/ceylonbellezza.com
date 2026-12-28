@@ -10,7 +10,7 @@ function groupByCategory(services: Service[]): Record<string, Service[]> {
   }, {});
 }
 
-export default function ServiceList({ services }: { services: Service[] }) {
+export default function ServiceList({ services, bookable }: { services: Service[]; bookable: boolean }) {
   const grouped = groupByCategory(services);
 
   return (
@@ -36,7 +36,7 @@ export default function ServiceList({ services }: { services: Service[] }) {
                     </p>
                   </div>
                   <p className="font-serif text-xl font-semibold text-ink">{formatCurrency(service.price)}</p>
-                  <BookServiceButton serviceId={service.id} serviceName={service.name} />
+                  {bookable && <BookServiceButton serviceId={service.id} serviceName={service.name} />}
                 </li>
               ))}
             </ul>

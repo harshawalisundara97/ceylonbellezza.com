@@ -20,7 +20,7 @@ export default function SalonRightRail({ salon }: { salon: SalonDetail }) {
     <aside className="flex flex-col gap-4 lg:sticky lg:top-36">
       <div className="relative overflow-hidden rounded-xl bg-forest p-6 text-white shadow-md">
         <span className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-champagne/70 to-transparent" aria-hidden />
-        <p className="text-2xs font-semibold uppercase tracking-[0.18em] text-champagne">Book online</p>
+        <p className="text-2xs font-semibold uppercase tracking-[0.18em] text-champagne">{salon.takes_online_bookings ? "Book online" : "Prices"}</p>
         <p className="mt-4 text-sm text-white/70">Services from</p>
         <p className="mt-0.5 font-serif text-[2.6rem] font-semibold leading-none">{startingPrice != null ? formatCurrency(startingPrice) : "On request"}</p>
         {durations.length > 0 && (
@@ -28,10 +28,16 @@ export default function SalonRightRail({ salon }: { salon: SalonDetail }) {
             <Clock3 className="h-3.5 w-3.5" aria-hidden /> {Math.min(...durations)}–{Math.max(...durations)} min appointments
           </p>
         )}
-        <a href="#book" className="mt-6 flex h-12 items-center justify-center rounded-pill bg-champagne text-[15px] font-semibold text-forest transition-colors hover:bg-champagne/90">
-          Book an appointment
-        </a>
-        <p className="mt-3 text-center text-xs text-white/60">Pay at the salon. The salon confirms your time.</p>
+        {salon.takes_online_bookings ? (
+          <>
+            <a href="#book" className="mt-6 flex h-12 items-center justify-center rounded-pill bg-champagne text-[15px] font-semibold text-forest transition-colors hover:bg-champagne/90">
+              Book an appointment
+            </a>
+            <p className="mt-3 text-center text-xs text-white/60">Pay at the salon. The salon confirms your time.</p>
+          </>
+        ) : (
+          <p className="mt-6 text-sm text-white/70">Contact the salon to make an appointment.</p>
+        )}
       </div>
 
       {salon.opening_hours?.length > 0 && (
