@@ -2,9 +2,10 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.auth.dependencies import SUSPENDED
 from app.auth.security import create_access_token, verify_password
 from app.database import get_db
-from app.models import PlatformAdmin, SalonAdmin
+from app.models import PlatformAdmin, Salon, SalonAdmin
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -24,6 +25,8 @@ def salon_admin_login(payload: LoginRequest, db: Session = Depends(get_db)):
     admin = db.query(SalonAdmin).filter(SalonAdmin.email == payload.email).first()
     if admin is None or not verify_password(payload.password, admin.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
+    if db.get(Salon, admin.salon_id).status != "active":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=SUSPENDED)
     token = create_access_token({"sub": str(admin.id), "role": "salon_admin", "salon_id": str(admin.salon_id)})
     return TokenResponse(access_token=token)
 

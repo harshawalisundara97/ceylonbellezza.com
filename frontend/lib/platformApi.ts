@@ -48,7 +48,7 @@ export async function loginPlatformAdmin(email: string, password: string): Promi
     body: JSON.stringify({ email, password }),
   });
   if (!response.ok) {
-    throw new PlatformApiError(response.status, "Invalid email or password");
+    throw new PlatformApiError(response.status, await apiErrorMessage(response, "We couldn't sign you in. Please try again."));
   }
   const data = await response.json();
   return data.access_token;

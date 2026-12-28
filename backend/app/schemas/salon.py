@@ -1,4 +1,5 @@
 import uuid
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -38,4 +39,4 @@ class ModuleToggleRequest(BaseModel):
 
 
 class StatusUpdateRequest(BaseModel):
-    status: str  # "active" | "suspended"
+    status: Literal["active", "suspended"]

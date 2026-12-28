@@ -48,7 +48,7 @@ export async function loginSalonAdmin(email: string, password: string): Promise<
     body: JSON.stringify({ email, password }),
   });
   if (!response.ok) {
-    throw new AdminApiError(response.status, "Invalid email or password");
+    throw new AdminApiError(response.status, await apiErrorMessage(response, "We couldn't sign you in. Please try again."));
   }
   const data = await response.json();
   return data.access_token;

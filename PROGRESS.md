@@ -7,12 +7,12 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 | Status | In development. The live site is a demo, not ready for real clients |
 | Phase | 1. Booking reliability and data integrity |
 | Current task | None in progress |
-| Last completed task | CBZ-009: Enforce per-salon feature switches |
-| Completed | 10 of 69 |
-| Remaining | 59 (11 of them blocked) |
-| Latest tests | 271 backend tests, site lint, types, build and smoke tests pass (28 December 2026) |
+| Last completed task | CBZ-021: Block suspended salons' owners |
+| Completed | 11 of 69 |
+| Remaining | 58 (11 of them blocked) |
+| Latest tests | 273 backend tests, site lint, types, build and smoke tests pass (28 December 2026) |
 | Latest commit | `git log -1` |
-| Next task | CBZ-021 |
+| Next task | CBZ-022 |
 
 ## How to resume
 

@@ -34,8 +34,8 @@ The gaps in that older numbering (such as CBZ-SEC-003 to 008) come from a list t
 | CBZ-005 | **Salon opening hours.** There is no record of when a salon is open | High | Booking | – | Owners set hours per weekday, with validation; clients see them on the salon page | CRUD, validation, isolation | Completed | 59f08dd |
 | CBZ-006 | **Respect opening and working hours when booking** | Critical | Booking | CBZ-001, CBZ-004, CBZ-005 | The whole appointment must fit inside opening hours and the stylist's hours in Sri Lankan time; "anyone available" is given a free, qualified stylist or refused | Edges, closed day, no stylist free | Completed | 504914b |
 | CBZ-007 | **Free-time lookup for clients** (`GET /salons/{slug}/availability`) | Critical | Booking | CBZ-006 | Returns only times that would be accepted by the booking endpoint; uses the same rules, not a copy | Every returned time can be booked | Completed | 504914b |
-| CBZ-008 | **Time picker in the booking form.** Free text date and time today | Critical | Booking UI | CBZ-007 | Clients choose from real free times; clear states for loading, none free and taken meanwhile; keyboard and phone friendly; shows the reference | Browser check on desktop and phone | Completed | see log |
-| CBZ-009 | **Enforce per-salon feature switches.** They are saved and never read | High | Platform | – | With booking off, the API refuses bookings and the page hides the form; same for gallery and contact | One test per switch | Completed | see log |
+| CBZ-008 | **Time picker in the booking form.** Free text date and time today | Critical | Booking UI | CBZ-007 | Clients choose from real free times; clear states for loading, none free and taken meanwhile; keyboard and phone friendly; shows the reference | Browser check on desktop and phone | Completed | dec113d |
+| CBZ-009 | **Enforce per-salon feature switches.** They are saved and never read | High | Platform | – | With booking off, the API refuses bookings and the page hides the form; same for gallery and contact | One test per switch | Completed | dec113d |
 | CBZ-010 | **Sri Lankan day boundaries.** The bookings list filters by UTC day | High | Booking | – | "Today" and date filters mean the day in Asia/Colombo, whatever the server or browser timezone | 00:30 and 23:30 local time | Completed | c988b69 |
 | CBZ-011 | **Database-level overlap constraint** as a second safety net | Medium | Data integrity | CBZ-001, CBZ-031 | A Postgres exclusion constraint rejects overlaps; needs existing overlaps cleaned first | Migration on clean and dirty data | Pending | |
 
@@ -57,7 +57,7 @@ The gaps in that older numbering (such as CBZ-SEC-003 to 008) come from a list t
 
 | ID | Task | Priority | Category | Depends on | Acceptance criteria | Tests | Status | Commit |
 |---|---|---|---|---|---|---|---|---|
-| CBZ-021 | **Block suspended salons' owners** | Critical | Security | – | Sign-in is refused and existing sessions stop working at once | Login, live token, reactivation | Pending | |
+| CBZ-021 | **Block suspended salons' owners** | Critical | Security | – | Sign-in is refused and existing sessions stop working at once | Login, live token, reactivation | Completed | see log |
 | CBZ-022 | **Shared rate limiting** for sign-in, bookings, partner form and chat. Today's chat limiter lives in one server's memory | Critical | Security | – | Limits hold across server instances; counted by the real client address | Limit, reset, spoofed header | Pending | |
 | CBZ-023 | **Safer sessions.** 30-minute token in browser storage, no renewal | High | Security | CBZ-017 | Sessions can be ended by the server; renewal without re-login | Revoked, expired | Pending | |
 | CBZ-024 | **Audit log** for operator and owner actions | High | Security | – | Who, what and when for sensitive changes; not editable in the app | One per action | Pending | |
