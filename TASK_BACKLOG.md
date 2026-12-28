@@ -57,8 +57,8 @@ The gaps in that older numbering (such as CBZ-SEC-003 to 008) come from a list t
 
 | ID | Task | Priority | Category | Depends on | Acceptance criteria | Tests | Status | Commit |
 |---|---|---|---|---|---|---|---|---|
-| CBZ-021 | **Block suspended salons' owners** | Critical | Security | – | Sign-in is refused and existing sessions stop working at once | Login, live token, reactivation | Completed | see log |
-| CBZ-022 | **Shared rate limiting** for sign-in, bookings, partner form and chat. Today's chat limiter lives in one server's memory | Critical | Security | – | Limits hold across server instances; counted by the real client address | Limit, reset, spoofed header | Pending | |
+| CBZ-021 | **Block suspended salons' owners** | Critical | Security | – | Sign-in is refused and existing sessions stop working at once | Login, live token, reactivation | Completed | b56e838 |
+| CBZ-022 | **Shared rate limiting** for sign-in, bookings, partner form and chat. Today's chat limiter lives in one server's memory | Critical | Security | – | Limits hold across server instances; counted by the real client address | Limit, reset, spoofed header | Completed | see log |
 | CBZ-023 | **Safer sessions.** 30-minute token in browser storage, no renewal | High | Security | CBZ-017 | Sessions can be ended by the server; renewal without re-login | Revoked, expired | Pending | |
 | CBZ-024 | **Audit log** for operator and owner actions | High | Security | – | Who, what and when for sensitive changes; not editable in the app | One per action | Pending | |
 | CBZ-025 | **Validate remaining input**: partner requests, salon details, status values, content keys, image links | High | Security | – | Bad values give a clear 422, never a server error | One per field | Pending | |

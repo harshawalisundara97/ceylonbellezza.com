@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     sqladmin_allow_edits: bool = False
     sqladmin_session_secret: str = ""
     enable_api_docs: bool = False
+    # Vercel sets VERCEL=1 on its servers. It decides whether x-real-ip can be trusted.
+    vercel: str = ""
 
     model_config = SettingsConfigDict(env_file=".env")
 

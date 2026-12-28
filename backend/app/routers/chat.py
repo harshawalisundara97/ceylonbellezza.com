@@ -4,10 +4,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from typing import Literal
 
-from app.chat_rate_limit import is_rate_limited
 from app.config import settings
 from app.database import get_db
 from app.models import Salon, Service
+from app.rate_limit import CHAT, client_address, enforce
 
 router = APIRouter(tags=["chat"])
 
@@ -23,7 +23,7 @@ class ChatMessage(BaseModel):
 
 class ChatRequest(BaseModel):
     message: str = Field(max_length=2000)
-    history: list[ChatMessage] = []
+    history: list[ChatMessage] = Field(default=[], max_length=50)
 
 
 class ChatResponse(BaseModel):
@@ -59,11 +59,7 @@ def build_system_prompt(db: Session) -> str:
 
 @router.post("/chat", response_model=ChatResponse)
 def chat(payload: ChatRequest, request: Request, db: Session = Depends(get_db)):
-    client_ip = request.client.host if request.client else "unknown"
-    if is_rate_limited(client_ip):
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Too many messages — please wait a moment."
-        )
+    enforce(db, CHAT, client_address(request), message="Too many messages — please wait a moment.")
 
     system_prompt = build_system_prompt(db)
     messages = [{"role": m.role, "content": m.content} for m in payload.history[-10:]]

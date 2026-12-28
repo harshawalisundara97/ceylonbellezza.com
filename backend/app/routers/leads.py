@@ -1,7 +1,7 @@
 import secrets
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -11,6 +11,7 @@ from app.auth.security import hash_password
 from app.database import get_db
 from app.email import send_owner_invite
 from app.models import Salon, SalonAdmin, SalonLead
+from app.rate_limit import PARTNER_FORM, client_address, enforce
 from app.schemas.lead import LeadApproveRequest, LeadCreateRequest, LeadRead, LeadRejectRequest
 from app.schemas.salon import SalonRead
 
@@ -18,7 +19,8 @@ router = APIRouter(tags=["leads"])
 
 
 @router.post("/leads", response_model=LeadRead, status_code=status.HTTP_201_CREATED)
-def create_lead(payload: LeadCreateRequest, db: Session = Depends(get_db)):
+def create_lead(payload: LeadCreateRequest, request: Request, db: Session = Depends(get_db)):
+    enforce(db, PARTNER_FORM, client_address(request))
     lead = SalonLead(**payload.model_dump())
     db.add(lead)
     db.commit()

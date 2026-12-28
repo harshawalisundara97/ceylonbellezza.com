@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -15,6 +15,7 @@ from app.booking_rules import (
 )
 from app.database import get_db
 from app.models import Booking, ContentBlock, GalleryItem, Salon, SalonHours, Service, Staff
+from app.rate_limit import BOOKING, client_address, enforce
 from app.schemas.public import (
     PublicGalleryItemRead,
     PublicSalonDetail,
@@ -150,7 +151,10 @@ def list_free_times(
 
 
 @router.post("/{slug}/bookings", response_model=BookingRead, status_code=status.HTTP_201_CREATED)
-def create_booking(slug: str, payload: BookingCreateRequest, db: Session = Depends(get_db)):
+def create_booking(slug: str, payload: BookingCreateRequest, request: Request, db: Session = Depends(get_db)):
+    enforce(
+        db, BOOKING, client_address(request), message="Too many booking requests. Please wait a while or call the salon."
+    )
     salon = _bookable_salon(slug, db)
     service = _check_choice(salon, payload.service_id, payload.staff_id, db)
 

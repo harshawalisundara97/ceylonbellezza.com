@@ -1,7 +1,7 @@
 import logging
 import time
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from sqladmin import Admin, ModelView
 from sqladmin.authentication import AuthenticationBackend
 from starlette.requests import Request
@@ -17,6 +17,7 @@ from app.models.lead import SalonLead
 from app.models.salon import Salon
 from app.models.service import Service
 from app.models.staff import Staff, StaffAvailability
+from app.rate_limit import LOGIN_PER_ADDRESS, client_address, enforce
 
 
 logger = logging.getLogger(__name__)
@@ -36,7 +37,10 @@ class PlatformAdminAuth(AuthenticationBackend):
         email, password = str(form.get("username", "")), str(form.get("password", ""))
         db = SessionLocal()
         try:
+            enforce(db, LOGIN_PER_ADDRESS, client_address(request), "panel")
             admin = db.query(PlatformAdmin).filter(PlatformAdmin.email == email).first()
+        except HTTPException:  # too many attempts
+            return False
         finally:
             db.close()
         if not admin or not verify_password(password, admin.password_hash):

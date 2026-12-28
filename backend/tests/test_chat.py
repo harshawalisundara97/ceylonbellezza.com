@@ -2,7 +2,6 @@ from unittest.mock import MagicMock, patch
 
 import anthropic
 
-from app.chat_rate_limit import _requests
 from app.models import Salon, Service
 
 
@@ -27,7 +26,6 @@ def test_chat_returns_reply_grounded_in_active_salons(client, db_session):
     db_session.add(Service(salon_id=active.id, name="Haircut", category="hair", price=1500.0, duration_minutes=30))
     db_session.commit()
 
-    _requests.clear()
     with patch(
         "app.routers.chat.client.messages.create",
         return_value=_mock_response("Glamour Salon offers a Haircut for Rs. 1500."),
@@ -43,7 +41,6 @@ def test_chat_returns_reply_grounded_in_active_salons(client, db_session):
 
 
 def test_chat_returns_502_on_anthropic_failure(client, db_session):
-    _requests.clear()
     error = anthropic.APIConnectionError(request=MagicMock())
     with patch("app.routers.chat.client.messages.create", side_effect=error):
         response = client.post("/chat", json={"message": "Hello", "history": []})
@@ -53,7 +50,6 @@ def test_chat_returns_502_on_anthropic_failure(client, db_session):
 
 
 def test_chat_rate_limits_after_ten_requests(client, db_session):
-    _requests.clear()
     with patch("app.routers.chat.client.messages.create", return_value=_mock_response("ok")):
         for _ in range(10):
             response = client.post("/chat", json={"message": "hi", "history": []})
