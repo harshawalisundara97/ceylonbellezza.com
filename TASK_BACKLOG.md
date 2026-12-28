@@ -48,8 +48,8 @@ The gaps in that older numbering (such as CBZ-SEC-003 to 008) come from a list t
 | CBZ-014 | **Secure booking lookup.** Client opens a booking from a private link | High | Self-service | CBZ-002 | An unguessable token is needed; the reference alone reveals nothing | Wrong token, enumeration | Completed | da547dd |
 | CBZ-015 | **Client cancellation** | High | Self-service | CBZ-014 | Cancel from the private link until the start time; salon is told; slot is freed | Late, repeated, wrong token | Completed | da547dd |
 | CBZ-016 | **Client rescheduling** | High | Self-service | CBZ-007, CBZ-014 | Picks a new free time with the same rules; the old slot is freed in the same step | Taken slot keeps the old booking | Completed | da547dd |
-| CBZ-017 | **Password reset for owners and operators** | High | Accounts | CBZ-012 | Single-use, expiring link; same answer whether or not the email exists; old sessions end | Expiry, reuse, unknown email | Completed | see log |
-| CBZ-018 | **Change password, and force it after a temporary one** | High | Accounts | – | Owner changes it in the console; a temporary password only allows changing it | Wrong current password, forced change | Completed | see log |
+| CBZ-017 | **Password reset for owners and operators** | High | Accounts | CBZ-012 | Single-use, expiring link; same answer whether or not the email exists; old sessions end | Expiry, reuse, unknown email | Completed | 1cd94d3 |
+| CBZ-018 | **Change password, and force it after a temporary one** | High | Accounts | – | Owner changes it in the console; a temporary password only allows changing it | Wrong current password, forced change | Completed | 1cd94d3 |
 | CBZ-019 | **Verified sending domain** | High | Email | CBZ-012 | Mail arrives from the salon marketplace's own domain | Real test email | Blocked: needs a domain and DNS access | |
 | CBZ-020 | **Appointment reminders** | Medium | Email | CBZ-013, CBZ-019 | Sent once, a day before; skipped if cancelled | Double run sends once | Pending | |
 
@@ -59,10 +59,10 @@ The gaps in that older numbering (such as CBZ-SEC-003 to 008) come from a list t
 |---|---|---|---|---|---|---|---|---|
 | CBZ-021 | **Block suspended salons' owners** | Critical | Security | – | Sign-in is refused and existing sessions stop working at once | Login, live token, reactivation | Completed | b56e838 |
 | CBZ-022 | **Shared rate limiting** for sign-in, bookings, partner form and chat. Today's chat limiter lives in one server's memory | Critical | Security | – | Limits hold across server instances; counted by the real client address | Limit, reset, spoofed header | Completed | d0e2837 |
-| CBZ-023 | **Safer sessions.** 30-minute token in browser storage, no renewal | High | Security | CBZ-017 | Sessions can be ended by the server; renewal without re-login | Revoked, expired | Completed | see log |
+| CBZ-023 | **Safer sessions.** 30-minute token in browser storage, no renewal | High | Security | CBZ-017 | Sessions can be ended by the server; renewal without re-login | Revoked, expired | Completed | 1cd94d3 |
 | CBZ-024 | **Audit log** for operator and owner actions | High | Security | – | Who, what and when for sensitive changes; not editable in the app | One per action | Pending | |
-| CBZ-025 | **Validate remaining input**: partner requests, salon details, status values, content keys, image links | High | Security | – | Bad values give a clear 422, never a server error | One per field | Pending | |
-| CBZ-026 | **Approve partner requests in one transaction** | Medium | Data integrity | – | A failure leaves neither a salon nor a changed request | Forced failure | Pending | |
+| CBZ-025 | **Validate remaining input**: partner requests, salon details, status values, content keys, image links | High | Security | – | Bad values give a clear 422, never a server error | One per field | Completed | see log |
+| CBZ-026 | **Approve partner requests in one transaction** | Medium | Data integrity | – | A failure leaves neither a salon nor a changed request | Forced failure | Completed | see log |
 | CBZ-027 | **Security headers** on site and API | Medium | Security | – | CSP, frame, referrer and content-type headers present; site still works | Header test, browser check | Pending | |
 | CBZ-028 | **Dependency review in CI** | High | Security | – | Python and npm audits run on each push; known issues fixed or recorded | CI run | Pending | |
 | CBZ-029 | **Privacy policy and terms** | High | Legal | – | Linked from footer and forms; consent wording at booking | Links | Blocked: needs business details and approval of the text | |

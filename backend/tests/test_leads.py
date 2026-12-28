@@ -87,7 +87,7 @@ def test_approve_lead_creates_salon_and_admin(client, db_session):
     lead = _create_lead(db_session)
     token = _platform_token()
     with (
-        patch("app.routers.leads.geocode_address", return_value=(6.9, 79.8)),
+        patch("app.onboarding.geocode_address", return_value=(6.9, 79.8)),
         patch("app.routers.leads.send_owner_invite", return_value=True) as mock_send,
     ):
         response = client.post(
@@ -121,7 +121,7 @@ def test_approve_already_processed_lead_returns_409(client, db_session):
     headers = {"Authorization": f"Bearer {token}"}
     client.patch(f"/admin/leads/{lead.id}/status", json={"status": "rejected"}, headers=headers)
 
-    with patch("app.routers.leads.geocode_address", return_value=(6.9, 79.8)):
+    with patch("app.onboarding.geocode_address", return_value=(6.9, 79.8)):
         response = client.post(
             f"/admin/leads/{lead.id}/approve",
             json={"slug": "x", "name": "X", "category": "unisex", "address": "A", "city": "Colombo"},
@@ -134,7 +134,7 @@ def test_approve_lead_email_failure_does_not_block_salon_creation(client, db_ses
     lead = _create_lead(db_session)
     token = _platform_token()
     with (
-        patch("app.routers.leads.geocode_address", return_value=(6.9, 79.8)),
+        patch("app.onboarding.geocode_address", return_value=(6.9, 79.8)),
         patch("app.routers.leads.send_owner_invite", return_value=False),
     ):
         response = client.post(

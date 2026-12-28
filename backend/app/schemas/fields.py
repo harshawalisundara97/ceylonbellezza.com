@@ -2,6 +2,7 @@
 
 import re
 from typing import Annotated
+from urllib.parse import urlsplit
 
 from pydantic import AfterValidator, StringConstraints
 
@@ -40,3 +41,31 @@ def _new_password(value: str) -> str:
 
 
 NewPassword = Annotated[str, AfterValidator(_new_password)]
+
+
+def _no_null(value: str) -> str:
+    if "\x00" in value:  # PostgreSQL cannot store it
+        raise ValueError("This text contains a character that can't be saved")
+    return value
+
+
+def text(max_length: int):
+    """Optional longer text. Line breaks are fine."""
+    return Annotated[str, StringConstraints(strip_whitespace=True, max_length=max_length), AfterValidator(_no_null)]
+
+
+def _image_link(value: str) -> str:
+    if value.startswith("/") and not value.startswith("//") and "\\" not in value:
+        return value  # one of the site's own pictures
+    parts = urlsplit(value)
+    if parts.scheme != "https" or not parts.hostname or re.search(r"\s", value):
+        raise ValueError("Enter a full image link that starts with https://")
+    return value
+
+
+ImageLink = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=500),
+    AfterValidator(_single_line),
+    AfterValidator(_image_link),
+]

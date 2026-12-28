@@ -2,13 +2,13 @@ import uuid
 
 from pydantic import BaseModel, Field
 
-from app.schemas.fields import line
+from app.schemas.fields import ImageLink, line, text
 
 
 class StaffCreateRequest(BaseModel):
     name: line(150)
-    photo_url: str | None = Field(default=None, max_length=500)
-    bio: str = Field(default="", max_length=1000)
+    photo_url: ImageLink | None = None
+    bio: text(1000) = ""
     # Left out: every service when adding someone, no change when editing.
     service_ids: list[uuid.UUID] | None = Field(default=None, max_length=500)
 

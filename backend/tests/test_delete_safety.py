@@ -99,7 +99,7 @@ def test_delete_service_with_bookings_returns_409(client, db_session):
 
 def test_create_salon_still_succeeds_when_geocoding_raises(client, db_session):
     token = platform_token()
-    with patch("app.routers.salons.geocode_address", side_effect=ValueError("Must provide API key")):
+    with patch("app.onboarding.geocode_address", side_effect=ValueError("Must provide API key")):
         response = client.post(
             "/admin/salons",
             json={
@@ -109,7 +109,7 @@ def test_create_salon_still_succeeds_when_geocoding_raises(client, db_session):
                 "address": "1 Main St",
                 "city": "Kandy",
                 "admin_email": "owner@nogeo.example.com",
-                "admin_password": "secret123",
+                "admin_password": "a-long-password",
             },
             headers={"Authorization": f"Bearer {token}"},
         )

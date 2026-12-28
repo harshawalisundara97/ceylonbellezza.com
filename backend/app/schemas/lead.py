@@ -1,14 +1,18 @@
 import uuid
 from datetime import datetime
+from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr
+
+from app.schemas.fields import Phone, line, text
+from app.schemas.salon import SalonDetails
 
 
 class LeadCreateRequest(BaseModel):
-    contact_name: str
-    contact_phone: str
-    contact_email: str
-    message: str = ""
+    contact_name: line(150)
+    contact_phone: Phone
+    contact_email: EmailStr
+    message: text(2000) = ""
 
 
 class LeadRead(BaseModel):
@@ -24,14 +28,8 @@ class LeadRead(BaseModel):
 
 
 class LeadRejectRequest(BaseModel):
-    status: str  # only "rejected" is meaningful; enforced in the router
+    status: Literal["approved", "rejected"]  # the router only accepts "rejected"
 
 
-class LeadApproveRequest(BaseModel):
-    slug: str
-    name: str
-    category: str
-    address: str
-    city: str
-    latitude: float | None = None
-    longitude: float | None = None
+class LeadApproveRequest(SalonDetails):
+    pass

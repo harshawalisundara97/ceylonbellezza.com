@@ -93,7 +93,7 @@ def test_temporary_password_only_allows_changing_it(client, accounts, db_session
 
 
 def test_owner_created_by_an_operator_must_choose_a_password(client, accounts, monkeypatch):
-    monkeypatch.setattr("app.routers.salons.geocode_address", lambda *a: None)
+    monkeypatch.setattr("app.onboarding.geocode_address", lambda *a: None)
     token = _login(client, "platform", OLD).json()["access_token"]
     details = {"slug": "s-2", "name": "S", "category": "unisex", "address": "A", "city": "C"}
     client.post(

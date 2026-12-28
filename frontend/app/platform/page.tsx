@@ -369,8 +369,8 @@ export default function PlatformSalonsPage() {
               <Field label="Owner email" htmlFor="owner-email">
                 <Input id="owner-email" type="email" required autoComplete="off" value={owner.email} onChange={(e) => setOwner({ ...owner, email: e.target.value })} />
               </Field>
-              <Field label="Temporary password" htmlFor="owner-password">
-                <Input id="owner-password" type="password" required autoComplete="new-password" value={owner.password} onChange={(e) => setOwner({ ...owner, password: e.target.value })} />
+              <Field label="Temporary password (12 characters or more)" htmlFor="owner-password">
+                <Input id="owner-password" type="password" required minLength={12} autoComplete="new-password" value={owner.password} onChange={(e) => setOwner({ ...owner, password: e.target.value })} />
               </Field>
             </div>
           </div>

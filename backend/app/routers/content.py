@@ -6,14 +6,14 @@ from sqlalchemy.orm import Session
 from app.auth.dependencies import get_current_salon_admin
 from app.database import get_db
 from app.models import ContentBlock
-from app.schemas.content import ContentBlockRead, ContentBlockUpsertRequest
+from app.schemas.content import ContentBlockRead, ContentBlockUpsertRequest, ContentKey
 
 router = APIRouter(prefix="/dashboard/content", tags=["content"])
 
 
 @router.put("/{key}", response_model=ContentBlockRead)
 def upsert_content_block(
-    key: str,
+    key: ContentKey,
     payload: ContentBlockUpsertRequest,
     admin: dict = Depends(get_current_salon_admin),
     db: Session = Depends(get_db),

@@ -1,14 +1,12 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_current_platform_admin
-from app.auth.geocoding import geocode_address
-from app.auth.security import hash_password
 from app.database import get_db
-from app.models import Salon, SalonAdmin
+from app.models import Salon
+from app.onboarding import add_salon, find_position
 from app.schemas.salon import ModuleToggleRequest, SalonCreateRequest, SalonRead, StatusUpdateRequest
 
 router = APIRouter(prefix="/admin/salons", tags=["salons"], dependencies=[Depends(get_current_platform_admin)])
@@ -16,53 +14,9 @@ router = APIRouter(prefix="/admin/salons", tags=["salons"], dependencies=[Depend
 
 @router.post("", response_model=SalonRead, status_code=status.HTTP_201_CREATED)
 def create_salon(payload: SalonCreateRequest, db: Session = Depends(get_db)):
-    latitude, longitude = payload.latitude, payload.longitude
-    if latitude is None or longitude is None:
-        try:
-            geocoded = geocode_address(payload.address, payload.city)
-        except Exception:
-            # Geocoding is best-effort (e.g. no Google Maps key configured); never block salon creation on it.
-            geocoded = None
-        if geocoded is not None:
-            latitude, longitude = geocoded
-
-    salon = Salon(
-        slug=payload.slug,
-        name=payload.name,
-        category=payload.category,
-        address=payload.address,
-        city=payload.city,
-        latitude=latitude,
-        longitude=longitude,
-    )
-    db.add(salon)
-    try:
-        db.flush()
-    except IntegrityError:
-        db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="A salon with this slug or an admin with this email already exists",
-        )
-
-    admin = SalonAdmin(
-        salon_id=salon.id,
-        email=payload.admin_email,
-        password_hash=hash_password(payload.admin_password),
-        must_change_password=True,  # the operator chose it, not the owner
-    )
-    db.add(admin)
-
-    try:
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="A salon with this slug or an admin with this email already exists",
-        )
+    salon = add_salon(db, payload, find_position(payload), payload.admin_email, payload.admin_password)
+    db.commit()
     db.refresh(salon)
-
     return salon
 
 
