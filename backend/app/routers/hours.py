@@ -3,6 +3,7 @@ import uuid
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from app import audit
 from app.auth.dependencies import get_current_salon_admin
 from app.booking_rules import lock_salon
 from app.database import get_db
@@ -31,5 +32,6 @@ def replace_hours(
     lock_salon(db, salon_id)  # two saves at once must not mix their days
     db.query(SalonHours).filter(SalonHours.salon_id == salon_id).delete()
     db.add_all(SalonHours(salon_id=salon_id, **day.model_dump()) for day in payload.days)
+    audit.record(db, admin, "hours.changed")
     db.commit()
     return _week(db, salon_id)

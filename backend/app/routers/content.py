@@ -3,6 +3,7 @@ import uuid
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from app import audit
 from app.auth.dependencies import get_current_salon_admin
 from app.database import get_db
 from app.models import ContentBlock
@@ -29,6 +30,7 @@ def upsert_content_block(
         db.add(block)
     else:
         block.value = payload.value
+    audit.record(db, admin, "content.changed", key)
     db.commit()
     db.refresh(block)
     return block

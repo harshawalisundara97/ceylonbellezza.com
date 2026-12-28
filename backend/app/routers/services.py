@@ -3,6 +3,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app import audit
 from app.auth.dependencies import get_current_salon_admin
 from app.database import get_db
 from app.models import Booking, Service, Staff, staff_services
@@ -23,6 +24,7 @@ def create_service(
     # Everyone performs a new service until the owner says otherwise on the Team page.
     for staff in db.query(Staff).filter(Staff.salon_id == service.salon_id):
         staff.services.append(service)
+    audit.record(db, admin, "service.created", service.name)
     db.commit()
     db.refresh(service)
     return service
@@ -50,6 +52,7 @@ def update_service(
     service = _get_owned_service(service_id, admin, db)
     for field, value in payload.model_dump().items():
         setattr(service, field, value)
+    audit.record(db, admin, "service.changed", service.name, audit.changed_fields(service))
     db.commit()
     db.refresh(service)
     return service
@@ -69,4 +72,5 @@ def delete_service(
         )
     db.execute(staff_services.delete().where(staff_services.c.service_id == service.id))
     db.delete(service)
+    audit.record(db, admin, "service.deleted", service.name)
     db.commit()

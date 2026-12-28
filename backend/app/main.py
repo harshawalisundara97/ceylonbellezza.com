@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.admin import register_admin
 from app.config import Settings, settings
-from app.routers import auth, bookings_dashboard, chat, client_booking, content, gallery, hours, leads, public, salons, services, staff
+from app.routers import audit, auth, bookings_dashboard, chat, client_booking, content, gallery, hours, leads, public, salons, services, staff
 
 
 def create_app(settings: Settings) -> FastAPI:
@@ -22,6 +22,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(leads.router)
     app.include_router(auth.router)
     app.include_router(salons.router)
+    app.include_router(audit.router)
     app.include_router(services.router)
     app.include_router(staff.router)
     app.include_router(hours.router)

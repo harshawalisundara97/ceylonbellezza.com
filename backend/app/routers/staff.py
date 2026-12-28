@@ -3,6 +3,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app import audit
 from app.auth.dependencies import get_current_salon_admin
 from app.database import get_db
 from app.models import Booking, Service, Staff, StaffAvailability
@@ -35,6 +36,7 @@ def create_staff(
     staff = Staff(salon_id=salon_id, **payload.model_dump(exclude={"service_ids"}))
     staff.services = _salon_services(payload.service_ids, salon_id, db)
     db.add(staff)
+    audit.record(db, admin, "staff.created", staff.name)
     db.commit()
     db.refresh(staff)
     return staff
@@ -62,8 +64,12 @@ def update_staff(
     staff = _get_owned_staff(staff_id, admin, db)
     for field, value in payload.model_dump(exclude={"service_ids"}).items():
         setattr(staff, field, value)
-    if payload.service_ids is not None:
+    changes = audit.changed_fields(staff)
+    if payload.service_ids is not None and set(payload.service_ids) != set(staff.service_ids):
+        before = sorted(service.name for service in staff.services)
         staff.services = _salon_services(payload.service_ids, staff.salon_id, db)
+        changes["services"] = [", ".join(before), ", ".join(sorted(service.name for service in staff.services))]
+    audit.record(db, admin, "staff.changed", staff.name, changes)
     db.commit()
     db.refresh(staff)
     return staff
@@ -82,6 +88,7 @@ def delete_staff(
             detail="This staff member has bookings and can't be deleted. Reassign or cancel their bookings first.",
         )
     db.query(StaffAvailability).filter(StaffAvailability.staff_id == staff.id).delete()
+    audit.record(db, admin, "staff.deleted", staff.name)
     db.delete(staff)  # also removes its links to services
     db.commit()
 
@@ -110,7 +117,8 @@ def create_availability(
     admin: dict = Depends(get_current_salon_admin),
     db: Session = Depends(get_db),
 ):
-    _get_owned_staff(staff_id, admin, db)
+    staff = _get_owned_staff(staff_id, admin, db)
+    audit.record(db, admin, "staff.hours_changed", staff.name)
     availability = StaffAvailability(staff_id=staff_id, **payload.model_dump())
     db.add(availability)
     db.commit()
@@ -126,8 +134,9 @@ def update_availability(
     admin: dict = Depends(get_current_salon_admin),
     db: Session = Depends(get_db),
 ):
-    _get_owned_staff(staff_id, admin, db)
+    staff = _get_owned_staff(staff_id, admin, db)
     availability = _get_owned_availability(availability_id, staff_id, db)
+    audit.record(db, admin, "staff.hours_changed", staff.name)
     for field, value in payload.model_dump().items():
         setattr(availability, field, value)
     db.commit()
@@ -142,7 +151,8 @@ def delete_availability(
     admin: dict = Depends(get_current_salon_admin),
     db: Session = Depends(get_db),
 ):
-    _get_owned_staff(staff_id, admin, db)
+    staff = _get_owned_staff(staff_id, admin, db)
     availability = _get_owned_availability(availability_id, staff_id, db)
+    audit.record(db, admin, "staff.hours_changed", staff.name)
     db.delete(availability)
     db.commit()

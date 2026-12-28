@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app import audit
 from app.auth.dependencies import ACCOUNTS, SESSION_LIMIT, SUSPENDED, SignedIn, session_token, signed_in
 from app.auth.security import create_access_token, decode_access_token, verify_password
 from app.database import get_db
@@ -135,6 +136,7 @@ def change_password(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Choose a password you haven't been using"
         )
     session.account.set_password(payload.new_password)
+    audit.record(db, audit.actor(session.account), "account.password_changed")
     db.commit()
     return _token_response(session.account)
 
@@ -143,6 +145,7 @@ def change_password(
 def end_sessions(session: SignedIn = Depends(signed_in), db: Session = Depends(get_db)):
     """Signs this account out on every device, this one included."""
     session.account.end_sessions()
+    audit.record(db, audit.actor(session.account), "account.signed_out_everywhere")
     db.commit()
 
 
@@ -184,5 +187,6 @@ def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db))
     if admin is None or admin.session_version != claims["sv"]:
         raise invalid
     admin.set_password(payload.new_password)
+    audit.record(db, audit.actor(admin), "account.password_reset")
     db.commit()
     return ResetPasswordResponse(account=claims["account"])

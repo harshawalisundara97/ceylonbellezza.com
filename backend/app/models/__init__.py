@@ -1,4 +1,5 @@
 from app.models.admin import PlatformAdmin, SalonAdmin
+from app.models.audit import AuditEntry
 from app.models.booking import Booking
 from app.models.content import ContentBlock
 from app.models.gallery import GalleryItem
@@ -22,4 +23,5 @@ __all__ = [
     "ContentBlock",
     "SalonLead",
     "RateLimit",
+    "AuditEntry",
 ]

@@ -4,6 +4,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
+from app import audit
 from app.auth.dependencies import get_current_platform_admin
 from app.database import get_db
 from app.email import send_owner_invite
@@ -44,10 +45,13 @@ def _pending_lead(db: Session, lead_id: uuid.UUID, lock: bool = False) -> SalonL
     return lead
 
 
-@router.patch(
-    "/admin/leads/{lead_id}/status", response_model=LeadRead, dependencies=[Depends(get_current_platform_admin)]
-)
-def update_lead_status(lead_id: uuid.UUID, payload: LeadRejectRequest, db: Session = Depends(get_db)):
+@router.patch("/admin/leads/{lead_id}/status", response_model=LeadRead)
+def update_lead_status(
+    lead_id: uuid.UUID,
+    payload: LeadRejectRequest,
+    admin: dict = Depends(get_current_platform_admin),
+    db: Session = Depends(get_db),
+):
     if payload.status != "rejected":
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -55,13 +59,19 @@ def update_lead_status(lead_id: uuid.UUID, payload: LeadRejectRequest, db: Sessi
         )
     lead = _pending_lead(db, lead_id, lock=True)
     lead.status = payload.status
+    audit.record(db, admin, "partner_request.declined", str(lead.id))
     db.commit()
     db.refresh(lead)
     return lead
 
 
-@router.post("/admin/leads/{lead_id}/approve", dependencies=[Depends(get_current_platform_admin)])
-def approve_lead(lead_id: uuid.UUID, payload: LeadApproveRequest, db: Session = Depends(get_db)):
+@router.post("/admin/leads/{lead_id}/approve")
+def approve_lead(
+    lead_id: uuid.UUID,
+    payload: LeadApproveRequest,
+    admin: dict = Depends(get_current_platform_admin),
+    db: Session = Depends(get_db),
+):
     _pending_lead(db, lead_id)
     position = find_position(payload)  # may ask Google, so before anything is locked
 
@@ -69,6 +79,7 @@ def approve_lead(lead_id: uuid.UUID, payload: LeadApproveRequest, db: Session = 
     temp_password = secrets.token_urlsafe(12)
     salon = add_salon(db, payload, position, lead.contact_email, temp_password)
     lead.status = "approved"
+    audit.record(db, admin, "partner_request.approved", salon.name, salon_id=salon.id)
     db.commit()  # the salon, its owner and the answer are saved together or not at all
     db.refresh(salon)
 

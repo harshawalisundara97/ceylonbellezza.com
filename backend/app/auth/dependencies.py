@@ -7,6 +7,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
+from app import audit
 from app.auth.security import create_access_token, decode_access_token
 from app.database import get_db
 from app.models import PlatformAdmin, Salon, SalonAdmin
@@ -74,9 +75,9 @@ def _with_role(session: SignedIn, role: str, detail: str) -> None:
 
 def get_current_platform_admin(session: SignedIn = Depends(signed_in)) -> dict:
     _with_role(session, "platform_admin", "Platform admin access required")
-    return {"id": str(session.account.id)}
+    return audit.actor(session.account)
 
 
 def get_current_salon_admin(session: SignedIn = Depends(signed_in)) -> dict:
     _with_role(session, "salon_admin", "Salon admin access required")
-    return {"id": str(session.account.id), "salon_id": str(session.account.salon_id)}
+    return audit.actor(session.account)

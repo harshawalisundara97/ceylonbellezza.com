@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app import booking_emails, localtime
+from app import audit, booking_emails, localtime
 from app.auth.dependencies import get_current_salon_admin
 from app.booking_rules import SlotUnavailable, ensure_staff_free, lock_salon
 from app.database import get_db
@@ -78,6 +78,8 @@ def update_booking_status(
         except SlotUnavailable as exc:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     booking.status = payload.status
+    if booking.status != previous:
+        audit.record(db, admin, "booking.status", booking.reference, {"status": [previous, booking.status]})
     db.commit()
     db.refresh(booking)
 
