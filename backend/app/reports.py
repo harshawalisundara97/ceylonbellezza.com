@@ -19,7 +19,7 @@ def count_if(condition):
     return func.count(case((condition, 1)))
 
 
-BOOKED = count_if(Booking.status != "cancelled")
+BOOKED = count_if(Booking.status != "cancelled")  # a missing booking has no status, so it does not count
 COMPLETED = count_if(Booking.status == "completed")
 NO_SHOWS = count_if(Booking.status == "no_show")
 VALUE = func.coalesce(func.sum(case((Booking.status == "completed", Booking.price))), 0)

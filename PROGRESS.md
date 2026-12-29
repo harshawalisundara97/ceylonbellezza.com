@@ -7,12 +7,12 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 | Status | In development. The live site is a demo, not ready for real clients |
 | Phase | 6. Payments (phases 1 to 5 are done except for tasks that wait on the owner) |
 | Current task | None in progress |
-| Last completed task | CBZ-069: Data export and deletion |
-| Completed | 51 of 69 |
-| Remaining | 18 (12 of them blocked) |
-| Latest tests | 666 backend tests, site lint, types, build and smoke tests pass (29 December 2026) |
+| Last completed task | CBZ-061: Operator reports |
+| Completed | 52 of 69 |
+| Remaining | 17 (12 of them blocked) |
+| Latest tests | 670 backend tests, site lint, types, build and smoke tests pass (29 December 2026) |
 | Latest commit | `git log -1` |
-| Next task | CBZ-061 |
+| Next task | CBZ-068 |
 
 ## How to resume
 

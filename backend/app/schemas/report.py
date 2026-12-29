@@ -61,3 +61,31 @@ class Overview(BaseModel):
     days: list[DayCount]
     services_90: list[ReportRow]
     team: list[MemberLoad]
+
+
+class MarketplaceTotals(BaseModel):
+    booked: int  # everything but cancelled
+    completed: int
+    no_shows: int
+    value: float  # completed bookings at the prices booked
+    salons_with_bookings: int
+    new_salons: int
+
+
+class SalonRow(BaseModel):
+    id: uuid.UUID
+    name: str
+    city: str
+    status: str
+    booked: int
+    completed: int
+    no_shows: int
+    value: float
+
+
+class MarketplaceReport(BaseModel):
+    active_salons: int  # listed today, whatever the period
+    suspended_salons: int
+    now: MarketplaceTotals
+    before: MarketplaceTotals  # as many days, right before
+    salons: list[SalonRow]
