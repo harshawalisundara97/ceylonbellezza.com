@@ -66,3 +66,5 @@ class SalonProfileRead(BaseModel):
     city: str
     phone: str
     cover_image: str
+    your_role: str  # of the person asking
+    your_staff_id: uuid.UUID | None  # set for stylists

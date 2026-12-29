@@ -73,7 +73,7 @@ class PlatformAdminView(ModelView, model=PlatformAdmin):
 
 class SalonAdminView(ModelView, model=SalonAdmin):
     name = "Salon Admin"
-    column_list = [SalonAdmin.id, SalonAdmin.email, SalonAdmin.salon_id]
+    column_list = [SalonAdmin.id, SalonAdmin.email, SalonAdmin.salon_id, SalonAdmin.role]
     column_details_exclude_list = [SalonAdmin.password_hash]
     form_excluded_columns = [SalonAdmin.password_hash, SalonAdmin.session_version]
 

@@ -11,7 +11,7 @@ const PX_PER_HOUR = 72;
 const DEFAULT_START = 8;
 const DEFAULT_END = 20;
 
-const BLOCK_TONE: Record<DashboardBooking["status"], string> = {
+export const BLOCK_TONE: Record<DashboardBooking["status"], string> = {
   pending: "border-l-warning bg-warning-light/90 hover:bg-warning-light text-ink",
   confirmed: "border-l-info bg-info-light/90 hover:bg-info-light text-ink",
   completed: "border-l-success bg-success-light/90 hover:bg-success-light text-ink",

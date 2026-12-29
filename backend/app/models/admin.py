@@ -36,3 +36,7 @@ class SalonAdmin(_Account, Base):
     __tablename__ = "salon_admins"
 
     salon_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("salons.id"))
+    # "owner", "manager" or "stylist". What each may do is in app/auth/dependencies.py.
+    role: Mapped[str] = mapped_column(String(20), default="owner", server_default="owner")
+    # Whose bookings a stylist sees. None for owners and managers.
+    staff_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("staff.id", ondelete="CASCADE"))

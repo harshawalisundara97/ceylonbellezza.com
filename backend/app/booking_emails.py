@@ -6,6 +6,7 @@ was accepted and never raise, so a mail problem cannot undo a booking.
 
 from datetime import datetime
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.booking_link import link_for
@@ -48,7 +49,14 @@ def _to_client(db: Session, booking: Booking, kind: str, subject: str, text: str
 
 def _to_salon(db: Session, booking: Booking, kind: str, subject: str, text: str) -> None:
     salon = db.get(Salon, booking.salon_id)
-    owners = [email for (email,) in db.query(SalonAdmin.email).filter(SalonAdmin.salon_id == salon.id)]
+    # Owners and managers, and the stylist it is with.
+    owners = [
+        email
+        for (email,) in db.query(SalonAdmin.email).filter(
+            SalonAdmin.salon_id == salon.id,
+            or_(SalonAdmin.role != "stylist", SalonAdmin.staff_id == booking.staff_id),
+        )
+    ]
     details = {"Client": booking.customer_name, "Phone": booking.customer_phone, **_details(db, booking, salon)}
     send(kind, owners, subject, [text], details, ("Open your bookings", site_link("/admin/bookings")))
 

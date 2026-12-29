@@ -23,7 +23,7 @@ Choose a quiet hour. Bookings cannot be saved between steps 3 and 4.
 
 ### First release after commit 291965f
 
-- Six migrations run (`a1c4e7b20001` to `a1c4e7b20006`).
+- Every migration after `7e0680c5dc8b` runs (`a1c4e7b20001` onwards).
 - Everyone must sign in again.
 - Salons without opening hours or stylists' working hours stop taking online bookings until they add them.
 - Set in the API project: `EMAIL_FROM` and `ALERT_EMAIL` (both optional), and check `FRONTEND_URL` is the live site's

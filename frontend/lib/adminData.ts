@@ -72,6 +72,17 @@ export interface TimeOff {
   note: string;
 }
 
+export type SalonRole = "owner" | "manager" | "stylist";
+
+export interface SignIn {
+  id: string;
+  email: string;
+  role: SalonRole;
+  /** Whose bookings a stylist sees. */
+  staff_id: string | null;
+  must_change_password: boolean;
+}
+
 export interface SalonProfile {
   slug: string;
   status: string;
@@ -80,6 +91,10 @@ export interface SalonProfile {
   city: string;
   phone: string;
   cover_image: string;
+  /** Of the person signed in. */
+  your_role: SalonRole;
+  /** Set for stylists. */
+  your_staff_id: string | null;
 }
 
 export interface SavedBooking extends DashboardBooking {

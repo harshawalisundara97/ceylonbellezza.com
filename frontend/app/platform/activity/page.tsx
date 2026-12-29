@@ -39,6 +39,10 @@ const ACTION_LABEL: Record<string, string> = {
   "staff.deleted": "Deleted team member",
   "staff.hours_changed": "Changed working hours",
   "hours.changed": "Changed opening hours",
+  "sign_in.added": "Added sign-in",
+  "sign_in.role": "Changed access",
+  "sign_in.password": "Gave a temporary password",
+  "sign_in.removed": "Removed sign-in",
   "service.archived": "Archived service",
   "service.restored": "Restored service",
   "staff.archived": "Archived team member",
@@ -102,7 +106,7 @@ export default function PlatformActivityPage() {
                   <p key={field} className="break-words text-taupe">{field.replaceAll("_", " ")}: {before || "none"} → {after || "none"}</p>
                 ))}
                 <p className="mt-0.5 break-words text-xs text-taupe">
-                  {entry.actor_email} ({entry.actor_role === "platform_admin" ? "operator" : "owner"}){entry.salon_name && `, ${entry.salon_name}`}
+                  {entry.actor_email} ({entry.actor_role === "platform_admin" ? "operator" : "salon"}){entry.salon_name && `, ${entry.salon_name}`}
                 </p>
               </div>
             </li>

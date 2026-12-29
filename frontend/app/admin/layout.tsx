@@ -14,10 +14,12 @@ import {
   Contact,
   KeyRound,
   Store,
+  UserCog,
 } from "lucide-react";
 import { getToken, clearToken } from "@/lib/adminAuth";
 import AppShell, { NavGroup } from "@/components/admin/AppShell";
 import { AdminSalonProvider, useAdminSalon } from "@/components/admin/AdminSalonContext";
+import type { SalonRole } from "@/lib/adminData";
 import { buttonClasses } from "@/components/ui/Button";
 
 const NAV: NavGroup[] = [
@@ -37,6 +39,7 @@ const NAV: NavGroup[] = [
       { href: "/admin/staff", label: "Team", icon: UsersRound },
       { href: "/admin/gallery", label: "Gallery", icon: Images },
       { href: "/admin/content", label: "Page content", icon: FileText },
+      { href: "/admin/sign-ins", label: "Who can sign in", icon: UserCog },
     ],
   },
   { label: "You", items: [{ href: "/admin/account", label: "Password and sign-in", icon: KeyRound }] },
@@ -63,6 +66,33 @@ function PublicPageLink() {
       <span className="hidden sm:inline">View public page</span>
       <span className="sm:hidden">Public page</span>
     </Link>
+  );
+}
+
+const STYLIST_PAGES = ["/admin/bookings", "/admin/clients", "/admin/account"];
+
+/** Hides what this person can't use. The API is what enforces it. */
+function navFor(role: SalonRole | undefined): NavGroup[] {
+  if (role === undefined) return [];
+  const allowed = (href: string) =>
+    role === "stylist" ? STYLIST_PAGES.includes(href) : role === "owner" || href !== "/admin/sign-ins";
+  return NAV.map((group) => ({ ...group, items: group.items.filter((item) => allowed(item.href)) })).filter((group) => group.items.length > 0);
+}
+
+function Console({ children, onLogout }: { children: React.ReactNode; onLogout: () => void }) {
+  const { salon } = useAdminSalon();
+  const pathname = usePathname();
+  const router = useRouter();
+  const elsewhere = salon?.your_role === "stylist" && !STYLIST_PAGES.includes(pathname);
+
+  useEffect(() => {
+    if (elsewhere) router.replace("/admin/bookings");
+  }, [elsewhere, router]);
+
+  return (
+    <AppShell consoleLabel="Salon console" groups={navFor(salon?.your_role)} identity={<SalonIdentity />} onLogout={onLogout} topBarRight={<PublicPageLink />}>
+      {elsewhere ? null : children}
+    </AppShell>
   );
 }
 
@@ -98,15 +128,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   return (
     <AdminSalonProvider>
-      <AppShell
-        consoleLabel="Salon console"
-        groups={NAV}
-        identity={<SalonIdentity />}
-        onLogout={handleLogout}
-        topBarRight={<PublicPageLink />}
-      >
-        {children}
-      </AppShell>
+      <Console onLogout={handleLogout}>{children}</Console>
     </AdminSalonProvider>
   );
 }

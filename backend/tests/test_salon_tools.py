@@ -149,7 +149,7 @@ def test_time_off_that_makes_no_sense(owner, bad):
 
 def test_profile_changes_show_on_the_public_page(client, owner, map_lookup, db_session):
     assert owner("GET", "/salon").json()["name"] == "Old Name"
-    assert owner("PUT", "/salon", {**PROFILE, "slug": "stolen"}).json() == {**PROFILE, "slug": "one", "status": "active"}
+    assert owner("PUT", "/salon", {**PROFILE, "slug": "stolen"}).json() == {**PROFILE, "slug": "one", "status": "active", "your_role": "owner", "your_staff_id": None}
 
     page = client.get("/salons/one").json()
     assert {k: page[k] for k in ("name", "address", "city", "phone")} == {k: PROFILE[k] for k in ("name", "address", "city", "phone")}

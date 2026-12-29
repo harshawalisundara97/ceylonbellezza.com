@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app import audit
-from app.auth.dependencies import get_current_salon_admin
+from app.auth.dependencies import get_current_salon_admin, get_salon_member
 from app.booking_rules import lock_salon
 from app.database import get_db
 from app.models import Booking, Service, Staff, StaffAvailability
@@ -46,7 +46,7 @@ def create_staff(
 
 
 @router.get("", response_model=list[StaffRead])
-def list_staff(admin: dict = Depends(get_current_salon_admin), db: Session = Depends(get_db)):
+def list_staff(admin: dict = Depends(get_salon_member), db: Session = Depends(get_db)):
     return db.query(Staff).filter(Staff.salon_id == uuid.UUID(admin["salon_id"])).all()
 
 
@@ -134,7 +134,7 @@ def _get_owned_availability(availability_id: uuid.UUID, staff_id: uuid.UUID, db:
 @router.get("/{staff_id}/availability", response_model=list[AvailabilityRead])
 def list_availability(
     staff_id: uuid.UUID,
-    admin: dict = Depends(get_current_salon_admin),
+    admin: dict = Depends(get_salon_member),
     db: Session = Depends(get_db),
 ):
     _get_owned_staff(staff_id, admin, db)

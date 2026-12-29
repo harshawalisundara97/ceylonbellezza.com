@@ -91,7 +91,7 @@ test("search, sign-in, console and platform pages open", async () => {
   const paths = [
     "/search", "/join", "/booking", "/forgot-password", "/reset-password",
     "/admin/login", "/admin/account", "/admin", "/admin/bookings", "/admin/clients", "/admin/services", "/admin/staff", "/admin/gallery", "/admin/content",
-    "/platform/login", "/platform/account", "/platform", "/platform/leads", "/platform/activity", "/admin/profile",
+    "/platform/login", "/platform/account", "/platform", "/platform/leads", "/platform/activity", "/admin/profile", "/admin/sign-ins",
   ];
   for (const path of paths) assert.equal((await get(path)).status, 200, path);
 });

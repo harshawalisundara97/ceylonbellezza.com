@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app import audit
-from app.auth.dependencies import get_current_salon_admin
+from app.auth.dependencies import get_current_salon_admin, get_salon_member
 from app.database import get_db
 from app.models import Booking, Service, Staff, staff_services
 from app.schemas.archive import ArchiveRequest
@@ -32,7 +32,7 @@ def create_service(
 
 
 @router.get("", response_model=list[ServiceRead])
-def list_services(admin: dict = Depends(get_current_salon_admin), db: Session = Depends(get_db)):
+def list_services(admin: dict = Depends(get_salon_member), db: Session = Depends(get_db)):
     return db.query(Service).filter(Service.salon_id == uuid.UUID(admin["salon_id"])).all()
 
 

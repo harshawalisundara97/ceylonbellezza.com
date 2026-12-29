@@ -81,12 +81,12 @@ The gaps in that older numbering (such as CBZ-SEC-003 to 008) come from a list t
 | CBZ-037 | **Add phone and walk-in bookings** | High | Console | CBZ-006 | Owner books in the console with the same overlap rules; email is optional | Overlap, isolation | Completed | efef75d |
 | CBZ-038 | **Move or reassign a booking** | High | Console | CBZ-006 | New time or stylist checked; client is told | Conflict keeps the original | Completed | efef75d |
 | CBZ-039 | **No-show status and allowed status changes** | Medium | Console | – | Only sensible changes are allowed; no-shows are excluded from revenue | Each transition | Completed | efef75d |
-| CBZ-040 | **Time off, breaks and holidays** | High | Console | CBZ-006 | Blocked time cannot be booked, per stylist or whole salon | Partial day, whole day | Completed | see log |
-| CBZ-041 | **Edit salon profile**: name, address, phone, cover photo | High | Console | – | Changes appear on the public page; the web address stays stable | Isolation, validation | Completed | see log |
+| CBZ-040 | **Time off, breaks and holidays** | High | Console | CBZ-006 | Blocked time cannot be booked, per stylist or whole salon | Partial day, whole day | Completed | 043295e |
+| CBZ-041 | **Edit salon profile**: name, address, phone, cover photo | High | Console | – | Changes appear on the public page; the web address stays stable | Isolation, validation | Completed | 043295e |
 | CBZ-042 | **Photo upload** | High | Console | – | Upload from a phone; type and size checked | Bad type, too large | Blocked: needs a storage service | |
-| CBZ-043 | **Week view in the calendar** | Medium | Console | – | Seven days by stylist | Browser check | Pending | |
-| CBZ-044 | **Several sign-ins per salon with roles** | High | Accounts | CBZ-017 | Owner, manager and stylist permissions enforced by the API | Permission matrix | Pending | |
-| CBZ-045 | **Archive services and stylists** that have bookings | Medium | Console | CBZ-002 | Hidden from clients, history kept | Archived not bookable | Completed | see log |
+| CBZ-043 | **Week view in the calendar** | Medium | Console | – | Seven days by stylist | Browser check | Completed | see log |
+| CBZ-044 | **Several sign-ins per salon with roles** | High | Accounts | CBZ-017 | Owner, manager and stylist permissions enforced by the API | Permission matrix | Completed | see log |
+| CBZ-045 | **Archive services and stylists** that have bookings | Medium | Console | CBZ-002 | Hidden from clients, history kept | Archived not bookable | Completed | 043295e |
 
 ## Phase 5: Customer discovery and marketplace
 

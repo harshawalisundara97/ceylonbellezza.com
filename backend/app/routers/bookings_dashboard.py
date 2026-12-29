@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app import audit, booking_emails, localtime
-from app.auth.dependencies import get_current_salon_admin
+from app.auth.dependencies import get_current_salon_admin, get_salon_member, only_own_bookings
 from app.booking_choice import check_choice
 from app.booking_rules import (
     WALK_IN_GRACE,
@@ -39,7 +39,7 @@ def list_bookings(
     from_date: date | None = None,
     to_date: date | None = None,
     status: BookingStatus | None = None,
-    admin: dict = Depends(get_current_salon_admin),
+    admin: dict = Depends(get_salon_member),
     db: Session = Depends(get_db),
 ):
     start = localtime.day_start(from_date or localtime.today())
@@ -53,6 +53,9 @@ def list_bookings(
             Booking.scheduled_at >= start,
         )
     )
+    own = only_own_bookings(admin)
+    if own is not None:
+        query = query.filter(Booking.staff_id == own)
     if to_date is not None:
         # to_date is inclusive of the whole calendar day, so the exclusive
         # upper bound is midnight of the day *after* to_date.
@@ -75,7 +78,8 @@ def list_bookings(
 
 def _get_owned_booking(booking_id: uuid.UUID, admin: dict, db: Session) -> Booking:
     booking = db.get(Booking, booking_id)
-    if booking is None or booking.salon_id != uuid.UUID(admin["salon_id"]):
+    own = only_own_bookings(admin)
+    if booking is None or booking.salon_id != uuid.UUID(admin["salon_id"]) or own not in (None, booking.staff_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking not found")
     return booking
 
@@ -217,13 +221,14 @@ def move_booking(
 def update_booking_status(
     booking_id: uuid.UUID,
     payload: BookingStatusUpdateRequest,
-    admin: dict = Depends(get_current_salon_admin),
+    admin: dict = Depends(get_salon_member),
     db: Session = Depends(get_db),
 ):
     booking = _get_owned_booking(booking_id, admin, db)
     # Refresh inside the lock: another request may have changed it since it was loaded.
     lock_salon(db, booking.salon_id)
     db.refresh(booking)
+    _get_owned_booking(booking_id, admin, db)  # it may just have been moved to a colleague
     previous = booking.status
     if payload.status != previous:
         try:

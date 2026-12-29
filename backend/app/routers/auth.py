@@ -9,11 +9,11 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app import audit
-from app.auth.dependencies import ACCOUNTS, SESSION_LIMIT, SUSPENDED, SignedIn, session_token, signed_in
+from app.auth.dependencies import ACCOUNTS, SESSION_LIMIT, SignedIn, ensure_usable, session_token, signed_in
 from app.auth.security import create_access_token, decode_access_token, verify_password
 from app.database import get_db
 from app.email import send_password_reset
-from app.models import PlatformAdmin, Salon, SalonAdmin
+from app.models import PlatformAdmin, SalonAdmin
 from app.rate_limit import (
     LOGIN_PER_ACCOUNT,
     LOGIN_PER_ADDRESS,
@@ -94,8 +94,7 @@ def salon_admin_login(payload: LoginRequest, request: Request, db: Session = Dep
     admin = _find(db, SalonAdmin, payload.email)
     if admin is None or not verify_password(payload.password, admin.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
-    if db.get(Salon, admin.salon_id).status != "active":
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=SUSPENDED)
+    ensure_usable(admin, db)
     return _token_response(admin)
 
 

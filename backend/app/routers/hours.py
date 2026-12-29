@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app import audit
-from app.auth.dependencies import get_current_salon_admin
+from app.auth.dependencies import get_current_salon_admin, get_salon_member
 from app.booking_rules import lock_salon
 from app.database import get_db
 from app.models import SalonHours
@@ -18,7 +18,7 @@ def _week(db: Session, salon_id: uuid.UUID) -> list[SalonHours]:
 
 
 @router.get("", response_model=list[DayHours])
-def list_hours(admin: dict = Depends(get_current_salon_admin), db: Session = Depends(get_db)):
+def list_hours(admin: dict = Depends(get_salon_member), db: Session = Depends(get_db)):
     return _week(db, uuid.UUID(admin["salon_id"]))
 
 

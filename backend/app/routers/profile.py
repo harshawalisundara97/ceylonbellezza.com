@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app import audit
-from app.auth.dependencies import get_current_salon_admin
+from app.auth.dependencies import get_current_salon_admin, get_salon_member
 from app.database import get_db
 from app.models import Salon
 from app.onboarding import look_up_position
@@ -13,7 +13,7 @@ from app.schemas.salon import SalonProfile, SalonProfileRead
 router = APIRouter(prefix="/dashboard/salon", tags=["salon profile"])
 
 
-def _read(salon: Salon) -> SalonProfileRead:
+def _read(salon: Salon, admin: dict) -> SalonProfileRead:
     return SalonProfileRead(
         slug=salon.slug,
         status=salon.status,
@@ -22,12 +22,14 @@ def _read(salon: Salon) -> SalonProfileRead:
         city=salon.city,
         phone=salon.phone,
         cover_image=(salon.template_settings or {}).get("hero_image") or "",
+        your_role=admin["salon_role"],
+        your_staff_id=admin["staff_id"],
     )
 
 
 @router.get("", response_model=SalonProfileRead)
-def read_profile(admin: dict = Depends(get_current_salon_admin), db: Session = Depends(get_db)):
-    return _read(db.get(Salon, uuid.UUID(admin["salon_id"])))
+def read_profile(admin: dict = Depends(get_salon_member), db: Session = Depends(get_db)):
+    return _read(db.get(Salon, uuid.UUID(admin["salon_id"])), admin)
 
 
 @router.put("", response_model=SalonProfileRead)
@@ -48,4 +50,4 @@ def save_profile(payload: SalonProfile, admin: dict = Depends(get_current_salon_
         audit.record(db, admin, "salon.profile", salon.name, changes)
     db.commit()
     db.refresh(salon)
-    return _read(salon)
+    return _read(salon, admin)

@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, List, CalendarX2, Check, CheckCheck, Plus } from "lucide-react";
+import { CalendarDays, CalendarRange, ChevronLeft, ChevronRight, List, CalendarX2, Check, CheckCheck, Plus } from "lucide-react";
 import { adminFetch, AdminApiError } from "@/lib/adminApi";
 import { Availability, DashboardBooking, StaffMember, fetchBookings, sortByTime } from "@/lib/adminData";
-import { addDays, formatDate, formatTime, isSameDay, startOfDay, toIsoDate, fromIsoDate } from "@/lib/salonTime";
+import { addDays, formatDate, formatTime, isSameDay, startOfDay, toIsoDate, fromIsoDate, weekday } from "@/lib/salonTime";
 import { PageHeader } from "@/components/ui/PageHeading";
 import Button from "@/components/ui/Button";
 import SegmentedControl from "@/components/ui/SegmentedControl";
@@ -16,11 +16,13 @@ import Avatar from "@/components/ui/Avatar";
 import StatusBadge, { statusMeta } from "@/components/ui/StatusBadge";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
+import { useAdminSalon } from "@/components/admin/AdminSalonContext";
 import DayCalendar from "./DayCalendar";
+import WeekCalendar from "./WeekCalendar";
 import NewBookingModal from "./NewBookingModal";
 import BookingDetailModal, { updateBookingStatus } from "./BookingDetailModal";
 
-type View = "day" | "list";
+type View = "day" | "week" | "list";
 type StatusFilter = "all" | DashboardBooking["status"];
 
 const LIST_DAYS = 7;
@@ -45,6 +47,7 @@ export default function BookingsPage() {
   const [adding, setAdding] = useState(false);
   const [quickUpdating, setQuickUpdating] = useState<string | null>(null);
   const { showToast } = useToast();
+  const { salon } = useAdminSalon();
 
   // Reference data (staff, working hours) loads once.
   useEffect(() => {
@@ -67,13 +70,15 @@ export default function BookingsPage() {
     };
   }, []);
 
-  const rangeEnd = view === "day" ? selectedDate : addDays(selectedDate, LIST_DAYS - 1);
+  // The week calendar runs from Monday; the list starts on the chosen day.
+  const rangeStart = view === "week" ? addDays(selectedDate, -weekday(selectedDate)) : selectedDate;
+  const rangeEnd = view === "day" ? selectedDate : addDays(rangeStart, LIST_DAYS - 1);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      setBookings(await fetchBookings(selectedDate, rangeEnd));
+      setBookings(await fetchBookings(rangeStart, rangeEnd));
     } catch (err) {
       setError(err instanceof AdminApiError ? err.message : "Couldn't load bookings. Check your connection and try again.");
     } finally {
@@ -113,12 +118,14 @@ export default function BookingsPage() {
     }
   }
 
+  // Stylists only get their own bookings, so a column for each colleague would look falsely empty.
+  const shownStaff = salon?.your_role === "stylist" ? staff.filter((s) => s.id === salon.your_staff_id) : staff;
   const step = view === "day" ? 1 : LIST_DAYS;
   const isToday = isSameDay(selectedDate, new Date());
   const rangeLabel =
     view === "day"
       ? formatDate(selectedDate, { weekday: "long", day: "numeric", month: "long", year: "numeric" })
-      : `${formatDate(selectedDate, { day: "numeric", month: "short" })} – ${formatDate(rangeEnd, { day: "numeric", month: "short", year: "numeric" })}`;
+      : `${formatDate(rangeStart, { day: "numeric", month: "short" })} – ${formatDate(rangeEnd, { day: "numeric", month: "short", year: "numeric" })}`;
 
   const groupedByDay = useMemo(() => {
     const groups = new Map<string, DashboardBooking[]>();
@@ -137,13 +144,16 @@ export default function BookingsPage() {
         description="See who's in the chair, confirm new requests and keep the day on track."
         actions={
           <>
-          <Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" aria-hidden /> New booking</Button>
+          {salon && salon.your_role !== "stylist" && (
+            <Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" aria-hidden /> New booking</Button>
+          )}
           <SegmentedControl<View>
             label="Bookings view"
             value={view}
             onChange={setView}
             options={[
               { value: "day", label: "Day", icon: CalendarDays },
+              { value: "week", label: "Week", icon: CalendarRange },
               { value: "list", label: "Week list", icon: List },
             ]}
           />
@@ -153,7 +163,7 @@ export default function BookingsPage() {
 
       {/* Toolbar */}
       <h2 className="-mb-2 font-serif text-2xl font-semibold text-ink" aria-live="polite">{rangeLabel}</h2>
-      <div className="flex flex-col gap-3 rounded-lg border border-line/80 bg-card p-3 shadow-xs xl:flex-row xl:items-center">
+      <div className="flex flex-col gap-3 rounded-lg border border-line/80 bg-card p-3 shadow-xs 2xl:flex-row 2xl:items-center">
         <div className="flex items-center gap-2">
           <div className="flex items-center">
             <Button variant="secondary" size="icon" onClick={() => setSelectedDate((d) => addDays(d, -step))} aria-label={view === "day" ? "Previous day" : "Previous week"} className="rounded-r-none">
@@ -179,7 +189,7 @@ export default function BookingsPage() {
             />
           </label>
         </div>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center xl:ml-auto">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center 2xl:ml-auto">
           <SegmentedControl<StatusFilter>
             label="Filter by status"
             size="sm"
@@ -205,6 +215,17 @@ export default function BookingsPage() {
           <Skeleton className="h-[68px] rounded-lg" />
           <Skeleton className="h-[420px] rounded-lg" />
         </div>
+      ) : view === "week" ? (
+        <WeekCalendar
+          monday={rangeStart}
+          bookings={visible}
+          staff={shownStaff}
+          onSelectBooking={setSelected}
+          onSelectDay={(day) => {
+            setSelectedDate(day);
+            setView("day");
+          }}
+        />
       ) : view === "day" ? (
         staff.length === 0 && bookings.length === 0 ? (
           <EmptyState
@@ -224,7 +245,7 @@ export default function BookingsPage() {
             <DayCalendar
               date={selectedDate}
               bookings={visible}
-              staff={staff}
+              staff={shownStaff}
               availability={availability}
               onSelectBooking={setSelected}
             />

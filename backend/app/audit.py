@@ -32,12 +32,20 @@ def changed_fields(row) -> dict[str, list[str]]:
 
 
 def actor(account: PlatformAdmin | SalonAdmin) -> dict:
-    is_owner = isinstance(account, SalonAdmin)
+    in_salon = isinstance(account, SalonAdmin)
     return {
         "id": str(account.id),
         "email": account.email,
-        "role": "salon_admin" if is_owner else "platform_admin",
-        **({"salon_id": str(account.salon_id)} if is_owner else {}),
+        "role": "salon_admin" if in_salon else "platform_admin",
+        **(
+            {
+                "salon_id": str(account.salon_id),
+                "salon_role": account.role,
+                "staff_id": str(account.staff_id) if account.staff_id else None,
+            }
+            if in_salon
+            else {}
+        ),
     }
 
 

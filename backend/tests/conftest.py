@@ -80,7 +80,11 @@ def _token_for(model, **values) -> str:
 
 
 def owner_token(salon) -> str:
-    return _token_for(SalonAdmin, salon_id=salon.id)
+    return _token_for(SalonAdmin, salon_id=salon.id, role="owner")
+
+
+def member_token(salon, role, staff_id=None) -> str:
+    return _token_for(SalonAdmin, salon_id=salon.id, role=role, staff_id=staff_id)
 
 
 def platform_token() -> str:

@@ -13,6 +13,7 @@ import { useToast } from "@/components/ui/Toast";
 import { formatCurrency } from "@/lib/format";
 import { BookingStatus, DashboardBooking, clientKey } from "@/lib/adminData";
 import { formatDate, formatTime } from "@/lib/salonTime";
+import { useAdminSalon } from "@/components/admin/AdminSalonContext";
 import MoveBookingModal from "./MoveBookingModal";
 
 interface BookingDetailModalProps {
@@ -52,6 +53,8 @@ export default function BookingDetailModal({ booking, onClose, onChanged }: Book
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [moving, setMoving] = useState(false);
   const { showToast } = useToast();
+  const { salon } = useAdminSalon();
+  const canMove = salon !== null && salon.your_role !== "stylist";
 
   async function changeStatus(status: BookingStatus) {
     if (!booking) return;
@@ -87,9 +90,11 @@ export default function BookingDetailModal({ booking, onClose, onChanged }: Book
           <Button variant="danger-ghost" className="mr-auto" onClick={() => setConfirmCancel(true)} disabled={updating !== null}>
             <XCircle className="h-4 w-4" aria-hidden /> Cancel booking
           </Button>
-          <Button variant="secondary" onClick={() => setMoving(true)} disabled={updating !== null}>
-            <CalendarClock className="h-4 w-4" aria-hidden /> Move
-          </Button>
+          {canMove && (
+            <Button variant="secondary" onClick={() => setMoving(true)} disabled={updating !== null}>
+              <CalendarClock className="h-4 w-4" aria-hidden /> Move
+            </Button>
+          )}
         </>
       )}
       {status === "cancelled" && change("pending", "Reopen as pending", RotateCcw, "ghost")}
