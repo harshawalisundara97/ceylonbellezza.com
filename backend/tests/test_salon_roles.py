@@ -13,7 +13,8 @@ from tests.conftest import member_token
 STYLIST = {
     ("GET", "/dashboard/bookings"), ("PATCH", "/dashboard/bookings/{booking_id}"), ("GET", "/dashboard/services"),
     ("GET", "/dashboard/staff"), ("GET", "/dashboard/staff/{staff_id}/availability"), ("GET", "/dashboard/hours"),
-    ("GET", "/dashboard/salon"),
+    ("GET", "/dashboard/salon"), ("GET", "/dashboard/clients"), ("GET", "/dashboard/clients/{client_id}"),
+    ("GET", "/dashboard/clients/{client_id}/bookings"),
 }
 CONSOLE = [
     (method.upper(), path) for path, methods in app.openapi()["paths"].items() if path.startswith("/dashboard") for method in methods

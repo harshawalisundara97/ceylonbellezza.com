@@ -22,6 +22,8 @@ export interface DashboardBooking {
   status: BookingStatus;
   service_name: string;
   staff_name: string | null;
+  /** Null for older bookings until the client list is opened. */
+  client_record_id: string | null;
 }
 
 export interface StaffMember {
@@ -135,66 +137,10 @@ export function sortByTime(bookings: DashboardBooking[], direction: "asc" | "des
   return [...bookings].sort((a, b) => factor * (new Date(a.scheduled_at).getTime() - new Date(b.scheduled_at).getTime()));
 }
 
-export interface ClientSummary {
-  key: string;
-  name: string;
-  email: string;
-  phone: string;
-  bookings: DashboardBooking[];
-  visits: number;
-  upcoming: number;
-  cancelled: number;
-  lastVisit: string | null;
-  nextVisit: string | null;
-  firstSeen: string;
-  spend: number;
-}
-
-/**
- * Group bookings into clients. The platform has no customer accounts, so a
- * client is identified by email (falling back to phone).
- */
-export function deriveClients(bookings: DashboardBooking[]): ClientSummary[] {
-  const now = Date.now();
-  const groups = new Map<string, DashboardBooking[]>();
-  for (const booking of bookings) {
-    const key = (booking.customer_email || booking.customer_phone).trim().toLowerCase();
-    const list = groups.get(key) ?? [];
-    list.push(booking);
-    groups.set(key, list);
-  }
-  const clients: ClientSummary[] = [];
-  for (const [key, list] of Array.from(groups.entries())) {
-    const sorted = sortByTime(list);
-    const latest = sorted[sorted.length - 1];
-    const past = sorted.filter((b) => b.status === "completed");
-    const future = sorted.filter((b) => new Date(b.scheduled_at).getTime() >= now && (b.status === "pending" || b.status === "confirmed"));
-    clients.push({
-      key,
-      name: latest.customer_name,
-      email: latest.customer_email,
-      phone: latest.customer_phone,
-      bookings: sorted,
-      visits: past.length,
-      upcoming: future.length,
-      cancelled: sorted.filter((b) => b.status === "cancelled").length,
-      lastVisit: past.length ? past[past.length - 1].scheduled_at : null,
-      nextVisit: future.length ? future[0].scheduled_at : null,
-      firstSeen: sorted[0].scheduled_at,
-      spend: past.reduce((sum, b) => sum + b.price, 0),
-    });
-  }
-  return clients.sort((a, b) => a.name.localeCompare(b.name));
-}
-
 export interface Availability {
   id: string;
   staff_id: string;
   day_of_week: number; // 0 = Monday
   start_time: string;
   end_time: string;
-}
-
-export function clientKey(booking: Pick<DashboardBooking, "customer_email" | "customer_phone">): string {
-  return (booking.customer_email || booking.customer_phone).trim().toLowerCase();
 }

@@ -11,7 +11,7 @@ import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { adminFetch, AdminApiError } from "@/lib/adminApi";
 import { useToast } from "@/components/ui/Toast";
 import { formatCurrency, formatMoney } from "@/lib/format";
-import { BookingStatus, DashboardBooking, clientKey } from "@/lib/adminData";
+import { BookingStatus, DashboardBooking } from "@/lib/adminData";
 import { formatDate, formatTime } from "@/lib/salonTime";
 import { useAdminSalon } from "@/components/admin/AdminSalonContext";
 import ReceiptModal from "@/components/admin/ReceiptModal";
@@ -139,12 +139,14 @@ export default function BookingDetailModal({ booking, onClose, onChanged }: Book
               <Avatar name={booking.customer_name} size="lg" />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-serif text-2xl font-semibold leading-tight text-ink">{booking.customer_name}</p>
-                <Link
-                  href={`/admin/clients?client=${encodeURIComponent(clientKey(booking))}`}
-                  className="text-[13px] font-medium text-accent underline-offset-4 hover:underline"
-                >
-                  View client history
-                </Link>
+                {booking.client_record_id && (
+                  <Link
+                    href={`/admin/clients?client=${booking.client_record_id}`}
+                    className="text-[13px] font-medium text-accent underline-offset-4 hover:underline"
+                  >
+                    View client history
+                  </Link>
+                )}
               </div>
               <StatusBadge status={booking.status} />
             </div>

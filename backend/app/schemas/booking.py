@@ -103,6 +103,7 @@ class AvailabilityResponse(BaseModel):
 class DashboardBookingRead(BookingRead):
     service_name: str
     staff_name: str | None
+    client_record_id: uuid.UUID | None
 
 
 class SalonBookingCreated(DashboardBookingRead):

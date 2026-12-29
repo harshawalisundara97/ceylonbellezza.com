@@ -106,13 +106,13 @@ The gaps in that older numbering (such as CBZ-SEC-003 to 008) come from a list t
 |---|---|---|---|---|---|---|---|---|
 | CBZ-053 | **Record payment at the salon** and issue receipts | High | POS | CBZ-002 | Amount, method, discount and refund are stored; totals always balance | Rounding, refund | Completed | d21a458 |
 | CBZ-054 | **Online deposits** | Medium | Payments | CBZ-053 | Signed provider callbacks, no double charge, refunds | Provider sandbox | Blocked: needs a merchant account (e.g. PayHere) | |
-| CBZ-055 | **Product sales and stock** | Low | POS | CBZ-053 | Sales lower stock; low-stock list | Concurrent sale | Completed | see log |
+| CBZ-055 | **Product sales and stock** | Low | POS | CBZ-053 | Sales lower stock; low-stock list | Concurrent sale | Completed | 076e419 |
 
 ## Phase 7: Salon business management
 
 | ID | Task | Priority | Category | Depends on | Acceptance criteria | Tests | Status | Commit |
 |---|---|---|---|---|---|---|---|---|
-| CBZ-056 | **Client records**: notes, history, merge duplicates | Medium | CRM | CBZ-002 | One record per client per salon; no sharing between salons | Isolation, merge | Pending | |
+| CBZ-056 | **Client records**: notes, history, merge duplicates | Medium | CRM | CBZ-002 | One record per client per salon; no sharing between salons | Isolation, merge | Completed | see log |
 | CBZ-057 | **Expenses and cash flow** | Medium | Finance | CBZ-053 | Income less expenses per period | Totals | Pending | |
 | CBZ-058 | **Stylist commission** | Medium | Finance | CBZ-053 | Rates per stylist or service; past periods stay fixed | Rate change | Pending | |
 | CBZ-059 | **Promotions and packages** | Low | Marketing | CBZ-053 | Limits and dates enforced on the server | Expired, overused | Pending | |

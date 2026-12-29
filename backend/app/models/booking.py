@@ -47,6 +47,10 @@ class Booking(Base):
     reference: Mapped[str] = mapped_column(String(20), unique=True, index=True, default=new_reference)
     status: Mapped[str] = mapped_column(String(20), default="pending")
 
+    client_record_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("client_records.id", ondelete="SET NULL", name="fk_bookings_client_record_id"), index=True
+    )
+
     @property
     def duration_minutes(self) -> int:
         return round((self.ends_at - self.scheduled_at).total_seconds() / 60)

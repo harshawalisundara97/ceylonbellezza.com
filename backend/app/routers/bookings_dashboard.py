@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app import audit, booking_emails, localtime
+from app import audit, booking_emails, client_records, localtime
 from app.auth.dependencies import get_current_salon_admin, get_salon_member, only_own_bookings
 from app.booking_choice import check_choice
 from app.booking_rules import (
@@ -71,6 +71,7 @@ def list_bookings(
             **BookingRead.model_validate(booking).model_dump(),
             service_name=service_name,
             staff_name=staff_name,
+            client_record_id=booking.client_record_id,
         )
         for booking, service_name, staff_name in rows
     ]
@@ -95,6 +96,7 @@ def _read(db: Session, booking: Booking) -> dict:
         **BookingRead.model_validate(booking).model_dump(),
         "service_name": db.get(Service, booking.service_id).name,
         "staff_name": staff.name if staff else None,
+        "client_record_id": booking.client_record_id,
     }
 
 
@@ -168,6 +170,7 @@ def create_booking(
         price=service.price,
         status="confirmed",  # the salon made it, so there is nothing left to agree
     )
+    client_records.attach(db, booking)
     db.add(booking)
     db.flush()
     audit.record(db, admin, "booking.created", booking.reference)

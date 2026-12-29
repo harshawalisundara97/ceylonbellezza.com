@@ -7,12 +7,12 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 | Status | In development. The live site is a demo, not ready for real clients |
 | Phase | 6. Payments (phases 1 to 5 are done except for tasks that wait on the owner) |
 | Current task | None in progress |
-| Last completed task | CBZ-055: Product sales and stock |
-| Completed | 44 of 69 |
-| Remaining | 25 (12 of them blocked) |
-| Latest tests | 602 backend tests, site lint, types, build and smoke tests pass (29 December 2026) |
+| Last completed task | CBZ-056: Client records |
+| Completed | 45 of 69 |
+| Remaining | 24 (12 of them blocked) |
+| Latest tests | 620 backend tests, site lint, types, build and smoke tests pass (29 December 2026) |
 | Latest commit | `git log -1` |
-| Next task | CBZ-056 |
+| Next task | CBZ-057 |
 
 ## How to resume
 
@@ -48,6 +48,8 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 - Opening hours and stylists' hours are read in `backend/app/schedule.py`. No hours means no online booking.
 - Clients reach a booking by a signed private link. An account is optional: an emailed one-time link proves the address,
   and the bookings made with that address are the history.
+- Each salon has its own client records (`app/client_records.py`): matched by email, or by phone when there is none. Older bookings
+  are attached when the client list is first opened. The log never names a client.
 - Products are sold from stock under the salon lock; `request_id` makes a repeated submit return the first receipt.
 - A sale is never edited: a mistake is refunded in full and recorded again. The database refuses one that does not balance.
   Receipt numbers count per salon, under the same salon lock as bookings. No money is moved by the site.

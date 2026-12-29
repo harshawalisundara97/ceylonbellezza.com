@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app import booking_emails, localtime
+from app import client_records, booking_emails, localtime
 from app.booking_choice import check_choice
 from app.booking_link import token_for
 from app.booking_rules import (
@@ -168,6 +168,7 @@ def create_booking(slug: str, payload: BookingCreateRequest, request: Request, d
         price=service.price,
         status="pending",
     )
+    client_records.attach(db, booking)
     db.add(booking)
     db.commit()
     db.refresh(booking)

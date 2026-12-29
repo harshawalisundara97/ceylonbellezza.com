@@ -43,6 +43,8 @@ const ACTION_LABEL: Record<string, string> = {
   "sign_in.role": "Changed access",
   "sign_in.password": "Gave a temporary password",
   "sign_in.removed": "Removed sign-in",
+  "client.notes": "Changed notes on a client",
+  "client.merged": "Joined two client records",
   "product.created": "Added product",
   "product.changed": "Changed product",
   "product.stock": "Changed stock",
