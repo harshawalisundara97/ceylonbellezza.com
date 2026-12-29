@@ -8,6 +8,24 @@ export interface SalonSummary {
   starting_price: number | null;
 }
 
+export interface SearchedSalon extends SalonSummary {
+  /** A few services that match the words searched for. */
+  matching_services: { name: string; price: number }[];
+  /** Null without a shared location, or for a salon without a position. */
+  distance_km: number | null;
+}
+
+export interface SalonSearch {
+  salons: SearchedSalon[];
+  total: number;
+  page: number;
+  pages: number;
+  /** About every listed salon, whatever was searched for. */
+  cities: { name: string; count: number }[];
+  lowest_price: number | null;
+  highest_price: number | null;
+}
+
 export interface Service {
   id: string;
   name: string;

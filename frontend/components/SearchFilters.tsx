@@ -1,5 +1,7 @@
 "use client";
 
+import Input from "@/components/ui/Input";
+import { formatCurrency } from "@/lib/format";
 import { cn } from "@/components/ui/cn";
 
 const CATEGORIES = [
@@ -9,20 +11,21 @@ const CATEGORIES = [
 ];
 
 interface SearchFiltersProps {
+  /** Lowest and highest starting price of all salons. */
   priceBounds: { min: number; max: number };
   priceRange: { min: number; max: number };
   onPriceRangeChange: (range: { min: number; max: number }) => void;
-  category: string | null;
-  onCategoryChange: (category: string | null) => void;
+  category: string;
+  onCategoryChange: (category: string) => void;
   cities: { name: string; count: number }[];
   city: string;
   onCityChange: (city: string) => void;
+  day: string;
+  firstDay: string;
+  lastDay: string;
+  onDayChange: (day: string) => void;
   onClearAll: () => void;
   hasActiveFilters: boolean;
-}
-
-function formatRs(amount: number): string {
-  return `Rs. ${Math.round(amount).toLocaleString("en-US")}`;
 }
 
 const chip = (active: boolean) =>
@@ -40,6 +43,10 @@ export default function SearchFilters({
   cities,
   city,
   onCityChange,
+  day,
+  firstDay,
+  lastDay,
+  onDayChange,
   onClearAll,
   hasActiveFilters,
 }: SearchFiltersProps) {
@@ -55,6 +62,11 @@ export default function SearchFilters({
         )}
       </div>
 
+      <div className="mt-5 border-t border-hairline pt-5">
+        <label htmlFor="free-on" className="text-2xs font-semibold uppercase tracking-[0.14em] text-taupe">Free on</label>
+        <Input id="free-on" type="date" className="mt-3" min={firstDay} max={lastDay} value={day} onChange={(e) => onDayChange(e.target.value)} />
+      </div>
+
       <fieldset className="mt-5 border-t border-hairline pt-5">
         <legend className="text-2xs font-semibold uppercase tracking-[0.14em] text-taupe">Salon for</legend>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -63,7 +75,7 @@ export default function SearchFilters({
               key={option.value}
               type="button"
               aria-pressed={category === option.value}
-              onClick={() => onCategoryChange(category === option.value ? null : option.value)}
+              onClick={() => onCategoryChange(category === option.value ? "" : option.value)}
               className={chip(category === option.value)}
             >
               {option.label}
@@ -89,8 +101,8 @@ export default function SearchFilters({
         <fieldset className="mt-5 border-t border-hairline pt-5">
           <legend className="text-2xs font-semibold uppercase tracking-[0.14em] text-taupe">Starting price</legend>
           <div className="mt-3 flex items-center justify-between font-mono text-[13px] text-ink">
-            <span>{formatRs(priceRange.min)}</span>
-            <span>{formatRs(priceRange.max)}</span>
+            <span>{formatCurrency(priceRange.min)}</span>
+            <span>{formatCurrency(priceRange.max)}</span>
           </div>
           <div className="relative mt-3 h-1.5 rounded-pill bg-surface" aria-hidden>
             <div

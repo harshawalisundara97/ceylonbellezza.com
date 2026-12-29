@@ -34,6 +34,7 @@ RESET_PER_ACCOUNT = Limit("reset-account", 5, timedelta(hours=1))
 RESET_PER_ADDRESS = Limit("reset-address", 20, timedelta(hours=1))
 BOOKING = Limit("booking", 20, timedelta(hours=1))
 PARTNER_FORM = Limit("partner-form", 10, timedelta(hours=1))
+SEARCH_BY_DAY = Limit("search-by-day", 120, timedelta(minutes=10))  # looks through many calendars
 CHAT = Limit("chat", 10, timedelta(minutes=1))
 
 

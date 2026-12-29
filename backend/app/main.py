@@ -5,8 +5,8 @@ from app.admin import register_admin
 from app.config import Settings, settings
 from app.observability import ObservabilityMiddleware, configure_logging
 from app.routers import (
-    audit, auth, bookings_dashboard, chat, client_booking, content, gallery, hours, leads, profile, public, salons, services,
-    sign_ins, staff, time_off,
+    audit, auth, bookings_dashboard, chat, client_booking, content, gallery, hours, leads, profile, public, salons, search,
+    services, sign_ins, staff, time_off,
 )
 
 
@@ -33,6 +33,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(profile.router)
     app.include_router(time_off.router)
     app.include_router(sign_ins.router)
+    app.include_router(search.router)
     app.include_router(services.router)
     app.include_router(staff.router)
     app.include_router(hours.router)

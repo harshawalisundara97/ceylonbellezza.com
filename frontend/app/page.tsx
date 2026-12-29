@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, CalendarCheck2, Images, Scissors, UsersRound } from "lucide-react";
-import { getSalons } from "@/lib/api";
-import type { SalonSummary } from "@/lib/types";
+import { searchSalons } from "@/lib/api";
+import type { SalonSearch } from "@/lib/types";
 import { STOCK } from "@/lib/images";
 import SalonDirectory from "@/components/SalonDirectory";
 import Hero from "@/components/Hero";
@@ -11,7 +11,7 @@ import SmartImage from "@/components/ui/SmartImage";
 import Reveal from "@/components/ui/Reveal";
 
 const STEPS = [
-  { title: "Find your salon", text: "Search by name, city or who it's for, and compare starting prices side by side." },
+  { title: "Find your salon", text: "Search by service, name or city, see who is free on your day, and compare starting prices." },
   { title: "Choose service and stylist", text: "See every service with its length and price, and pick the person you'd like, or anyone available." },
   { title: "Book and get confirmed", text: "Choose a time that suits you. The salon confirms your appointment, and you pay at the salon." },
 ];
@@ -24,43 +24,38 @@ const OWNER_FEATURES = [
 ];
 
 export default async function HomePage() {
-  let salons: SalonSummary[] = [];
+  let found: SalonSearch | null = null;
   try {
-    salons = await getSalons();
+    found = await searchSalons({ per_page: 8 });
   } catch {
-    salons = [];
+    // The page still works as an introduction.
   }
-
-  const cityCounts = new Map<string, number>();
-  for (const s of salons) cityCounts.set(s.city, (cityCounts.get(s.city) ?? 0) + 1);
-  const cities = Array.from(cityCounts.keys()).sort();
-  const prices = salons.map((s) => s.starting_price).filter((p): p is number => p != null);
-  const lowestPrice = prices.length ? Math.min(...prices) : null;
+  const cities = found?.cities ?? [];
 
   return (
     <main>
       <Header />
-      <Hero salonCount={salons.length} cities={cities} lowestPrice={lowestPrice} />
+      <Hero salonCount={found?.total ?? 0} cities={cities.map((c) => c.name)} lowestPrice={found?.lowest_price ?? null} />
 
       {cities.length > 0 && (
         <section className="mx-auto max-w-6xl px-5 pt-6 sm:px-8" aria-label="Browse by city">
           <div className="flex flex-wrap items-center gap-2">
             <span className="mr-2 text-sm text-taupe">Browse by city</span>
-            {cities.map((city) => (
+            {cities.map(({ name, count }) => (
               <Link
-                key={city}
-                href={`/search?location=${encodeURIComponent(city)}`}
+                key={name}
+                href={`/search?location=${encodeURIComponent(name)}`}
                 className="inline-flex items-center gap-2 rounded-pill border border-line bg-card px-4 py-2 text-sm text-ink shadow-xs transition-colors hover:border-accent/40 hover:text-accent"
               >
-                {city}
-                <span className="font-mono text-xs text-taupe">{cityCounts.get(city)}</span>
+                {name}
+                <span className="font-mono text-xs text-taupe">{count}</span>
               </Link>
             ))}
           </div>
         </section>
       )}
 
-      <SalonDirectory initialSalons={salons} />
+      <SalonDirectory salons={found?.salons ?? []} total={found?.total ?? 0} />
 
       {/* How booking works: a real three-step sequence */}
       <section className="border-y border-line/60 bg-surface/60">

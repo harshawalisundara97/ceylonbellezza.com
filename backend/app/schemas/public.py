@@ -17,6 +17,32 @@ class PublicSalonSummary(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class SearchedService(BaseModel):
+    name: str
+    price: float
+
+
+class SearchedSalon(PublicSalonSummary):
+    matching_services: list[SearchedService]  # a few that match the words searched for
+    distance_km: float | None
+
+
+class CityCount(BaseModel):
+    name: str
+    count: int
+
+
+class SearchResponse(BaseModel):
+    salons: list[SearchedSalon]
+    total: int
+    page: int
+    pages: int
+    # What there is to choose from: about every active salon, whatever was searched for.
+    cities: list[CityCount]
+    lowest_price: float | None
+    highest_price: float | None
+
+
 class PublicServiceRead(BaseModel):
     id: uuid.UUID
     name: str

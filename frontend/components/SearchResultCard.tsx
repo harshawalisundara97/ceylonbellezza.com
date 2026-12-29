@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { ArrowRight, MapPin } from "lucide-react";
-import { SalonSummary } from "@/lib/types";
+import { SearchedSalon } from "@/lib/types";
 import { formatCurrency } from "@/lib/format";
 import { categoryLabel, salonCover } from "@/lib/salonMeta";
 import SmartImage from "@/components/ui/SmartImage";
 
-export default function SearchResultCard({ salon }: { salon: SalonSummary }) {
+export default function SearchResultCard({ salon }: { salon: SearchedSalon }) {
   return (
     <article className="group">
       <Link
@@ -24,7 +24,15 @@ export default function SearchResultCard({ salon }: { salon: SalonSummary }) {
           <h3 className="mt-2.5 font-serif text-[1.75rem] font-semibold leading-tight text-ink group-hover:text-accent">{salon.name}</h3>
           <p className="mt-1 flex items-center gap-1 text-sm text-taupe">
             <MapPin className="h-3.5 w-3.5" aria-hidden /> {salon.city}
+            {salon.distance_km !== null && ` · about ${Math.max(1, Math.round(salon.distance_km))} km away`}
           </p>
+          {salon.matching_services.length > 0 && (
+            <ul className="mt-3 space-y-0.5 text-sm text-ink">
+              {salon.matching_services.map((service, i) => (
+                <li key={i}>{service.name} <span className="text-taupe">{formatCurrency(service.price)}</span></li>
+              ))}
+            </ul>
+          )}
           <div className="min-h-4 flex-1" aria-hidden />
           <div className="flex items-center justify-between gap-4 border-t border-hairline pt-4">
             <p className="text-sm text-taupe">

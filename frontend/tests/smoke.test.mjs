@@ -28,7 +28,11 @@ const SALON = {
 };
 
 const api = createServer((request, response) => {
-  const body = { "/salons": [SALON], "/salons/test-salon": SALON }[request.url];
+  const found = {
+    salons: [{ ...SALON, matching_services: [], distance_km: null }], total: 1, page: 1, pages: 1,
+    cities: [{ name: "Kandy", count: 1 }], lowest_price: 1500, highest_price: 1500,
+  };
+  const body = { "/search": found, "/salons/test-salon": SALON }[request.url.split("?")[0]];
   response.writeHead(body ? 200 : 404, { "Content-Type": "application/json" });
   response.end(JSON.stringify(body ?? { detail: "Salon not found" }));
 });

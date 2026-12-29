@@ -1,12 +1,29 @@
 import { apiErrorMessage } from "./apiError";
-import { BookingCreatePayload, ClientBooking, CreatedBooking, FreeTimes, LeadCreatePayload, SalonDetail, SalonSummary } from "./types";
+import { BookingCreatePayload, ClientBooking, CreatedBooking, FreeTimes, LeadCreatePayload, SalonDetail, SalonSearch } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
-export async function getSalons(): Promise<SalonSummary[]> {
-  const response = await fetch(`${API_URL}/salons`, { cache: "no-store" });
+export interface SalonQuery {
+  q?: string;
+  city?: string;
+  category?: string;
+  min_price?: string;
+  max_price?: string;
+  /** YYYY-MM-DD */
+  free_on?: string;
+  latitude?: number;
+  longitude?: number;
+  sort?: string;
+  page?: number;
+  per_page?: number;
+}
+
+export async function searchSalons(query: SalonQuery): Promise<SalonSearch> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== "") params.set(key, String(value));
+  const response = await fetch(`${API_URL}/search?${params}`, { cache: "no-store" });
   if (!response.ok) {
-    throw new Error(`Failed to fetch salons: ${response.status}`);
+    throw new Error(await apiErrorMessage(response, "We couldn't load salons right now. Check your connection and try again."));
   }
   return response.json();
 }
