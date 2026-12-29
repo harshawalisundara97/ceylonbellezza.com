@@ -4,3 +4,4 @@ node_modules/
 *.tsbuildinfo
 .vercel
 next-env.d.ts
+test-results/

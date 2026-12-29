@@ -64,14 +64,14 @@ The gaps in that older numbering (such as CBZ-SEC-003 to 008) come from a list t
 | CBZ-025 | **Validate remaining input**: partner requests, salon details, status values, content keys, image links | High | Security | – | Bad values give a clear 422, never a server error | One per field | Completed | 4762b01 |
 | CBZ-026 | **Approve partner requests in one transaction** | Medium | Data integrity | – | A failure leaves neither a salon nor a changed request | Forced failure | Completed | 4762b01 |
 | CBZ-027 | **Security headers** on site and API | Medium | Security | – | CSP, frame, referrer and content-type headers present; site still works | Header test, browser check | Completed | b0f2012 |
-| CBZ-028 | **Dependency review in CI** | High | Security | – | Python and npm audits run on each push; known issues fixed or recorded | CI run | Completed | see log |
+| CBZ-028 | **Dependency review in CI** | High | Security | – | Python and npm audits run on each push; known issues fixed or recorded | CI run | Completed | c92071b |
 | CBZ-029 | **Privacy policy and terms** | High | Legal | – | Linked from footer and forms; consent wording at booking | Links | Blocked: needs business details and approval of the text | |
 | CBZ-030 | **Error monitoring and structured logs** | High | Operations | – | Unhandled errors are recorded with a request ID and no personal data; an external service is alerted | Forced error | Completed | b0f2012 |
 | CBZ-031 | **Remove demo salons from the live site** | Critical | Launch | – | No fictional salons are public | Live check | Blocked: deletes production data, needs approval | |
 | CBZ-032 | **Change passwords that were once built into the seed script** | Critical | Security | – | Old demo passwords do not work on the live site | Live check by the owner | Blocked: needs the owner and production access | |
 | CBZ-033 | **Automatic deployment with a safe migration step** | Critical | Operations | – | A push to `main` deploys both projects after CI passes; migrations run before new code | A real release | Blocked: needs Vercel and database access | |
 | CBZ-034 | **Deployment, backup and recovery guide** | High | Operations | – | Steps for release, rollback, migration and restore | Followed once | Pending | |
-| CBZ-035 | **End-to-end booking test in CI** | High | Quality | CBZ-008 | A browser books a time and the owner confirms it | CI run | Pending | |
+| CBZ-035 | **End-to-end booking test in CI** | High | Quality | CBZ-008 | A browser books a time and the owner confirms it | CI run | Completed | see log |
 | CBZ-036 | **Own domain** | High | Launch | – | Site and API on the business domain with HTTPS | Live check | Blocked: needs a domain | |
 
 ## Phase 4: Salon owner management tools

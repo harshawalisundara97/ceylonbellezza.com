@@ -13,6 +13,8 @@ Gallery images point at the licensed stock photos bundled with the frontend
 so the UI shows their initials rather than a stranger's portrait.
 """
 
+import logging
+
 from fastapi.testclient import TestClient
 
 from app.auth.dependencies import session_token
@@ -460,6 +462,7 @@ def main() -> None:
     token, platform_created = ensure_platform_admin(platform_password)
     if platform_created and platform_generated:
         print(f"  Generated password, shown once: {platform_password}")
+    logging.getLogger("app").setLevel(logging.WARNING)  # request logs would hide the passwords shown here
     client = TestClient(app)
 
     # Signed directly instead of signing in, so a second run works even though
