@@ -10,14 +10,18 @@ from app.models import Salon, SalonAdmin
 from app.schemas.salon import SalonDetails
 
 
+def look_up_position(address: str, city: str) -> tuple[float | None, float | None]:
+    try:
+        return geocode_address(address, city) or (None, None)
+    except Exception:  # e.g. no Google Maps key
+        return None, None
+
+
 def find_position(details: SalonDetails) -> tuple[float | None, float | None]:
     """The position given, or one looked up from the address. Never blocks adding the salon."""
     if details.latitude is not None and details.longitude is not None:
         return details.latitude, details.longitude
-    try:
-        return geocode_address(details.address, details.city) or (None, None)
-    except Exception:  # e.g. no Google Maps key
-        return None, None
+    return look_up_position(details.address, details.city)
 
 
 def add_salon(

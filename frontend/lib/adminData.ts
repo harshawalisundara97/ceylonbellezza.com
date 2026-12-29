@@ -30,6 +30,8 @@ export interface StaffMember {
   photo_url: string | null;
   bio: string;
   service_ids: string[];
+  /** No longer working here. Kept for past bookings. */
+  archived: boolean;
 }
 
 export interface AdminService {
@@ -39,6 +41,8 @@ export interface AdminService {
   category: string;
   price: number;
   duration_minutes: number;
+  /** No longer offered. Kept for past bookings. */
+  archived: boolean;
 }
 
 export const BOOKING_STATUSES: BookingStatus[] = ["pending", "confirmed", "completed", "no_show", "cancelled"];
@@ -53,6 +57,29 @@ export function fetchBookings(from: Date, to: Date, status?: string): Promise<Da
 export function fetchBookingHistory(daysBack = 365, daysForward = 120): Promise<DashboardBooking[]> {
   const today = startOfDay(new Date());
   return fetchBookings(addDays(today, -daysBack), addDays(today, daysForward));
+}
+
+export interface TimeOff {
+  id: string;
+  /** Null for the whole salon. */
+  staff_id: string | null;
+  first_day: string;
+  /** Null when it goes on until removed. */
+  last_day: string | null;
+  /** Both null for whole days. */
+  start_time: string | null;
+  end_time: string | null;
+  note: string;
+}
+
+export interface SalonProfile {
+  slug: string;
+  status: string;
+  name: string;
+  address: string;
+  city: string;
+  phone: string;
+  cover_image: string;
 }
 
 export interface SavedBooking extends DashboardBooking {

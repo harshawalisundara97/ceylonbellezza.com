@@ -44,6 +44,8 @@ export interface SalonDetail {
   category: string;
   city: string;
   address: string;
+  /** Empty when there is none, or the salon's contact details are switched off. */
+  phone: string;
   latitude: number | null;
   longitude: number | null;
   template_settings: Record<string, unknown>;

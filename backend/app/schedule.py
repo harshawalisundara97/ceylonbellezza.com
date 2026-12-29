@@ -11,6 +11,8 @@ The rules, all in Sri Lankan time:
 - A stylist with no working hours of their own follows the opening hours. If
   the salon has no opening hours, only stylists with their own hours can be
   booked.
+- Nobody can be booked during their own time off or the salon's.
+- Archived people are not part of the team.
 - A booking without a stylist still needs someone to do it, so it uses up one
   of the people who are free. A salon without a team takes one at a time.
 """
@@ -19,11 +21,12 @@ import uuid
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta, timezone
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.booking_rules import BOOKING_HORIZON_DAYS, SlotUnavailable
 from app.localtime import SALON_TZ, day_start, today
-from app.models import Booking, Salon, SalonHours, Service, Staff, StaffAvailability
+from app.models import Booking, Salon, SalonHours, Service, Staff, StaffAvailability, TimeOff
 from app.schemas.booking import AvailabilityResponse, DayAvailability
 
 SLOT_STEP = timedelta(minutes=15)
@@ -31,7 +34,7 @@ SLOT_STEP = timedelta(minutes=15)
 Window = tuple[datetime, datetime]
 
 
-def _window(day: date, hours: SalonHours | StaffAvailability) -> Window:
+def _window(day: date, hours: SalonHours | StaffAvailability | TimeOff) -> Window:
     return (
         datetime.combine(day, time.fromisoformat(hours.start_time), SALON_TZ),
         datetime.combine(day, time.fromisoformat(hours.end_time), SALON_TZ),
@@ -57,7 +60,7 @@ class Schedule:
         length: timedelta | None = None,
     ):
         self.length = length or timedelta(minutes=service.duration_minutes)
-        self.team = db.query(Staff).filter(Staff.salon_id == salon.id).order_by(Staff.name, Staff.id).all()
+        self.team = db.query(Staff).filter(Staff.salon_id == salon.id, ~Staff.archived).order_by(Staff.name, Staff.id).all()
         self.qualified = [member for member in self.team if service.id in member.service_ids]
 
         # Plain dicts: whether they are empty means "no hours set", so a lookup must not add keys.
@@ -67,6 +70,16 @@ class Schedule:
         self._working: dict[uuid.UUID, dict[int, list]] = {}
         for row in db.query(StaffAvailability).filter(StaffAvailability.staff_id.in_([m.id for m in self.team])):
             self._working.setdefault(row.staff_id, {}).setdefault(row.day_of_week, []).append(row)
+
+        self._time_off = (
+            db.query(TimeOff)
+            .filter(
+                TimeOff.salon_id == salon.id,
+                TimeOff.first_day <= last_day,
+                or_(TimeOff.last_day.is_(None), TimeOff.last_day >= first_day),
+            )
+            .all()
+        )
 
         bookings = db.query(Booking).filter(
             Booking.salon_id == salon.id,
@@ -94,9 +107,25 @@ class Schedule:
     def _clashes(self, staff_id: uuid.UUID | None, start: datetime, end: datetime) -> int:
         return sum(b.scheduled_at < end and b.ends_at > start for b in self._booked[staff_id])
 
+    def _is_off(self, staff_id: uuid.UUID | None, start: datetime, end: datetime) -> bool:
+        day = start.astimezone(SALON_TZ).date()
+        for off in self._time_off:
+            if off.staff_id not in (None, staff_id) or off.first_day > day or (off.last_day and off.last_day < day):
+                continue
+            if off.start_time is None:
+                return True
+            off_start, off_end = _window(day, off)
+            if off_start < end and off_end > start:
+                return True
+        return False
+
     def _is_free(self, member: Staff, start: datetime, end: datetime) -> bool:
         windows = self._windows(member, start.astimezone(SALON_TZ).date())
-        return any(a <= start and end <= b for a, b in windows) and not self._clashes(member.id, start, end)
+        return (
+            any(a <= start and end <= b for a, b in windows)
+            and not self._clashes(member.id, start, end)
+            and not self._is_off(member.id, start, end)
+        )
 
     def free_staff(self, start: datetime) -> list[Staff]:
         """Who could take this appointment."""
@@ -109,7 +138,11 @@ class Schedule:
     def _room_without_team(self, start: datetime) -> bool:
         end = start + self.length
         windows = self._windows(None, start.astimezone(SALON_TZ).date())
-        return any(a <= start and end <= b for a, b in windows) and not self._clashes(None, start, end)
+        return (
+            any(a <= start and end <= b for a, b in windows)
+            and not self._clashes(None, start, end)
+            and not self._is_off(None, start, end)
+        )
 
     def is_possible(self, start: datetime, staff_id: uuid.UUID | None) -> bool:
         if not self.team:

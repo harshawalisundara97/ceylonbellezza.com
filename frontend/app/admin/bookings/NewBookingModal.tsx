@@ -32,7 +32,7 @@ export default function NewBookingModal({ staff, onClose, onCreated }: NewBookin
 
   useEffect(() => {
     adminFetch<AdminService[]>("/dashboard/services")
-      .then(setServices)
+      .then((all) => setServices(all.filter((s) => !s.archived)))
       .catch(() => showToast("Couldn't load your services. Close this and try again.", "error"));
   }, [showToast]);
 

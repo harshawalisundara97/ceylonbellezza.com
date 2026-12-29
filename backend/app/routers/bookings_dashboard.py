@@ -121,8 +121,10 @@ def list_free_times(
 ):
     """Give `booking_id` when moving that booking: it keeps its length and is not in its own way."""
     salon = db.get(Salon, uuid.UUID(admin["salon_id"]))
-    service = check_choice(salon, service_id, staff_id, db)
     booking = _get_owned_booking(booking_id, admin, db) if booking_id else None
+    service = check_choice(
+        salon, service_id, staff_id, db, allow_archived_service=booking is not None and booking.service_id == service_id
+    )
     first, last = bookable_days(from_date, days)
     schedule = Schedule(
         db, salon, service, first, last,
@@ -177,7 +179,7 @@ def move_booking(
 ):
     booking = _get_owned_booking(booking_id, admin, db)
     salon = db.get(Salon, booking.salon_id)
-    service = check_choice(salon, booking.service_id, payload.staff_id, db)
+    service = check_choice(salon, booking.service_id, payload.staff_id, db, allow_archived_service=True)
     day = _check_time(payload.scheduled_at)
 
     lock_salon(db, salon.id)

@@ -13,6 +13,7 @@ import {
   UsersRound,
   Contact,
   KeyRound,
+  Store,
 } from "lucide-react";
 import { getToken, clearToken } from "@/lib/adminAuth";
 import AppShell, { NavGroup } from "@/components/admin/AppShell";
@@ -31,6 +32,7 @@ const NAV: NavGroup[] = [
   {
     label: "Your salon",
     items: [
+      { href: "/admin/profile", label: "Salon profile", icon: Store },
       { href: "/admin/services", label: "Services", icon: Scissors },
       { href: "/admin/staff", label: "Team", icon: UsersRound },
       { href: "/admin/gallery", label: "Gallery", icon: Images },
@@ -54,7 +56,7 @@ function SalonIdentity() {
 
 function PublicPageLink() {
   const { salon } = useAdminSalon();
-  if (!salon) return null;
+  if (salon?.status !== "active") return null;
   return (
     <Link href={`/salons/${salon.slug}`} target="_blank" className={buttonClasses("secondary", "sm")}>
       <ExternalLink className="h-3.5 w-3.5" aria-hidden />

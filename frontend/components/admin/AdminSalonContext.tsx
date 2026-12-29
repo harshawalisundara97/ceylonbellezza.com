@@ -1,33 +1,28 @@
 "use client";
 
-import { createContext, ReactNode, useContext, useEffect, useState } from "react";
-import { getSalons } from "@/lib/api";
-import { getToken } from "@/lib/adminAuth";
-import { readJwtClaims } from "@/lib/jwt";
-import type { SalonSummary } from "@/lib/types";
+import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import { adminFetch } from "@/lib/adminApi";
+import type { SalonProfile } from "@/lib/adminData";
 
 interface AdminSalonValue {
-  salonId: string | null;
-  /** The signed-in salon's public listing, when it is active and listed. */
-  salon: SalonSummary | null;
+  /** The signed-in salon, once loaded. */
+  salon: SalonProfile | null;
+  setSalon: (salon: SalonProfile) => void;
 }
 
-const AdminSalonContext = createContext<AdminSalonValue>({ salonId: null, salon: null });
+const AdminSalonContext = createContext<AdminSalonValue>({ salon: null, setSalon: () => undefined });
 
 export function AdminSalonProvider({ children }: { children: ReactNode }) {
-  const [value, setValue] = useState<AdminSalonValue>({ salonId: null, salon: null });
+  const [salon, setSalonState] = useState<SalonProfile | null>(null);
+  const setSalon = useCallback((next: SalonProfile) => setSalonState(next), []);
 
   useEffect(() => {
-    const claims = readJwtClaims(getToken());
-    const salonId = typeof claims?.salon_id === "string" ? claims.salon_id : null;
-    setValue({ salonId, salon: null });
-    if (!salonId) return;
-    getSalons()
-      .then((salons) => setValue({ salonId, salon: salons.find((s) => s.id === salonId) ?? null }))
-      .catch(() => undefined);
+    adminFetch<SalonProfile>("/dashboard/salon")
+      .then(setSalonState)
+      .catch(() => undefined); // the pages report their own loading problems
   }, []);
 
-  return <AdminSalonContext.Provider value={value}>{children}</AdminSalonContext.Provider>;
+  return <AdminSalonContext.Provider value={{ salon, setSalon }}>{children}</AdminSalonContext.Provider>;
 }
 
 export function useAdminSalon(): AdminSalonValue {

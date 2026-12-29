@@ -1,12 +1,15 @@
 import uuid
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app import audit
 from app.auth.dependencies import get_current_salon_admin
+from app.booking_rules import lock_salon
 from app.database import get_db
 from app.models import Booking, Service, Staff, StaffAvailability
+from app.schemas.archive import ArchiveRequest
 from app.schemas.staff import StaffCreateRequest, StaffRead, StaffUpdateRequest
 from app.schemas.staff_availability import AvailabilityCreateRequest, AvailabilityRead, AvailabilityUpdateRequest
 
@@ -75,6 +78,34 @@ def update_staff(
     return staff
 
 
+@router.put("/{staff_id}/archived", response_model=StaffRead)
+def archive_staff(
+    staff_id: uuid.UUID,
+    payload: ArchiveRequest,
+    admin: dict = Depends(get_current_salon_admin),
+    db: Session = Depends(get_db),
+):
+    staff = _get_owned_staff(staff_id, admin, db)
+    lock_salon(db, staff.salon_id)  # so nobody books them in the meantime
+    db.refresh(staff)
+    if staff.archived == payload.archived:
+        return staff
+    if payload.archived:
+        upcoming = db.query(Booking.id).filter(
+            Booking.staff_id == staff.id, Booking.status.in_(("pending", "confirmed")), Booking.ends_at > datetime.now(timezone.utc)
+        ).count()
+        if upcoming:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"{staff.name} still has upcoming bookings ({upcoming}). Move or cancel them first.",
+            )
+    staff.archived = payload.archived
+    audit.record(db, admin, "staff.archived" if staff.archived else "staff.restored", staff.name)
+    db.commit()
+    db.refresh(staff)
+    return staff
+
+
 @router.delete("/{staff_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_staff(
     staff_id: uuid.UUID,
@@ -85,7 +116,7 @@ def delete_staff(
     if db.query(Booking.id).filter(Booking.staff_id == staff.id).first() is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="This staff member has bookings and can't be deleted. Reassign or cancel their bookings first.",
+            detail="This staff member has bookings and can't be deleted. You can archive them instead.",
         )
     db.query(StaffAvailability).filter(StaffAvailability.staff_id == staff.id).delete()
     audit.record(db, admin, "staff.deleted", staff.name)

@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Clock3, Pencil, Plus, Scissors, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Clock3, Pencil, Plus, Scissors, Trash2 } from "lucide-react";
 import { adminFetch, AdminApiError } from "@/lib/adminApi";
 import { AdminService, DashboardBooking, fetchBookingHistory } from "@/lib/adminData";
 import { formatCurrency } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeading";
+import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Textarea from "@/components/ui/Textarea";
@@ -37,6 +38,7 @@ export default function ServicesPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<AdminService | null>(null);
+  const [archiving, setArchiving] = useState<string | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("all");
@@ -145,6 +147,19 @@ export default function ServicesPage() {
     }
   }
 
+  async function setArchived(item: AdminService, archived: boolean) {
+    setArchiving(item.id);
+    try {
+      await adminFetch(`/dashboard/services/${item.id}/archived`, { method: "PUT", body: JSON.stringify({ archived }) });
+      await loadServices();
+      showToast(archived ? `${item.name} archived. Clients no longer see it.` : `${item.name} is back`, "success");
+    } catch (err) {
+      showToast(err instanceof AdminApiError ? err.message : "Couldn't save. Try again.", "error");
+    } finally {
+      setArchiving(null);
+    }
+  }
+
   async function handleDelete() {
     if (!deleting) return;
     setDeleteBusy(true);
@@ -235,7 +250,7 @@ export default function ServicesPage() {
                       return (
                         <li key={s.id} className="group flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-surface/40 sm:flex-row sm:items-center">
                           <div className="min-w-0 flex-1">
-                            <p className="font-medium text-ink">{s.name}</p>
+                            <p className="font-medium text-ink">{s.name} {s.archived && <Badge variant="neutral">Archived</Badge>}</p>
                             {s.description && <p className="mt-0.5 line-clamp-2 text-[13px] text-taupe">{s.description}</p>}
                             <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-taupe">
                               <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" aria-hidden /> {s.duration_minutes} min</span>
@@ -246,6 +261,9 @@ export default function ServicesPage() {
                           <div className="flex gap-1 sm:opacity-60 sm:transition-opacity sm:group-hover:opacity-100 sm:focus-within:opacity-100">
                             <Button variant="ghost" size="sm" onClick={() => openEdit(s)}>
                               <Pencil className="h-3.5 w-3.5" aria-hidden /> Edit
+                            </Button>
+                            <Button variant="ghost" size="sm" loading={archiving === s.id} onClick={() => setArchived(s, !s.archived)}>
+                              {s.archived ? <ArchiveRestore className="h-3.5 w-3.5" aria-hidden /> : <Archive className="h-3.5 w-3.5" aria-hidden />} {s.archived ? "Restore" : "Archive"}
                             </Button>
                             <Button variant="danger-ghost" size="sm" onClick={() => setDeleting(s)} aria-label={`Delete ${s.name}`}>
                               <Trash2 className="h-3.5 w-3.5" aria-hidden />
@@ -318,7 +336,7 @@ export default function ServicesPage() {
       <ConfirmDialog
         open={deleting !== null}
         title={`Delete ${deleting?.name ?? "this service"}?`}
-        description="It will be removed from your menu and can no longer be booked. Services that already have bookings can't be deleted; edit them instead."
+        description="It will be removed from your menu and can no longer be booked. Services that already have bookings can't be deleted; archive them instead."
         confirmLabel="Delete service"
         loading={deleteBusy}
         onConfirm={handleDelete}

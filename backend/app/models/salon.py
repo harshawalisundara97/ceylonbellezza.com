@@ -21,6 +21,7 @@ class Salon(Base):
     category: Mapped[str] = mapped_column(String(20))  # "mens" | "womens" | "unisex"
     address: Mapped[str] = mapped_column(String(300))
     city: Mapped[str] = mapped_column(String(100))
+    phone: Mapped[str] = mapped_column(String(30), default="", server_default="")
     latitude: Mapped[float | None] = mapped_column(nullable=True)
     longitude: Mapped[float | None] = mapped_column(nullable=True)
     status: Mapped[str] = mapped_column(String(20), default="active")  # "active" | "suspended"

@@ -126,6 +126,7 @@ export default function AdminDashboardPage() {
       .slice(0, 5);
 
     const teamLoad = staff
+      .filter((s) => !s.archived)
       .map((s) => ({
         staff: s,
         count: live.filter((b) => b.staff_id === s.id && t(b) >= today.getTime() && t(b) < weekEnd.getTime()).length,

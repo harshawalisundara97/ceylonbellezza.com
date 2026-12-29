@@ -14,6 +14,7 @@ const SALON = {
   category: "unisex",
   city: "Kandy",
   address: "1 Test Road",
+  phone: "011 234 5678",
   latitude: null,
   longitude: null,
   template_settings: {},
@@ -90,7 +91,7 @@ test("search, sign-in, console and platform pages open", async () => {
   const paths = [
     "/search", "/join", "/booking", "/forgot-password", "/reset-password",
     "/admin/login", "/admin/account", "/admin", "/admin/bookings", "/admin/clients", "/admin/services", "/admin/staff", "/admin/gallery", "/admin/content",
-    "/platform/login", "/platform/account", "/platform", "/platform/leads", "/platform/activity",
+    "/platform/login", "/platform/account", "/platform", "/platform/leads", "/platform/activity", "/admin/profile",
   ];
   for (const path of paths) assert.equal((await get(path)).status, 200, path);
 });

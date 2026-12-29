@@ -61,7 +61,7 @@ export default function DayCalendar({ date, bookings, staff, availability, onSel
 
   const unassigned = bookings.filter((b) => !b.staff_id || !staff.some((s) => s.id === b.staff_id));
   const columns: Array<{ id: string; name: string; photo: string | null; bookings: DashboardBooking[]; hours?: Availability[] }> = [
-    ...staff.map((s) => ({
+    ...staff.filter((s) => !s.archived || bookings.some((b) => b.staff_id === s.id)).map((s) => ({
       id: s.id,
       name: s.name,
       photo: s.photo_url,

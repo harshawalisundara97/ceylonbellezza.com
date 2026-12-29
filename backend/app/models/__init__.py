@@ -7,7 +7,7 @@ from app.models.lead import SalonLead
 from app.models.rate_limit import RateLimit
 from app.models.salon import Salon, SalonHours
 from app.models.service import Service
-from app.models.staff import Staff, StaffAvailability, staff_services
+from app.models.staff import Staff, StaffAvailability, staff_services, TimeOff
 
 __all__ = [
     "Salon",
@@ -24,4 +24,5 @@ __all__ = [
     "SalonLead",
     "RateLimit",
     "AuditEntry",
+    "TimeOff",
 ]

@@ -46,7 +46,7 @@ def build_system_prompt(db: Session) -> str:
         "<salon_data>",
     ]
     for salon in salons:
-        services = db.query(Service).filter(Service.salon_id == salon.id).all()
+        services = db.query(Service).filter(Service.salon_id == salon.id, ~Service.archived).all()
         service_lines = (
             ", ".join(f"{_sanitize(s.name)} ({_sanitize(s.category)}, Rs. {s.price})" for s in services) or "no services listed"
         )

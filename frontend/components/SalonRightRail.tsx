@@ -1,4 +1,4 @@
-import { Clock3, MapPin, Navigation } from "lucide-react";
+import { Clock3, MapPin, Navigation, Phone } from "lucide-react";
 import { SalonDetail } from "@/lib/types";
 import { formatCurrency } from "@/lib/format";
 import { WEEKDAYS } from "@/lib/weekdays";
@@ -63,6 +63,12 @@ export default function SalonRightRail({ salon }: { salon: SalonDetail }) {
           <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-champagne" aria-hidden />
           {salon.address}, {salon.city}
         </p>
+        {salon.phone && (
+          <a href={`tel:${salon.phone.replace(/[^\d+]/g, "")}`} className="mt-3 flex items-center gap-2 text-sm font-medium text-ink hover:text-accent">
+            <Phone className="h-4 w-4 shrink-0 text-champagne" aria-hidden />
+            {salon.phone}
+          </a>
+        )}
         <a
           href={directionsUrl(salon)}
           target="_blank"

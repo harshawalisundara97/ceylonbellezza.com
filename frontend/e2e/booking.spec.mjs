@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { signIn } from "./helpers.mjs";
 
 const SALON = "/salons/glamour-lk";
 const OWNER = "owner@glamour.lk"; // from scripts/seed_demo_data.py
@@ -8,11 +9,7 @@ test("an owner opens the salon, a client books, the owner confirms and the clien
   const owner = await (await browser.newContext()).newPage();
 
   await test.step("the owner signs in and sets opening hours", async () => {
-    await owner.goto("/admin/login");
-    await owner.locator("#login-email").fill(OWNER);
-    await owner.locator("#login-password").fill(process.env.DEMO_OWNER_PASSWORD);
-    await owner.locator("button[type=submit]").click();
-    await owner.waitForURL((url) => url.pathname !== "/admin/login");
+    await signIn(owner, OWNER);
     await owner.goto("/admin/staff");
     await owner.getByText("Hours", { exact: true }).click();
     const days = owner.getByRole("checkbox");

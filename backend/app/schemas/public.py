@@ -53,6 +53,7 @@ class PublicSalonDetail(BaseModel):
     category: str
     city: str
     address: str
+    phone: str
     latitude: float | None = None
     longitude: float | None = None
     template_settings: dict

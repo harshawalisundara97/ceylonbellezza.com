@@ -17,7 +17,7 @@ export default function StylistSelect({ staff, serviceId, value, onChange }: Sty
     <Field label="With" htmlFor="booking-stylist">
       <select id="booking-stylist" className={cn(controlClasses, "h-10")} value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">Anyone who is free</option>
-        {staff.filter((member) => member.service_ids.includes(serviceId)).map((member) => (
+        {staff.filter((member) => !member.archived && member.service_ids.includes(serviceId)).map((member) => (
           <option key={member.id} value={member.id}>{member.name}</option>
         ))}
       </select>

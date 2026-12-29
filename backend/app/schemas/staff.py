@@ -24,5 +24,6 @@ class StaffRead(BaseModel):
     photo_url: str | None
     bio: str
     service_ids: list[uuid.UUID]
+    archived: bool
 
     model_config = {"from_attributes": True}

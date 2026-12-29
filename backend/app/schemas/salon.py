@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field
 
-from app.schemas.fields import NewPassword, line
+from app.schemas.fields import ImageLink, NewPassword, Phone, line
 
 
 class SalonDetails(BaseModel):
@@ -46,3 +46,23 @@ class ModuleToggleRequest(BaseModel):
 
 class StatusUpdateRequest(BaseModel):
     status: Literal["active", "suspended"]
+
+
+class SalonProfile(BaseModel):
+    """What owners can change themselves. The web address (slug) is not one of them: links to it must keep working."""
+
+    name: line(200)
+    address: line(300)
+    city: line(100)
+    phone: Phone | Literal[""]
+    cover_image: ImageLink | Literal[""]
+
+
+class SalonProfileRead(BaseModel):
+    slug: str
+    status: str
+    name: str
+    address: str
+    city: str
+    phone: str
+    cover_image: str

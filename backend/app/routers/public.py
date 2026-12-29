@@ -35,6 +35,7 @@ router = APIRouter(prefix="/salons", tags=["public"])
 def list_active_salons(db: Session = Depends(get_db)):
     price_subquery = (
         db.query(Service.salon_id, func.min(Service.price).label("starting_price"))
+        .filter(~Service.archived)
         .group_by(Service.salon_id)
         .subquery()
     )
@@ -57,8 +58,8 @@ def list_active_salons(db: Session = Depends(get_db)):
 def get_salon_by_slug(slug: str, db: Session = Depends(get_db)):
     salon = _active_salon(slug, db)
 
-    services = db.query(Service).filter(Service.salon_id == salon.id).all()
-    staff = db.query(Staff).filter(Staff.salon_id == salon.id).all()
+    services = db.query(Service).filter(Service.salon_id == salon.id, ~Service.archived).all()
+    staff = db.query(Staff).filter(Staff.salon_id == salon.id, ~Staff.archived).all()
     gallery = (
         db.query(GalleryItem).filter(GalleryItem.salon_id == salon.id).all() if salon.has_module("gallery") else []
     )
@@ -73,6 +74,7 @@ def get_salon_by_slug(slug: str, db: Session = Depends(get_db)):
         category=salon.category,
         city=salon.city,
         address=salon.address,
+        phone=salon.phone if salon.has_module("contact_form") else "",
         latitude=salon.latitude,
         longitude=salon.longitude,
         template_settings=salon.template_settings,

@@ -25,5 +25,6 @@ class ServiceRead(BaseModel):
     category: str
     price: float
     duration_minutes: int
+    archived: bool
 
     model_config = {"from_attributes": True}

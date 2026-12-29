@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarClock, Clock3, Pencil, Plus, Trash2, UserRound, UsersRound, CheckCheck } from "lucide-react";
+import { Archive, ArchiveRestore, CalendarClock, Clock3, Pencil, Plus, Trash2, UserRound, UsersRound, CheckCheck } from "lucide-react";
 import { adminFetch, AdminApiError } from "@/lib/adminApi";
 import { AdminService, Availability, DashboardBooking, StaffMember, fetchBookingHistory, sortByTime } from "@/lib/adminData";
 import { addDays, weekday, formatDate, formatTime, startOfDay } from "@/lib/salonTime";
@@ -12,6 +12,7 @@ import Textarea from "@/components/ui/Textarea";
 import Field from "@/components/ui/Field";
 import Modal from "@/components/ui/Modal";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import Badge from "@/components/ui/Badge";
 import Avatar from "@/components/ui/Avatar";
 import StatusBadge from "@/components/ui/StatusBadge";
 import Skeleton from "@/components/ui/Skeleton";
@@ -22,6 +23,7 @@ import Card from "@/components/ui/Card";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
 import { WEEKDAYS as DAY_LONG } from "@/lib/weekdays";
+import TimeOffEditor from "@/components/admin/TimeOffEditor";
 import StaffAvailabilityEditor from "@/components/admin/StaffAvailabilityEditor";
 
 const EMPTY_FORM = { name: "", photo_url: "", bio: "", service_ids: [] as string[] };
@@ -59,6 +61,7 @@ export default function StaffPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<StaffMember | null>(null);
+  const [archiving, setArchiving] = useState<string | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [profile, setProfile] = useState<StaffMember | null>(null);
   const [activeTab, setActiveTab] = useState("team");
@@ -112,7 +115,7 @@ export default function StaffPage() {
 
   function openCreate() {
     setEditingId(null);
-    setForm({ ...EMPTY_FORM, service_ids: services.map((s) => s.id) });
+    setForm({ ...EMPTY_FORM, service_ids: services.filter((s) => !s.archived).map((s) => s.id) });
     setFormOpen(true);
   }
 
@@ -140,6 +143,19 @@ export default function StaffPage() {
       showToast(err instanceof AdminApiError ? err.message : "Couldn't save this team member. Try again.", "error");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function setArchived(item: StaffMember, archived: boolean) {
+    setArchiving(item.id);
+    try {
+      await adminFetch(`/dashboard/staff/${item.id}/archived`, { method: "PUT", body: JSON.stringify({ archived }) });
+      await loadStaff();
+      showToast(archived ? `${item.name} archived. Clients no longer see them.` : `${item.name} is back`, "success");
+    } catch (err) {
+      showToast(err instanceof AdminApiError ? err.message : "Couldn't save. Try again.", "error");
+    } finally {
+      setArchiving(null);
     }
   }
 
@@ -178,8 +194,9 @@ export default function StaffPage() {
 
       <Tabs
         tabs={[
-          { key: "team", label: "Team members", count: staff.length },
+          { key: "team", label: "Team members", count: staff.filter((s) => !s.archived).length },
           { key: "hours", label: "Hours" },
+          { key: "time-off", label: "Time off" },
         ]}
         activeKey={activeTab}
         onChange={setActiveTab}
@@ -195,9 +212,11 @@ export default function StaffPage() {
         </div>
       ) : activeTab === "hours" ? (
         <StaffAvailabilityEditor
-          staff={staff}
+          staff={staff.filter((s) => !s.archived)}
           onSaved={(staffId, list) => setHours((prev) => new Map(prev).set(staffId, list))}
         />
+      ) : activeTab === "time-off" ? (
+        <TimeOffEditor staff={staff} />
       ) : staff.length === 0 ? (
         <EmptyState
           icon={UsersRound}
@@ -207,7 +226,7 @@ export default function StaffPage() {
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {staff.map((member) => {
+          {[...staff].sort((a, b) => Number(a.archived) - Number(b.archived)).map((member) => {
             const s = statsFor(member.id);
             const h = hours.get(member.id) ?? [];
             const todayHours = h.find((x) => x.day_of_week === todayIdx);
@@ -217,6 +236,7 @@ export default function StaffPage() {
                   <Avatar name={member.name} src={member.photo_url} size="xl" />
                   <div className="min-w-0 flex-1 pt-1">
                     <h2 className="truncate font-serif text-2xl font-semibold leading-tight text-ink">{member.name}</h2>
+                    {member.archived && <Badge variant="neutral">Archived</Badge>}
                     <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-taupe">{member.bio || "No bio yet."}</p>
                   </div>
                 </div>
@@ -244,6 +264,9 @@ export default function StaffPage() {
                   </Button>
                   <Button variant="ghost" size="sm" onClick={() => openEdit(member)}>
                     <Pencil className="h-3.5 w-3.5" aria-hidden /> Edit
+                  </Button>
+                  <Button variant="ghost" size="sm" loading={archiving === member.id} onClick={() => setArchived(member, !member.archived)}>
+                    {member.archived ? <ArchiveRestore className="h-3.5 w-3.5" aria-hidden /> : <Archive className="h-3.5 w-3.5" aria-hidden />} {member.archived ? "Restore" : "Archive"}
                   </Button>
                   <Button variant="danger-ghost" size="sm" className="ml-auto" onClick={() => setDeleting(member)} aria-label={`Remove ${member.name}`}>
                     <Trash2 className="h-3.5 w-3.5" aria-hidden />
@@ -281,7 +304,7 @@ export default function StaffPage() {
               <legend className="text-[13px] font-medium text-ink">Services they perform</legend>
               <p className="mt-0.5 text-xs text-taupe">Clients can only book them for these.</p>
               <div className="mt-2 grid max-h-48 gap-x-4 gap-y-1 overflow-y-auto rounded-md border border-line/70 p-3 scrollbar-thin sm:grid-cols-2">
-                {services.map((s) => (
+                {services.filter((s) => !s.archived).map((s) => (
                   <label key={s.id} className="flex cursor-pointer items-center gap-2.5 py-1 text-sm text-ink">
                     <input
                       type="checkbox"

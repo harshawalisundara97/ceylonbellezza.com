@@ -7,6 +7,7 @@ from app import audit
 from app.auth.dependencies import get_current_salon_admin
 from app.database import get_db
 from app.models import Booking, Service, Staff, staff_services
+from app.schemas.archive import ArchiveRequest
 from app.schemas.service import ServiceCreateRequest, ServiceRead, ServiceUpdateRequest
 
 router = APIRouter(prefix="/dashboard/services", tags=["services"])
@@ -58,6 +59,23 @@ def update_service(
     return service
 
 
+@router.put("/{service_id}/archived", response_model=ServiceRead)
+def archive_service(
+    service_id: uuid.UUID,
+    payload: ArchiveRequest,
+    admin: dict = Depends(get_current_salon_admin),
+    db: Session = Depends(get_db),
+):
+    """Bookings already made for it stay as they are."""
+    service = _get_owned_service(service_id, admin, db)
+    if service.archived != payload.archived:
+        service.archived = payload.archived
+        audit.record(db, admin, "service.archived" if service.archived else "service.restored", service.name)
+        db.commit()
+        db.refresh(service)
+    return service
+
+
 @router.delete("/{service_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_service(
     service_id: uuid.UUID,
@@ -68,7 +86,7 @@ def delete_service(
     if db.query(Booking.id).filter(Booking.service_id == service.id).first() is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="This service has bookings and can't be deleted. You can edit it instead.",
+            detail="This service has bookings and can't be deleted. You can archive it instead.",
         )
     db.execute(staff_services.delete().where(staff_services.c.service_id == service.id))
     db.delete(service)
