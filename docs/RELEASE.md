@@ -1,0 +1,79 @@
+# Releasing, backing up and recovering
+
+Hosting: two Vercel projects, `ceylon-bellezza-api` (folder `backend/`) and `ceylon-bellezza` (folder `frontend/`).
+Pushing to `main` does not deploy them (CBZ-033). What is live now is in [PROGRESS.md](../PROGRESS.md).
+
+You need the live `DATABASE_URL` (the direct address, not a pooled one, if the provider offers both) in your
+shell. Never write it to a file in the repository. The PostgreSQL tools must be at least the server's version.
+
+## Release
+
+Choose a quiet hour. Bookings cannot be saved between steps 3 and 4.
+
+1. **Check the code.** The newest commit on `main` has a green CI run. `git status` is clean.
+2. **Back up** (see below) and check the backup opens.
+3. **Update the database.** From `backend/`: `alembic current`, then `alembic upgrade head`, then `alembic current`
+   again. It must show the newest revision. If it fails, nothing of the failed step is kept: stop and fix it first.
+4. **Deploy the API** straight after: `vercel --prod` for the API project. New settings are listed below.
+5. **Check the API:** `/health` answers `{"status":"ok"}`, `/salons` lists salons.
+6. **Deploy the site:** `vercel --prod` for the site project. `NEXT_PUBLIC_API_URL` is fixed at build time.
+7. **Check the site:** open the home page, a salon and its free times, and both sign-in pages. Do not create
+   bookings on real salons to test.
+8. Write the live commits in `PROGRESS.md`.
+
+### First release after commit 291965f
+
+- Six migrations run (`a1c4e7b20001` to `a1c4e7b20006`).
+- Everyone must sign in again.
+- Salons without opening hours or stylists' working hours stop taking online bookings until they add them.
+- Set in the API project: `EMAIL_FROM` and `ALERT_EMAIL` (both optional), and check `FRONTEND_URL` is the live site's
+  address, because links in emails and browser access depend on it.
+- Leave `ENABLE_SQLADMIN`, `SQLADMIN_ALLOW_EDITS` and `ENABLE_API_DOCS` unset.
+
+## Back up
+
+```bash
+pg_dump --format=custom --no-owner --file="ceylon-$(date +%Y%m%d-%H%M).dump" "$DATABASE_URL"
+pg_restore --list ceylon-*.dump | grep "TABLE DATA"   # should name every table
+```
+
+The file holds clients' names, phone numbers and emails. Keep it encrypted, outside the repository, and delete it
+when it is no longer needed. Also switch on the database provider's own daily backups. Whether they are on today is
+not known.
+
+## Undo a bad release
+
+**Only the site or API code is bad:** in Vercel, promote the previous deployment. The API from commit 291965f or
+earlier cannot save bookings on the new database, so for that first release go forward with a fix, or do both steps:
+
+1. From `backend/` with the new code: `alembic downgrade 7e0680c5dc8b`. Bookings stay. What the new columns and tables
+   held is lost: end times, agreed prices, references, opening hours, which stylist does what, and the activity log.
+2. Promote the previous API deployment.
+
+## Restore the database
+
+Use this when data was lost or damaged. Everything saved after the backup is lost, so ask the owner first.
+
+1. Create a **new, empty** database. Never restore over the live one.
+2. `pg_restore --no-owner --exit-on-error --single-transaction --dbname="$NEW_DATABASE_URL" ceylon-….dump`
+3. Compare counts of `salons`, `bookings` and `salon_admins`, and run `alembic current`.
+4. If it is behind the live code, run `alembic upgrade head` on it.
+5. Point the API project's `DATABASE_URL` at it and deploy the API again. Keep the old database until all is well.
+
+## If a secret leaks
+
+- Database password: change it at the provider, update `DATABASE_URL`, deploy the API.
+- `JWT_SECRET_KEY`: replace it and deploy. Everyone is signed out and private booking links stop working.
+- An admin's password: see [Changing an admin password](../README.md#changing-an-admin-password).
+- Resend, Google or Anthropic keys: make a new one, update the setting, deploy, then delete the old one.
+
+## Find the cause of an error
+
+Error answers and every API response carry a request ID (`X-Request-ID`). Search the API project's logs in Vercel
+for it. Logs name the route and the place in the code, never what a person typed.
+
+## Rehearsals
+
+| Date | What | Result |
+|---|---|---|
+| 29 December 2026 | On a local copy of the live structure with made-up bookings: backup, all six migrations, restore into a new database, downgrade | Every booking kept in each step. Not yet done on the live database or on Vercel |

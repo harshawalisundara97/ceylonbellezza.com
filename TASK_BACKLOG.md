@@ -70,8 +70,8 @@ The gaps in that older numbering (such as CBZ-SEC-003 to 008) come from a list t
 | CBZ-031 | **Remove demo salons from the live site** | Critical | Launch | – | No fictional salons are public | Live check | Blocked: deletes production data, needs approval | |
 | CBZ-032 | **Change passwords that were once built into the seed script** | Critical | Security | – | Old demo passwords do not work on the live site | Live check by the owner | Blocked: needs the owner and production access | |
 | CBZ-033 | **Automatic deployment with a safe migration step** | Critical | Operations | – | A push to `main` deploys both projects after CI passes; migrations run before new code | A real release | Blocked: needs Vercel and database access | |
-| CBZ-034 | **Deployment, backup and recovery guide** | High | Operations | – | Steps for release, rollback, migration and restore | Followed once | Pending | |
-| CBZ-035 | **End-to-end booking test in CI** | High | Quality | CBZ-008 | A browser books a time and the owner confirms it | CI run | Completed | see log |
+| CBZ-034 | **Deployment, backup and recovery guide** | High | Operations | – | Steps for release, rollback, migration and restore | Followed once | Completed | see log |
+| CBZ-035 | **End-to-end booking test in CI** | High | Quality | CBZ-008 | A browser books a time and the owner confirms it | CI run | Completed | edeaeec |
 | CBZ-036 | **Own domain** | High | Launch | – | Site and API on the business domain with HTTPS | Live check | Blocked: needs a domain | |
 
 ## Phase 4: Salon owner management tools

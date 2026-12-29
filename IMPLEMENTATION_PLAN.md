@@ -27,5 +27,4 @@ history; if they turn up, merge new items into the backlog.
 
 ## Release order
 
-Database changes in this plan are written to be applied **before** the matching API code. Apply the migration,
-deploy the API, then deploy the site. Each phase 1 migration keeps existing bookings.
+Database, then API, then site. Steps: [docs/RELEASE.md](docs/RELEASE.md).

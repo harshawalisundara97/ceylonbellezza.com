@@ -23,7 +23,8 @@ Payment is taken at the salon; the app does not process payments.
   Google Maps geocoding, Anthropic API for the chat assistant
 - **Frontend:** Next.js 16 (App Router), React 19, Tailwind CSS 3, framer-motion,
   lucide-react icons; Cormorant Garamond, DM Sans and DM Mono via `next/font`
-- **CI:** GitHub Actions (`.github/workflows/ci.yml`) runs `pytest`, `npm run lint`, `npm run build` and `npm test`
+- **CI:** GitHub Actions (`.github/workflows/ci.yml`) runs the backend and site checks, a
+  booking in a real browser, and a check for known problems in dependencies
 
 ## Running locally
 
@@ -113,12 +114,19 @@ Use `salon_admins` for a salon owner. Both ways sign the account out everywhere.
 Changing `JWT_SECRET_KEY` signs everyone out and also ends every private booking link
 and password link already sent.
 
+## Releasing, backups and recovery
+
+See [docs/RELEASE.md](docs/RELEASE.md).
+
 ## Tests
 
 ```bash
 cd backend && pytest
-cd frontend && npm run lint && npm run build
+cd frontend && npm run lint && npm run build && npm test
 ```
+
+`npm run test:e2e` books and confirms in a real browser. It needs its own freshly filled database: follow the
+steps of the `browser` job in `.github/workflows/ci.yml`.
 
 The backend tests need their own PostgreSQL database, because they **delete every
 table** in it after each test. Create one and set `TEST_DATABASE_URL` in `backend/.env`:

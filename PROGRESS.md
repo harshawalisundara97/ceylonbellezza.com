@@ -5,14 +5,14 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 | | |
 |---|---|
 | Status | In development. The live site is a demo, not ready for real clients |
-| Phase | 1. Booking reliability and data integrity |
+| Phase | 4. Salon owner tools (phases 1 to 3 are done except for tasks that wait on the owner) |
 | Current task | None in progress |
-| Last completed task | CBZ-035: End-to-end booking test in CI |
-| Completed | 27 of 69 |
-| Remaining | 42 (11 of them blocked) |
+| Last completed task | CBZ-034: Deployment, backup and recovery guide |
+| Completed | 28 of 69 |
+| Remaining | 41 (11 of them blocked) |
 | Latest tests | 371 backend tests, site lint, types, build and smoke tests pass (29 December 2026) |
 | Latest commit | `git log -1` |
-| Next task | CBZ-034 |
+| Next task | CBZ-037 |
 
 ## How to resume
 
@@ -37,14 +37,18 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 
 - Site: commit 492be56 (Next.js 14). API: commit 291965f. Neither has any phase 1 work.
 - Pushes to `main` do not appear to deploy: the newest commit had no deployment, and earlier ones went live hours later.
-- **Before the next API deployment, run `alembic upgrade head` on the live database, then deploy straight after.** The
-  running version cannot save bookings once the new columns exist.
+- **Next release: follow [docs/RELEASE.md](docs/RELEASE.md).** The database must be updated first, and everyone signs in again.
 
 ## Technical decisions
 
 - All booking rules live in `backend/app/booking_rules.py`. Routes never check availability themselves.
 - Bookings for one salon are serialised by locking the salon row, so two requests cannot take the same time.
-- A booking keeps its own end time, so changing a service later does not move existing bookings.
+- A booking keeps its own end time and price, so changing a service later does not alter existing bookings.
+- Opening hours and stylists' hours are read in `backend/app/schedule.py`. No hours means no online booking.
+- Clients reach a booking by a signed private link, with no account.
+- Attempt limits are stored in the database, so all servers share them.
+- Every request checks the account and its `session_version`, so sessions can be ended at once.
+- Changes by owners and operators go through `backend/app/audit.py` in the same commit as the change.
 
 ## Known limitations
 
