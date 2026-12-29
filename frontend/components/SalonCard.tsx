@@ -8,8 +8,10 @@ import { formatCurrency } from "@/lib/format";
 import { staggerItem } from "@/lib/motion";
 import { categoryLabel, salonCover } from "@/lib/salonMeta";
 import SmartImage from "@/components/ui/SmartImage";
+import { useT } from "@/lib/i18n/client";
 
 export default function SalonCard({ salon }: { salon: SalonSummary }) {
+  const t = useT();
   return (
     <motion.article variants={staggerItem} className="group h-full">
       <Link
@@ -25,7 +27,7 @@ export default function SalonCard({ salon }: { salon: SalonSummary }) {
             imgClassName="transition-transform duration-700 ease-out group-hover:scale-[1.04]"
           />
           <span className="absolute left-3 top-3 rounded-pill bg-card/95 px-2.5 py-1 text-xs font-medium text-ink shadow-xs backdrop-blur">
-            {categoryLabel(salon.category)}
+            {t(categoryLabel(salon.category))}
           </span>
         </div>
         <div className="flex flex-1 flex-col p-4">
@@ -38,11 +40,9 @@ export default function SalonCard({ salon }: { salon: SalonSummary }) {
           <div className="flex items-end justify-between border-t border-hairline pt-3">
             <p className="text-sm text-taupe">
               {salon.starting_price != null ? (
-                <>
-                  From <span className="font-semibold text-ink">{formatCurrency(salon.starting_price)}</span>
-                </>
+                t.rich("From {price}", { price: <span className="font-semibold text-ink">{formatCurrency(salon.starting_price)}</span> })
               ) : (
-                "Prices on request"
+                t("Prices on request")
               )}
             </p>
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-surface text-accent transition-colors group-hover:bg-accent group-hover:text-champagne" aria-hidden>

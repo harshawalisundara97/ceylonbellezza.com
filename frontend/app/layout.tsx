@@ -4,6 +4,8 @@ import "./globals.css";
 import { ToastProvider } from "@/components/ui/Toast";
 import { siteUrl } from "@/lib/site";
 import ChatWidget from "@/components/ChatWidget";
+import { LanguageProvider } from "@/lib/i18n/client";
+import { getLanguage, getT, offeredLanguages } from "@/lib/i18n/server";
 
 const cormorant = Cormorant_Garamond({
   subsets: ["latin"],
@@ -27,20 +29,26 @@ const dmSans = DM_Sans({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl()),
-  title: { default: "Ceylon Bellezza — Book salons across Sri Lanka", template: "%s · Ceylon Bellezza" },
-  description: "Discover salons, barbers and spas across Sri Lanka, compare services and prices, and book an appointment online.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return {
+    metadataBase: new URL(siteUrl()),
+    title: { default: t("Ceylon Bellezza — Book salons across Sri Lanka"), template: "%s · Ceylon Bellezza" },
+    description: t("Discover salons, barbers and spas across Sri Lanka, compare services and prices, and book an appointment online."),
+  };
+}
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const { lang, messages } = await getLanguage();
   return (
-    <html lang="en" className={`${cormorant.variable} ${dmSans.variable} ${dmMono.variable}`}>
+    <html lang={lang} className={`${cormorant.variable} ${dmSans.variable} ${dmMono.variable}`}>
       <body className="min-h-screen bg-bg font-sans text-ink">
-        <ToastProvider>
-          {children}
-          <ChatWidget />
-        </ToastProvider>
+        <LanguageProvider lang={lang} messages={messages} offered={offeredLanguages()}>
+          <ToastProvider>
+            {children}
+            <ChatWidget />
+          </ToastProvider>
+        </LanguageProvider>
       </body>
     </html>
   );

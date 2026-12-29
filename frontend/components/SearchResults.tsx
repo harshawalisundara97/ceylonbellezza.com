@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { LocateFixed, SearchX } from "lucide-react";
 import { searchSalons } from "@/lib/api";
 import { SalonSearch } from "@/lib/types";
-import { categoryLabel } from "@/lib/salonMeta";
+import { SALONS_LABEL } from "@/lib/salonMeta";
 import { addDays, formatDate, fromIsoDate, toIsoDate } from "@/lib/salonTime";
 import SearchResultCard from "./SearchResultCard";
 import SearchFilters from "./SearchFilters";
@@ -15,6 +15,7 @@ import EmptyState from "@/components/ui/EmptyState";
 import ErrorState from "@/components/ui/ErrorState";
 import SearchInput from "@/components/ui/SearchInput";
 import Dropdown from "@/components/ui/Dropdown";
+import { useT } from "@/lib/i18n/client";
 
 const TYPING_PAUSE_MS = 350;
 /** Same as BOOKING_HORIZON_DAYS in backend/app/booking_rules.py. */
@@ -29,6 +30,7 @@ type Param = (typeof FILTERS)[number] | "sort" | "page";
  * The visitor's own location is the exception: it stays out of the address.
  */
 export default function SearchResults() {
+  const t = useT();
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -101,7 +103,7 @@ export default function SearchResults() {
 
   function nearMe() {
     setLocationProblem(null);
-    if (!navigator.geolocation) return setLocationProblem("Your browser can't share a location.");
+    if (!navigator.geolocation) return setLocationProblem(t("Your browser can't share a location."));
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
@@ -112,7 +114,7 @@ export default function SearchResults() {
       },
       () => {
         setLocating(false);
-        setLocationProblem("We couldn't get your location. Allow it in your browser, or choose a city instead.");
+        setLocationProblem(t("We couldn't get your location. Allow it in your browser, or choose a city instead."));
       },
       { timeout: 10_000, maximumAge: 600_000 }
     );
@@ -123,11 +125,11 @@ export default function SearchResults() {
   const clamp = (value: string, fallback: number) => Math.min(bounds.max, Math.max(bounds.min, Number(value) || fallback));
   const hasActiveFilters = FILTERS.some((name) => get(name)) || Boolean(typed);
   const today = new Date();
-  const title = [
-    category ? `${categoryLabel(category)} salons` : "Salons",
-    city ? `in ${city}` : "across Sri Lanka",
-    ...(day ? [`free on ${formatDate(fromIsoDate(day), { weekday: "long", day: "numeric", month: "long" })}`] : []),
-  ].join(" ");
+  const place = { salons: t(SALONS_LABEL[category] ?? "Salons"), city };
+  const free = { ...place, day: day && t.date(fromIsoDate(day), { weekday: "long", day: "numeric", month: "long" }) };
+  const title = day
+    ? t(city ? "{salons} in {city} free on {day}" : "{salons} across Sri Lanka free on {day}", free)
+    : t(city ? "{salons} in {city}" : "{salons} across Sri Lanka", place);
 
   function goTo(next: number) {
     change({ page: next > 1 ? String(next) : "" });
@@ -136,7 +138,7 @@ export default function SearchResults() {
 
   return (
     <div className="mx-auto max-w-6xl px-5 pb-20 pt-8 sm:px-8 sm:pt-12">
-      <p className="text-2xs font-semibold uppercase tracking-[0.18em] text-champagne-dark">Find a salon</p>
+      <p className="text-2xs font-semibold uppercase tracking-[0.18em] text-champagne-dark">{t("Find a salon")}</p>
       <h1 className="mt-2 font-serif text-[2.5rem] font-semibold leading-tight text-ink sm:text-[3rem]">{title}</h1>
 
       <div className="mt-8 grid grid-cols-1 items-start gap-8 lg:grid-cols-[290px_1fr]">
@@ -162,18 +164,18 @@ export default function SearchResults() {
         <div>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <SearchInput
-              label="Search by service or salon"
-              placeholder="Haircut, facial, a salon's name"
+              label={t("Search by service or salon")}
+              placeholder={t("Haircut, facial, a salon's name")}
               maxLength={100}
               value={typed}
               onChange={(value) => changeSoon({ service: value })}
               className="flex-1"
             />
             <Button variant="secondary" onClick={nearMe} loading={locating}>
-              <LocateFixed className="h-4 w-4" aria-hidden /> Near me
+              <LocateFixed className="h-4 w-4" aria-hidden /> {t("Near me")}
             </Button>
             <label className="flex items-center gap-2 text-sm text-taupe">
-              <span className="whitespace-nowrap">Sort by</span>
+              <span className="whitespace-nowrap">{t("Sort by")}</span>
               <Dropdown
                 value={sort}
                 onChange={(e) => {
@@ -183,11 +185,11 @@ export default function SearchResults() {
                 }}
                 className="w-40"
               >
-                {here && <option value="distance">Nearest</option>}
-                <option value="name">Name</option>
-                <option value="rating">Best rated</option>
-                <option value="price-asc">Lowest price</option>
-                <option value="price-desc">Highest price</option>
+                {here && <option value="distance">{t("Nearest")}</option>}
+                <option value="name">{t("Name")}</option>
+                <option value="rating">{t("Best rated")}</option>
+                <option value="price-asc">{t("Lowest price")}</option>
+                <option value="price-desc">{t("Highest price")}</option>
               </Dropdown>
             </label>
           </div>
@@ -204,15 +206,15 @@ export default function SearchResults() {
           ) : (
             <div aria-busy={loading} className={loading ? "opacity-60 transition-opacity" : "transition-opacity"}>
               <p ref={heading} className="mt-5 text-sm text-taupe" aria-live="polite">
-                {result.total} {result.total === 1 ? "salon" : "salons"} found
+                {t(result.total === 1 ? "{count} salon found" : "{count} salons found", { count: result.total })}
               </p>
               {result.total === 0 ? (
                 <EmptyState
                   className="mt-4"
                   icon={SearchX}
-                  title="No salons match your search"
-                  description={day ? "Try another day, or clear a filter." : "Try another word or city, or widen the price range."}
-                  action={hasActiveFilters ? <button type="button" onClick={clearAll} className="text-sm font-medium text-accent hover:underline">Clear all filters</button> : undefined}
+                  title={t("No salons match your search")}
+                  description={day ? t("Try another day, or clear a filter.") : t("Try another word or city, or widen the price range.")}
+                  action={hasActiveFilters ? <button type="button" onClick={clearAll} className="text-sm font-medium text-accent hover:underline">{t("Clear all filters")}</button> : undefined}
                 />
               ) : (
                 <div className="mt-4 flex flex-col gap-5">
@@ -222,10 +224,10 @@ export default function SearchResults() {
                 </div>
               )}
               {result.pages > 1 && (
-                <nav className="mt-8 flex items-center justify-center gap-4" aria-label="Pages of results">
-                  <Button variant="secondary" disabled={page <= 1} onClick={() => goTo(Math.min(page - 1, result.pages))}>Previous</Button>
-                  <span className="text-sm text-taupe">Page {result.page} of {result.pages}</span>
-                  <Button variant="secondary" disabled={page >= result.pages} onClick={() => goTo(page + 1)}>Next</Button>
+                <nav className="mt-8 flex items-center justify-center gap-4" aria-label={t("Pages of results")}>
+                  <Button variant="secondary" disabled={page <= 1} onClick={() => goTo(Math.min(page - 1, result.pages))}>{t("Previous")}</Button>
+                  <span className="text-sm text-taupe">{t("Page {page} of {pages}", { page: result.page, pages: result.pages })}</span>
+                  <Button variant="secondary" disabled={page >= result.pages} onClick={() => goTo(page + 1)}>{t("Next")}</Button>
                 </nav>
               )}
             </div>

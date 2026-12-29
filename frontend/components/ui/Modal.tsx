@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 import { modalOverlay, modalContent, usePrefersReducedMotion } from "@/lib/motion";
 import { cn } from "./cn";
+import { useT } from "@/lib/i18n/client";
 
 interface ModalProps {
   open: boolean;
@@ -20,6 +21,7 @@ interface ModalProps {
 const SIZE = { sm: "max-w-md", md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-4xl" };
 
 export default function Modal({ open, onClose, children, title, description, footer, size = "md" }: ModalProps) {
+  const t = useT();
   const contentRef = useRef<HTMLDivElement>(null);
   const reducedMotion = usePrefersReducedMotion();
   const titleId = useId();
@@ -113,7 +115,7 @@ export default function Modal({ open, onClose, children, title, description, foo
                   data-modal-close
                   onClick={onClose}
                   className="-mr-2 rounded-sm p-2 text-taupe transition-colors hover:bg-surface hover:text-ink"
-                  aria-label="Close"
+                  aria-label={t("Close")}
                 >
                   <X className="h-4 w-4" />
                 </button>

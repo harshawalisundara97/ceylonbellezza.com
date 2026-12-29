@@ -1,3 +1,4 @@
+import { msg } from "./i18n/core";
 import { apiErrorMessage } from "./apiError";
 import { BookingCreatePayload, ClientBooking, CreatedBooking, FreeTimes, LeadCreatePayload, Review, SalonDetail, SalonSearch } from "./types";
 
@@ -23,7 +24,7 @@ export async function searchSalons(query: SalonQuery): Promise<SalonSearch> {
   for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== "") params.set(key, String(value));
   const response = await fetch(`${API_URL}/search?${params}`, { cache: "no-store" });
   if (!response.ok) {
-    throw new Error(await apiErrorMessage(response, "We couldn't load salons right now. Check your connection and try again."));
+    throw new Error(await apiErrorMessage(response, msg("We couldn't load salons right now. Check your connection and try again.")));
   }
   return response.json();
 }
@@ -80,7 +81,7 @@ export async function createBooking(slug: string, payload: BookingCreatePayload)
   });
   if (!response.ok) {
     throw new BookingError(
-      await apiErrorMessage(response, "We couldn't send your booking. Please try again."),
+      await apiErrorMessage(response, msg("We couldn't send your booking. Please try again.")),
       response.status === 409
     );
   }
@@ -97,7 +98,7 @@ async function clientBookingFetch<T>(token: string, path: string, body?: unknown
   });
   if (!response.ok) {
     throw new BookingError(
-      await apiErrorMessage(response, "Something went wrong. Please try again."),
+      await apiErrorMessage(response, msg("Something went wrong. Please try again.")),
       response.status === 409,
       response.status === 404
     );
@@ -125,6 +126,6 @@ export async function createLead(payload: LeadCreatePayload): Promise<void> {
     body: JSON.stringify(payload),
   });
   if (!response.ok) {
-    throw new Error(await apiErrorMessage(response, "We couldn't send your details. Please try again."));
+    throw new Error(await apiErrorMessage(response, msg("We couldn't send your details. Please try again.")));
   }
 }

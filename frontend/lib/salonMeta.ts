@@ -1,9 +1,17 @@
 import type { SalonSummary, SalonDetail } from "./types";
+import { msg } from "./i18n/core";
 
 export const CATEGORY_LABEL: Record<string, string> = {
-  mens: "Men's",
-  womens: "Women's",
-  unisex: "Unisex",
+  mens: msg("Men's"),
+  womens: msg("Women's"),
+  unisex: msg("Unisex"),
+};
+
+/** Heading of a list of salons. */
+export const SALONS_LABEL: Record<string, string> = {
+  mens: msg("Men's salons"),
+  womens: msg("Women's salons"),
+  unisex: msg("Unisex salons"),
 };
 
 export function categoryLabel(category: string): string {

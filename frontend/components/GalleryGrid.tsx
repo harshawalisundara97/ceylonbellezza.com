@@ -1,10 +1,12 @@
 import { GalleryItem } from "@/lib/types";
 import SmartImage from "@/components/ui/SmartImage";
+import { getT } from "@/lib/i18n/server";
 
-export default function GalleryGrid({ items }: { items: GalleryItem[] }) {
+export default async function GalleryGrid({ items }: { items: GalleryItem[] }) {
+  const t = await getT();
   return (
     <section id="gallery" className="scroll-mt-32 border-t border-line/70 py-10">
-      <h2 className="font-serif text-[2.2rem] font-semibold leading-none text-ink">Gallery</h2>
+      <h2 className="font-serif text-[2.2rem] font-semibold leading-none text-ink">{t("Gallery")}</h2>
       <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {items.map((item, index) => (
           <figure key={item.id} className={index % 5 === 0 ? "col-span-2 row-span-2 sm:col-span-2" : ""}>

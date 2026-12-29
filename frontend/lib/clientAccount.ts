@@ -1,3 +1,4 @@
+import { msg } from "./i18n/core";
 import { apiErrorMessage } from "./apiError";
 import type { SalonSummary } from "./types";
 
@@ -35,10 +36,10 @@ async function call<T>(path: string, method = "GET", body?: unknown): Promise<T>
       cache: "no-store",
     });
   } catch {
-    throw new ClientApiError("Couldn't reach the server. Check your connection and try again.", false);
+    throw new ClientApiError(msg("Couldn't reach the server. Check your connection and try again."), false);
   }
   if (response.status === 401 && localStorage.getItem(TOKEN_KEY) === token) forgetClient();
-  if (!response.ok) throw new ClientApiError(await apiErrorMessage(response, "Something went wrong. Please try again."), response.status === 401);
+  if (!response.ok) throw new ClientApiError(await apiErrorMessage(response, msg("Something went wrong. Please try again.")), response.status === 401);
   return response.status === 204 ? (undefined as T) : response.json();
 }
 

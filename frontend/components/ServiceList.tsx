@@ -2,6 +2,7 @@ import { Clock3 } from "lucide-react";
 import { Service } from "@/lib/types";
 import { formatCurrency } from "@/lib/format";
 import BookServiceButton from "./BookServiceButton";
+import { getT } from "@/lib/i18n/server";
 
 function groupByCategory(services: Service[]): Record<string, Service[]> {
   return services.reduce<Record<string, Service[]>>((groups, service) => {
@@ -10,14 +11,15 @@ function groupByCategory(services: Service[]): Record<string, Service[]> {
   }, {});
 }
 
-export default function ServiceList({ services, bookable }: { services: Service[]; bookable: boolean }) {
+export default async function ServiceList({ services, bookable }: { services: Service[]; bookable: boolean }) {
+  const t = await getT();
   const grouped = groupByCategory(services);
 
   return (
     <section id="services" className="scroll-mt-32 py-10">
-      <h2 className="font-serif text-[2.2rem] font-semibold leading-none text-ink">Services &amp; prices</h2>
+      <h2 className="font-serif text-[2.2rem] font-semibold leading-none text-ink">{t("Services & prices")}</h2>
       {services.length === 0 ? (
-        <p className="mt-4 text-taupe">This salon hasn&rsquo;t listed its services yet.</p>
+        <p className="mt-4 text-taupe">{t("This salon hasn’t listed its services yet.")}</p>
       ) : (
         Object.entries(grouped).map(([category, items]) => (
           <div key={category} className="mt-7">
@@ -32,7 +34,7 @@ export default function ServiceList({ services, bookable }: { services: Service[
                     <p className="font-medium text-ink">{service.name}</p>
                     {service.description && <p className="mt-0.5 text-sm text-taupe">{service.description}</p>}
                     <p className="mt-1 inline-flex items-center gap-1 text-xs text-taupe">
-                      <Clock3 className="h-3 w-3" aria-hidden /> {service.duration_minutes} min
+                      <Clock3 className="h-3 w-3" aria-hidden /> {t("{count} min", { count: service.duration_minutes })}
                     </p>
                   </div>
                   <p className="font-serif text-xl font-semibold text-ink">{formatCurrency(service.price)}</p>

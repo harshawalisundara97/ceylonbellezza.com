@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useRef, useState, ReactNode } from "react";
 import { CheckCircle2, XCircle, Info, X } from "lucide-react";
+import { useT } from "@/lib/i18n/client";
 
 type ToastVariant = "success" | "error" | "info";
 
@@ -27,6 +28,7 @@ const ICON = { success: CheckCircle2, error: XCircle, info: Info };
 const ICON_TONE = { success: "text-success", error: "text-danger", info: "text-info" };
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const t = useT();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const counter = useRef(0);
 
@@ -62,7 +64,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => dismiss(toast.id)}
                 className="rounded-sm p-1 text-taupe hover:bg-surface hover:text-ink"
-                aria-label="Dismiss notification"
+                aria-label={t("Dismiss notification")}
               >
                 <X className="h-3.5 w-3.5" />
               </button>

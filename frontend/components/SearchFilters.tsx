@@ -3,11 +3,13 @@
 import Input from "@/components/ui/Input";
 import { formatCurrency } from "@/lib/format";
 import { cn } from "@/components/ui/cn";
+import { useT } from "@/lib/i18n/client";
+import { msg } from "@/lib/i18n/core";
 
 const CATEGORIES = [
-  { value: "womens", label: "Women's" },
-  { value: "mens", label: "Men's" },
-  { value: "unisex", label: "Unisex" },
+  { value: "womens", label: msg("Women's") },
+  { value: "mens", label: msg("Men's") },
+  { value: "unisex", label: msg("Unisex") },
 ];
 
 interface SearchFiltersProps {
@@ -50,25 +52,26 @@ export default function SearchFilters({
   onClearAll,
   hasActiveFilters,
 }: SearchFiltersProps) {
+  const t = useT();
   const span = Math.max(1, priceBounds.max - priceBounds.min);
   return (
     <div className="rounded-lg border border-line/80 bg-card p-5 shadow-xs lg:sticky lg:top-24">
       <div className="flex items-center justify-between">
-        <h2 className="font-serif text-xl font-semibold text-ink">Refine</h2>
+        <h2 className="font-serif text-xl font-semibold text-ink">{t("Refine")}</h2>
         {hasActiveFilters && (
           <button type="button" onClick={onClearAll} className="text-sm font-medium text-accent hover:underline">
-            Clear all
+            {t("Clear all")}
           </button>
         )}
       </div>
 
       <div className="mt-5 border-t border-hairline pt-5">
-        <label htmlFor="free-on" className="text-2xs font-semibold uppercase tracking-[0.14em] text-taupe">Free on</label>
+        <label htmlFor="free-on" className="text-2xs font-semibold uppercase tracking-[0.14em] text-taupe">{t("Free on")}</label>
         <Input id="free-on" type="date" className="mt-3" min={firstDay} max={lastDay} value={day} onChange={(e) => onDayChange(e.target.value)} />
       </div>
 
       <fieldset className="mt-5 border-t border-hairline pt-5">
-        <legend className="text-2xs font-semibold uppercase tracking-[0.14em] text-taupe">Salon for</legend>
+        <legend className="text-2xs font-semibold uppercase tracking-[0.14em] text-taupe">{t("Salon for")}</legend>
         <div className="mt-3 flex flex-wrap gap-2">
           {CATEGORIES.map((option) => (
             <button
@@ -78,7 +81,7 @@ export default function SearchFilters({
               onClick={() => onCategoryChange(category === option.value ? "" : option.value)}
               className={chip(category === option.value)}
             >
-              {option.label}
+              {t(option.label)}
             </button>
           ))}
         </div>
@@ -86,7 +89,7 @@ export default function SearchFilters({
 
       {cities.length > 0 && (
         <fieldset className="mt-5 border-t border-hairline pt-5">
-          <legend className="text-2xs font-semibold uppercase tracking-[0.14em] text-taupe">City</legend>
+          <legend className="text-2xs font-semibold uppercase tracking-[0.14em] text-taupe">{t("City")}</legend>
           <div className="mt-3 flex flex-wrap gap-2">
             {cities.map((c) => (
               <button key={c.name} type="button" aria-pressed={city.toLowerCase() === c.name.toLowerCase()} onClick={() => onCityChange(city.toLowerCase() === c.name.toLowerCase() ? "" : c.name)} className={chip(city.toLowerCase() === c.name.toLowerCase())}>
@@ -99,7 +102,7 @@ export default function SearchFilters({
 
       {priceBounds.max > priceBounds.min && (
         <fieldset className="mt-5 border-t border-hairline pt-5">
-          <legend className="text-2xs font-semibold uppercase tracking-[0.14em] text-taupe">Starting price</legend>
+          <legend className="text-2xs font-semibold uppercase tracking-[0.14em] text-taupe">{t("Starting price")}</legend>
           <div className="mt-3 flex items-center justify-between font-mono text-[13px] text-ink">
             <span>{formatCurrency(priceRange.min)}</span>
             <span>{formatCurrency(priceRange.max)}</span>
@@ -112,26 +115,26 @@ export default function SearchFilters({
           </div>
           <div className="mt-3 flex flex-col gap-2">
             <label className="flex items-center gap-3 text-xs text-taupe">
-              <span className="w-8">Min</span>
+              <span className="w-8">{t("Min")}</span>
               <input
                 type="range"
                 min={priceBounds.min}
                 max={priceBounds.max}
                 value={priceRange.min}
                 onChange={(event) => onPriceRangeChange({ min: Math.min(Number(event.target.value), priceRange.max), max: priceRange.max })}
-                aria-label="Minimum starting price"
+                aria-label={t("Minimum starting price")}
                 className="w-full accent-accent"
               />
             </label>
             <label className="flex items-center gap-3 text-xs text-taupe">
-              <span className="w-8">Max</span>
+              <span className="w-8">{t("Max")}</span>
               <input
                 type="range"
                 min={priceBounds.min}
                 max={priceBounds.max}
                 value={priceRange.max}
                 onChange={(event) => onPriceRangeChange({ min: priceRange.min, max: Math.max(Number(event.target.value), priceRange.min) })}
-                aria-label="Maximum starting price"
+                aria-label={t("Maximum starting price")}
                 className="w-full accent-accent"
               />
             </label>

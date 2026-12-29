@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { MessageSquareQuote, Building2, History, Inbox, KeyRound } from "lucide-react";
 import { getToken, clearToken } from "@/lib/platformAuth";
 import AppShell, { NavGroup } from "@/components/admin/AppShell";
+import { LanguageProvider } from "@/lib/i18n/client";
 
 const NAV: NavGroup[] = [
   {
@@ -28,7 +29,7 @@ function PlatformIdentity() {
   );
 }
 
-export default function PlatformLayout({ children }: { children: React.ReactNode }) {
+function PlatformPages({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [checked, setChecked] = useState(false);
@@ -62,5 +63,16 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
     <AppShell consoleLabel="Platform console" groups={NAV} identity={<PlatformIdentity />} onLogout={handleLogout}>
       {children}
     </AppShell>
+  );
+}
+
+/** The consoles are in English, whatever language a visitor chose on the public site. */
+export default function PlatformLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <LanguageProvider lang="en">
+      <div lang="en" className="contents">
+        <PlatformPages>{children}</PlatformPages>
+      </div>
+    </LanguageProvider>
   );
 }

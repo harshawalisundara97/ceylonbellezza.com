@@ -26,6 +26,7 @@ import AppShell, { NavGroup } from "@/components/admin/AppShell";
 import { AdminSalonProvider, useAdminSalon } from "@/components/admin/AdminSalonContext";
 import type { SalonRole } from "@/lib/adminData";
 import { buttonClasses } from "@/components/ui/Button";
+import { LanguageProvider } from "@/lib/i18n/client";
 
 const NAV: NavGroup[] = [
   { items: [{ href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true }] },
@@ -111,7 +112,7 @@ function Console({ children, onLogout }: { children: React.ReactNode; onLogout: 
   );
 }
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
+function AdminPages({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [checked, setChecked] = useState(false);
@@ -145,5 +146,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     <AdminSalonProvider>
       <Console onLogout={handleLogout}>{children}</Console>
     </AdminSalonProvider>
+  );
+}
+
+/** The consoles are in English, whatever language a visitor chose on the public site. */
+export default function AdminLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <LanguageProvider lang="en">
+      <div lang="en" className="contents">
+        <AdminPages>{children}</AdminPages>
+      </div>
+    </LanguageProvider>
   );
 }

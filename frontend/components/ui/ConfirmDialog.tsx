@@ -4,6 +4,7 @@ import { ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import Modal from "./Modal";
 import Button from "./Button";
+import { useT } from "@/lib/i18n/client";
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -22,12 +23,13 @@ export default function ConfirmDialog({
   title,
   description,
   confirmLabel,
-  cancelLabel = "Keep it",
+  cancelLabel,
   tone = "danger",
   loading = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const t = useT();
   return (
     <Modal open={open} onClose={onCancel} size="sm">
       <div className="flex gap-4">
@@ -47,7 +49,7 @@ export default function ConfirmDialog({
       </div>
       <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button variant="secondary" onClick={onCancel} disabled={loading}>
-          {cancelLabel}
+          {cancelLabel ?? t("Keep it")}
         </Button>
         <Button variant={tone === "danger" ? "danger" : "primary"} onClick={onConfirm} loading={loading}>
           {confirmLabel}

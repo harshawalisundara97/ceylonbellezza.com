@@ -1,3 +1,4 @@
+import { msg } from "./i18n/core";
 import { apiErrorMessage } from "./apiError";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -15,9 +16,9 @@ async function post<T>(path: string, body: unknown): Promise<T> {
       body: JSON.stringify(body),
     });
   } catch {
-    throw new Error("Couldn't reach the server. Check your connection and try again.");
+    throw new Error(msg("Couldn't reach the server. Check your connection and try again."));
   }
-  if (!response.ok) throw new Error(await apiErrorMessage(response, "Something went wrong. Please try again."));
+  if (!response.ok) throw new Error(await apiErrorMessage(response, msg("Something went wrong. Please try again.")));
   return response.json();
 }
 

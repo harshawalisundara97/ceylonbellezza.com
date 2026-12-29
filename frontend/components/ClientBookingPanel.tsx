@@ -8,7 +8,6 @@ import {
 } from "@/lib/api";
 import { ClientBooking } from "@/lib/types";
 import { formatCurrency } from "@/lib/format";
-import { formatWhen } from "@/lib/salonTime";
 import Button from "@/components/ui/Button";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import EmptyState from "@/components/ui/EmptyState";
@@ -19,26 +18,30 @@ import { useToast } from "@/components/ui/Toast";
 import Stars from "@/components/ui/Stars";
 import ReviewForm from "./ReviewForm";
 import TimePicker from "./TimePicker";
+import { useT } from "@/lib/i18n/client";
+import { msg, type Translate } from "@/lib/i18n/core";
 
-function explain(booking: ClientBooking): string {
+function explain(booking: ClientBooking, t: Translate): string {
+  const values = { salon: booking.salon_name };
   switch (booking.status) {
     case "pending":
       return booking.can_cancel
-        ? `${booking.salon_name} still has to confirm this time.`
-        : `${booking.salon_name} never confirmed this time, and it has now passed.`;
+        ? t("{salon} still has to confirm this time.", values)
+        : t("{salon} never confirmed this time, and it has now passed.", values);
     case "confirmed":
-      return booking.can_cancel ? `${booking.salon_name} is expecting you.` : "This appointment has started or is over.";
+      return booking.can_cancel ? t("{salon} is expecting you.", values) : t("This appointment has started or is over.");
     case "completed":
-      return "This visit is complete.";
+      return t("This visit is complete.");
     case "no_show":
-      return `${booking.salon_name} marked this appointment as missed.`;
+      return t("{salon} marked this appointment as missed.", values);
     case "cancelled":
-      return "This appointment is cancelled.";
+      return t("This appointment is cancelled.");
   }
 }
 
 /** A client's own booking, opened with the code after the # in their private link. */
 export default function ClientBookingPanel() {
+  const t = useT();
   const { showToast } = useToast();
   const [token, setToken] = useState<string | null>(null);
   const [booking, setBooking] = useState<ClientBooking | null>(null);
@@ -73,7 +76,7 @@ export default function ClientBookingPanel() {
         setFailure(
           err instanceof BookingError
             ? { message: err.message, notFound: err.notFound }
-            : { message: "We couldn't reach the server. Check your connection and try again.", notFound: false }
+            : { message: msg("We couldn't reach the server. Check your connection and try again."), notFound: false }
         );
       });
     return () => {
@@ -91,7 +94,7 @@ export default function ClientBookingPanel() {
       setNewTime("");
       showToast(done, "success");
     } catch (err) {
-      showToast(err instanceof BookingError ? err.message : "We couldn't reach the server. Please try again.", "error");
+      showToast(err instanceof BookingError ? t(err.message) : t("We couldn't reach the server. Please try again."), "error");
       if (err instanceof BookingError && err.taken) {
         // The time has gone, or the salon changed the booking: show what is true now.
         setNewTime("");
@@ -107,12 +110,12 @@ export default function ClientBookingPanel() {
   if (token === "" || failure?.notFound) {
     return (
       <>
-        <h1 className="sr-only">Your booking</h1>
+        <h1 className="sr-only">{t("Your booking")}</h1>
         <EmptyState
           icon={CalendarX2}
-          title="We can't find this booking"
-          description="Open the full link from your booking email or confirmation page. If it still doesn't work, please call the salon."
-          action={<Link href="/search" className="text-sm font-medium text-accent underline underline-offset-4">Find a salon</Link>}
+          title={t("We can't find this booking")}
+          description={t("Open the full link from your booking email or confirmation page. If it still doesn't work, please call the salon.")}
+          action={<Link href="/search" className="text-sm font-medium text-accent underline underline-offset-4">{t("Find a salon")}</Link>}
         />
       </>
     );
@@ -133,7 +136,7 @@ export default function ClientBookingPanel() {
   if (!booking) {
     return (
       <div role="status">
-        <span className="sr-only">Loading your booking</span>
+        <span className="sr-only">{t("Loading your booking")}</span>
         <Skeleton className="h-10 w-64 rounded-sm" />
         <Skeleton className="mt-6 h-72 rounded-xl" />
       </div>
@@ -141,21 +144,21 @@ export default function ClientBookingPanel() {
   }
 
   const rows = [
-    { label: "When", value: `${formatWhen(booking.scheduled_at)} (Sri Lankan time)` },
-    { label: "Service", value: `${booking.service_name} · ${booking.duration_minutes} min` },
-    ...(booking.staff_name ? [{ label: "With", value: booking.staff_name }] : []),
-    { label: "Where", value: booking.salon_address },
-    { label: "Pay at the salon", value: formatCurrency(booking.price) },
-    { label: "Reference", value: booking.reference },
+    { label: t("When"), value: t("{when} (Sri Lankan time)", { when: t.when(booking.scheduled_at) }) },
+    { label: t("Service"), value: `${booking.service_name} · ${t("{count} min", { count: booking.duration_minutes })}` },
+    ...(booking.staff_name ? [{ label: t("With"), value: booking.staff_name }] : []),
+    { label: t("Where"), value: booking.salon_address },
+    { label: t("Pay at the salon"), value: formatCurrency(booking.price) },
+    { label: t("Reference"), value: booking.reference },
   ];
 
   return (
     <>
-      <p className="text-2xs font-semibold uppercase tracking-[0.18em] text-champagne-dark">Your booking</p>
+      <p className="text-2xs font-semibold uppercase tracking-[0.18em] text-champagne-dark">{t("Your booking")}</p>
       <h1 className="mt-2 font-serif text-[2.4rem] font-semibold leading-none text-ink">{booking.salon_name}</h1>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <StatusBadge status={booking.status} />
-        <p className="text-sm text-taupe">{explain(booking)}</p>
+        <p className="text-sm text-taupe">{explain(booking, t)}</p>
       </div>
 
       <div className="mt-6 overflow-hidden rounded-xl border border-line/80 bg-card shadow-sm">
@@ -170,29 +173,29 @@ export default function ClientBookingPanel() {
 
         {moving && booking.can_move && (
           <div className="border-t border-line/80 p-5 sm:p-7">
-            <h2 className="font-serif text-2xl font-semibold text-ink">Pick a new time</h2>
+            <h2 className="font-serif text-2xl font-semibold text-ink">{t("Pick a new time")}</h2>
             <TimePicker key={reloadTimes} loadTimes={loadTimes} value={newTime} onChange={setNewTime} />
-            <p className="mt-4 text-sm text-taupe">You keep your current time until you press the button below. The salon then has to confirm the new one.</p>
+            <p className="mt-4 text-sm text-taupe">{t("You keep your current time until you press the button below. The salon then has to confirm the new one.")}</p>
             <div className="mt-4 flex flex-wrap gap-3">
               <Button
                 loading={busy}
                 disabled={!newTime}
-                onClick={() => token && change(() => moveClientBooking(token, newTime), "Your booking has moved")}
+                onClick={() => token && change(() => moveClientBooking(token, newTime), t("Your booking has moved"))}
               >
-                {newTime ? `Move to ${formatWhen(newTime)}` : "Choose a time"}
+                {newTime ? t("Move to {when}", { when: t.when(newTime) }) : t("Choose a time")}
               </Button>
-              <Button variant="ghost" disabled={busy} onClick={() => { setMoving(false); setNewTime(""); }}>Keep current time</Button>
+              <Button variant="ghost" disabled={busy} onClick={() => { setMoving(false); setNewTime(""); }}>{t("Keep current time")}</Button>
             </div>
           </div>
         )}
 
         {!moving && (booking.can_cancel || booking.salon_slug) && (
           <div className="flex flex-wrap gap-3 border-t border-line/80 bg-surface/60 p-5 sm:px-7">
-            {booking.can_move && <Button onClick={() => setMoving(true)}>Move to another time</Button>}
-            {booking.can_cancel && <Button variant="danger-ghost" onClick={() => setConfirmingCancel(true)}>Cancel booking</Button>}
+            {booking.can_move && <Button onClick={() => setMoving(true)}>{t("Move to another time")}</Button>}
+            {booking.can_cancel && <Button variant="danger-ghost" onClick={() => setConfirmingCancel(true)}>{t("Cancel booking")}</Button>}
             {!booking.can_cancel && booking.salon_slug && (
               <Link href={`/salons/${booking.salon_slug}#book`} className="inline-flex h-10 items-center text-sm font-medium text-accent underline underline-offset-4">
-                Book again
+                {t("Book again")}
               </Link>
             )}
           </div>
@@ -203,12 +206,12 @@ export default function ClientBookingPanel() {
         <ReviewForm
           salonName={booking.salon_name}
           busy={busy}
-          onSend={(rating, comment) => token && change(() => reviewClientBooking(token, rating, comment), "Thank you for your review")}
+          onSend={(rating, comment) => token && change(() => reviewClientBooking(token, rating, comment), t("Thank you for your review"))}
         />
       )}
       {booking.review && (
         <div className="mt-6 rounded-xl border border-line/80 bg-card p-5 shadow-sm sm:p-7">
-          <h2 className="font-serif text-2xl font-semibold text-ink">Your review</h2>
+          <h2 className="font-serif text-2xl font-semibold text-ink">{t("Your review")}</h2>
           <Stars rating={booking.review.rating} className="mt-3" />
           {booking.review.comment && <p className="mt-2 whitespace-pre-line break-words text-[15px] text-ink">{booking.review.comment}</p>}
         </div>
@@ -216,11 +219,14 @@ export default function ClientBookingPanel() {
 
       <ConfirmDialog
         open={confirmingCancel}
-        title="Cancel this booking?"
-        description={`${booking.service_name} on ${formatWhen(booking.scheduled_at)}. The salon will be told and the time will be free for others.`}
-        confirmLabel="Cancel booking"
+        title={t("Cancel this booking?")}
+        description={t("{service} on {when}. The salon will be told and the time will be free for others.", {
+          service: booking.service_name,
+          when: t.when(booking.scheduled_at),
+        })}
+        confirmLabel={t("Cancel booking")}
         loading={busy}
-        onConfirm={() => token && change(() => cancelClientBooking(token), "Your booking is cancelled")}
+        onConfirm={() => token && change(() => cancelClientBooking(token), t("Your booking is cancelled"))}
         onCancel={() => setConfirmingCancel(false)}
       />
     </>

@@ -121,15 +121,15 @@ The gaps in that older numbering (such as CBZ-SEC-003 to 008) come from a list t
 
 | ID | Task | Priority | Category | Depends on | Acceptance criteria | Tests | Status | Commit |
 |---|---|---|---|---|---|---|---|---|
-| CBZ-060 | **Owner reports**: revenue, services, stylists, no-shows, with export | High | Reports | CBZ-002, CBZ-039 | Calculated by the API in Sri Lankan days | Known data set | Completed | see log |
+| CBZ-060 | **Owner reports**: revenue, services, stylists, no-shows, with export | High | Reports | CBZ-002, CBZ-039 | Calculated by the API in Sri Lankan days | Known data set | Completed | b91c483 |
 | CBZ-061 | **Operator reports**: active salons, bookings, growth | Medium | Reports | CBZ-060 | Totals only, no client details | Known data set | Pending | |
-| CBZ-062 | **Server-side paging** for bookings and clients. The console loads whole ranges and calculates in the browser | Medium | Performance | CBZ-056 | Stays quick with 10,000 bookings | Timed test | Completed | see log |
+| CBZ-062 | **Server-side paging** for bookings and clients. The console loads whole ranges and calculates in the browser | Medium | Performance | CBZ-056 | Stays quick with 10,000 bookings | Timed test | Completed | b91c483 |
 
 ## Phase 9: Sinhala, Tamil and English
 
 | ID | Task | Priority | Category | Depends on | Acceptance criteria | Tests | Status | Commit |
 |---|---|---|---|---|---|---|---|---|
-| CBZ-063 | **Language support in the site** and a language switch | High | Languages | CBZ-008 | Text comes from language files; missing keys fail the tests | Key parity | Pending | |
+| CBZ-063 | **Language support in the site** and a language switch | High | Languages | CBZ-008 | Text comes from language files; missing keys fail the tests | Key parity | Completed | see log |
 | CBZ-064 | **Sinhala and Tamil text** for public pages and emails | High | Languages | CBZ-013, CBZ-063 | Reviewed by fluent speakers | Reviewer sign-off | Blocked: needs reviewers | |
 
 ## Phase 10: SaaS subscriptions and scaling

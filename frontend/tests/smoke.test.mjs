@@ -44,7 +44,8 @@ const api = createServer((request, response) => {
   response.writeHead(body ? 200 : 404, { "Content-Type": "application/json" });
   response.end(JSON.stringify(body ?? { detail: "Salon not found" }));
 });
-let site;
+const sites = [];
+let apiPort;
 let base;
 
 async function listen(server) {
@@ -57,27 +58,32 @@ async function get(path) {
   return { status: response.status, html: await response.text() };
 }
 
-before(async () => {
-  const apiPort = await listen(api);
+/** Starts the built site on a free port and answers with its address once it responds. */
+async function start(apiPort, env = {}) {
   const probe = createServer();
-  const sitePort = await listen(probe);
+  const port = await listen(probe);
   await new Promise((resolve) => probe.close(resolve));
 
-  base = `http://${HOST}:${sitePort}`;
-  site = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", HOST, "-p", String(sitePort)], {
-    env: { ...process.env, NEXT_PUBLIC_API_URL: `http://${HOST}:${apiPort}` },
+  const child = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", HOST, "-p", String(port)], {
+    env: { ...process.env, NEXT_PUBLIC_API_URL: `http://${HOST}:${apiPort}`, ...env },
     stdio: ["ignore", "ignore", "inherit"],
   });
-  for (let attempt = 0; attempt < 120 && site.exitCode === null; attempt++) {
-    const ready = await fetch(`${base}/join`).then(() => true, () => false);
-    if (ready) return;
+  sites.push(child);
+  for (let attempt = 0; attempt < 120 && child.exitCode === null; attempt++) {
+    const ready = await fetch(`http://${HOST}:${port}/join`).then(() => true, () => false);
+    if (ready) return `http://${HOST}:${port}`;
     await sleep(500);
   }
   throw new Error("The site did not start. Run `npm run build` first.");
+}
+
+before(async () => {
+  apiPort = await listen(api);
+  base = await start(apiPort);
 });
 
 after(() => {
-  site?.kill();
+  for (const site of sites) site.kill();
   api.close();
 });
 
@@ -151,4 +157,14 @@ test("text written by a salon cannot break out of the structured data", async ()
   } finally {
     SALON.name = name;
   }
+});
+
+test("a language is offered only once it is reviewed", async () => {
+  const inSinhala = (site) => fetch(`${site}/salons/test-salon`, { headers: { Cookie: "language=si" } }).then((response) => response.text());
+  const live = await inSinhala(base);
+  assert.match(live, /<html lang="en"/);
+  assert.doesNotMatch(live, /සිංහල/);
+  const draft = await inSinhala(await start(apiPort, { DRAFT_LANGUAGES: "1" }));
+  assert.match(draft, /<html lang="si"/);
+  assert.match(draft, /<option[^>]*>සිංහල/);
 });

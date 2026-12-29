@@ -13,13 +13,20 @@ import AboutContact from "@/components/AboutContact";
 import BookingForm from "@/components/BookingForm";
 import SalonRightRail from "@/components/SalonRightRail";
 import Reveal from "@/components/ui/Reveal";
+import { getT } from "@/lib/i18n/server";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const t = await getT();
   const { slug } = await params;
   const salon = await getSalonBySlug(slug).catch(() => null);
-  if (!salon) return { title: "Salon not found" };
+  if (!salon) return { title: t("Salon not found") };
   const title = `${salon.name}, ${salon.city}`;
-  const description = `${categoryLabel(salon.category)} salon in ${salon.city}. See services, prices and the team${salon.takes_online_bookings ? ", and book online" : ""}.`;
+  const description = t(
+    salon.takes_online_bookings
+      ? "{kind} salon in {city}. See services, prices and the team, and book online."
+      : "{kind} salon in {city}. See services, prices and the team.",
+    { kind: t(categoryLabel(salon.category)), city: salon.city }
+  );
   const cover = salonCover(salon);
   return {
     title,

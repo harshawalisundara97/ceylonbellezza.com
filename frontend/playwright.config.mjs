@@ -10,6 +10,7 @@ export default defineConfig({
   use: { baseURL: "http://localhost:3000", trace: "retain-on-failure" },
   webServer: [
     { command: "python -m uvicorn app.main:app --port 8000", cwd: "../backend", url: "http://localhost:8000/health", timeout: 30_000 },
-    { command: "npm start", url: "http://localhost:3000/admin/login", timeout: 30_000 },
+    // The draft languages, so that the switch can be tried before a translation is reviewed.
+    { command: "npm start", env: { DRAFT_LANGUAGES: "1" }, url: "http://localhost:3000/admin/login", timeout: 30_000 },
   ],
 });

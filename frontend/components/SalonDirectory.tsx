@@ -7,24 +7,26 @@ import { SalonSummary } from "@/lib/types";
 import { staggerContainer } from "@/lib/motion";
 import EmptyState from "@/components/ui/EmptyState";
 import SalonCard from "./SalonCard";
+import { useT } from "@/lib/i18n/client";
 
 export default function SalonDirectory({ salons, total }: { salons: SalonSummary[]; total: number }) {
+  const t = useT();
   return (
     <section className="mx-auto max-w-6xl px-5 py-14 sm:px-8 sm:py-20" aria-labelledby="salons-heading">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-2xs font-semibold uppercase tracking-[0.18em] text-champagne-dark">Book today</p>
-          <h2 id="salons-heading" className="mt-2 font-serif text-[2.5rem] font-semibold leading-none text-ink">Salons on Ceylon Bellezza</h2>
+          <p className="text-2xs font-semibold uppercase tracking-[0.18em] text-champagne-dark">{t("Book today")}</p>
+          <h2 id="salons-heading" className="mt-2 font-serif text-[2.5rem] font-semibold leading-none text-ink">{t("Salons on Ceylon Bellezza")}</h2>
         </div>
         {total > salons.length && (
           <Link href="/search" className="inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:underline">
-            See all {total} salons <ArrowRight className="h-4 w-4" aria-hidden />
+            {t("See all {count} salons", { count: total })} <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
         )}
       </div>
 
       {salons.length === 0 ? (
-        <EmptyState className="mt-8" title="No salons listed yet" description="Salons are joining soon. Own a salon? List it with us." action={<Link href="/join" className="text-sm font-medium text-accent hover:underline">List your salon</Link>} />
+        <EmptyState className="mt-8" title={t("No salons listed yet")} description={t("Salons are joining soon. Own a salon? List it with us.")} action={<Link href="/join" className="text-sm font-medium text-accent hover:underline">{t("List your salon")}</Link>} />
       ) : (
         <motion.div
           initial="hidden"
