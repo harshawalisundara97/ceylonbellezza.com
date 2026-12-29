@@ -13,7 +13,7 @@ Choose a quiet hour. Bookings cannot be saved between steps 3 and 4.
 1. **Check the code.** The newest commit on `main` has a green CI run. `git status` is clean.
 2. **Back up** (see below) and check the backup opens.
 3. **Update the database.** From `backend/`: `alembic current`, then `alembic upgrade head`, then `alembic current`
-   again. It must show the newest revision. If it fails, nothing of the failed step is kept: stop and fix it first.
+   again. It must show the newest revision. The steps run as one: if any fails, the database stays exactly as it was. Stop and fix it first.
 4. **Deploy the API** straight after: `vercel --prod` for the API project. New settings are listed below.
 5. **Check the API:** `/health` answers `{"status":"ok"}`, `/salons` lists salons.
 6. **Deploy the site:** `vercel --prod` for the site project. `NEXT_PUBLIC_API_URL` is fixed at build time.
@@ -24,6 +24,7 @@ Choose a quiet hour. Bookings cannot be saved between steps 3 and 4.
 ### First release after commit 291965f
 
 - Every migration after `7e0680c5dc8b` runs (`a1c4e7b20001` onwards).
+- Between steps 3 and 4 the old API shows salons as usual, but answers every new booking with "already booked at that time".
 - Everyone must sign in again.
 - Salons without opening hours or stylists' working hours stop taking online bookings until they add them.
 - Set in the API project: `EMAIL_FROM` and `ALERT_EMAIL` (both optional), and check `FRONTEND_URL` is the live site's
@@ -51,7 +52,8 @@ not known.
 earlier cannot save bookings on the new database, so for that first release go forward with a fix, or do both steps:
 
 1. From `backend/` with the new code: `alembic downgrade 7e0680c5dc8b`. Bookings stay. What the new columns and tables
-   held is lost: end times, agreed prices, references, opening hours, which stylist does what, and the activity log.
+   held is lost: end times, agreed prices, references, opening hours, which stylist does what, the activity log, sales,
+   client records, reviews, and manager and stylist sign-ins. A cancelled booking whose time was booked again loses its stylist.
 2. Promote the previous API deployment.
 
 ## Restore the database
@@ -81,3 +83,4 @@ for it. Logs name the route and the place in the code, never what a person typed
 | Date | What | Result |
 |---|---|---|
 | 29 December 2026 | On a local copy of the live structure with made-up bookings: backup, all six migrations, restore into a new database, downgrade | Every booking kept in each step. Not yet done on the live database or on Vercel |
+| 29 December 2026 | On a scratch copy built by the live API version (commit 291965f): its demo salons and 20,847 made-up bookings, with overlaps, mixed-case emails, Sinhala and Tamil names, a suspended and an empty salon. Backup, all 17 migrations, restore, upgrade of the restored copy, undo, and a failure on purpose part-way | Passed. Every original value was identical after each step, and the upgrade took under 3 seconds on a Mac. Both API versions gave the same answers to what the live site reads. Undo first failed where a cancelled time was booked again: fixed and tested. Not yet done on the live database or on Vercel |

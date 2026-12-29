@@ -33,7 +33,16 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    # Fails if a cancelled slot has been booked again: the old rule cannot hold that data.
+    # The old rule allows one booking for each stylist and time, cancelled ones included. Where a cancelled time was
+    # booked again, the cancelled booking loses its stylist so that every booking can stay.
+    op.execute("""
+        UPDATE bookings SET staff_id = NULL
+        WHERE status = 'cancelled' AND EXISTS (
+            SELECT 1 FROM bookings other
+            WHERE other.staff_id = bookings.staff_id AND other.scheduled_at = bookings.scheduled_at
+            AND other.id <> bookings.id AND (other.status <> 'cancelled' OR other.id < bookings.id)
+        )
+    """)
     op.create_unique_constraint('uq_booking_staff_slot', 'bookings', ['staff_id', 'scheduled_at'])
     op.drop_index('uq_booking_active_staff_slot', table_name='bookings')
     op.drop_column('bookings', 'ends_at')

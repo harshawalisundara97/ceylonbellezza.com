@@ -10,7 +10,7 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 | Last completed task | CBZ-059: Promotions and packages |
 | Completed | 54 of 69 |
 | Remaining | 15 (13 blocked; CBZ-011 waits for CBZ-031, CBZ-066 for CBZ-054 and CBZ-065) |
-| Latest tests | 717 backend, 17 site and 17 browser tests pass, with lint, types and build (29 December 2026) |
+| Latest tests | 718 backend tests pass; 17 site and 17 browser tests, lint, types and build passed on commit 4a4a7ff (29 December 2026). All 17 database updates are rehearsed: see RELEASE.md |
 | Latest commit | `git log -1` |
 | Next task | None can start without the owner. First: approve a release (CBZ-033), then CBZ-031 and CBZ-032 |
 

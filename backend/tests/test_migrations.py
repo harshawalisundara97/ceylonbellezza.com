@@ -89,3 +89,22 @@ def test_downgrade_keeps_bookings(alembic_config, old_data):
     command.downgrade(alembic_config, BEFORE)
 
     assert len(_run("SELECT id FROM bookings")) == 2
+
+
+def test_downgrade_when_a_cancelled_time_was_booked_again(alembic_config, old_data):
+    """The old rule counted cancelled bookings too, so only the active one keeps the stylist."""
+    command.upgrade(alembic_config, "head")
+    copy = (
+        "INSERT INTO bookings (id, salon_id, service_id, staff_id, customer_name, customer_phone, customer_email, gender, "
+        "scheduled_at, ends_at, status, price, reference) SELECT gen_random_uuid(), salon_id, service_id, staff_id, :name, '1', '', gender, "
+        "scheduled_at, ends_at, 'cancelled', price, :name FROM bookings WHERE scheduled_at = :at AND status = 'pending'"
+    )
+    _run(copy, name="first", at=old_data)
+    _run(copy, name="second", at=old_data)
+    _run(copy, name="alone", at=old_data + timedelta(minutes=15))
+    _run("DELETE FROM bookings WHERE scheduled_at = :at AND status = 'pending'", at=old_data + timedelta(minutes=15))
+
+    command.downgrade(alembic_config, BEFORE)
+
+    rows = {row["customer_name"]: row["staff_id"] is not None for row in _run("SELECT customer_name, staff_id FROM bookings")}
+    assert rows == {"A": True, "first": False, "second": False, "alone": True}
