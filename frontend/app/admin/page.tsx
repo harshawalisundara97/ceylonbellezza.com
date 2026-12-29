@@ -162,7 +162,7 @@ export default function AdminDashboardPage() {
       {/* Greeting */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-2xs font-semibold uppercase tracking-[0.16em] text-champagne">{dateLine}</p>
+          <p className="text-2xs font-semibold uppercase tracking-[0.16em] text-champagne-dark">{dateLine}</p>
           <h1 className="mt-1.5 font-serif text-[2.25rem] font-semibold leading-tight text-ink sm:text-[2.6rem]">
             {greeting(now)}
             {salon ? <span className="italic text-accent">, {salon.name}</span> : null}

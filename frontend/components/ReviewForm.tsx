@@ -25,7 +25,7 @@ export default function ReviewForm({ salonName, busy, onSend }: { salonName: str
         <legend className="text-[13px] font-medium text-ink">Your rating</legend>
         <div className="mt-2 flex items-center gap-1">
           {WORDS.map((word, i) => (
-            <label key={word} className="relative cursor-pointer rounded-sm p-1 text-champagne focus-within:ring-2 focus-within:ring-accent">
+            <label key={word} className="relative cursor-pointer rounded-sm p-1 text-champagne-dark focus-within:ring-2 focus-within:ring-accent">
               <input type="radio" name="rating" required value={i + 1} checked={rating === i + 1} onChange={() => setRating(i + 1)} className="absolute inset-0 cursor-pointer opacity-0" />
               <Star className={cn("h-7 w-7", i < rating ? "fill-current" : "opacity-50")} aria-hidden />
               <span className="sr-only">{i + 1} out of 5, {word}</span>

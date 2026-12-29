@@ -38,7 +38,7 @@ export default function SearchBarCard({ cities, className }: SearchBarCardProps)
       )}
     >
       <label className="group flex items-center gap-3 rounded-lg px-4 py-2 transition-colors focus-within:bg-surface/70 hover:bg-surface/50">
-        <Search className="h-[18px] w-[18px] shrink-0 text-champagne" aria-hidden />
+        <Search className="h-[18px] w-[18px] shrink-0 text-champagne-dark" aria-hidden />
         <span className="min-w-0 flex-1">
           <span className="block text-2xs font-semibold uppercase tracking-[0.14em] text-taupe">Service or salon</span>
           <input
@@ -47,12 +47,12 @@ export default function SearchBarCard({ cities, className }: SearchBarCardProps)
             value={service}
             onChange={(event) => setService(event.target.value)}
             placeholder="Haircut, facial, a salon's name"
-            className="h-7 w-full bg-transparent text-[15px] text-ink placeholder:text-taupe/70 focus:outline-none"
+            className="h-7 w-full bg-transparent text-[15px] text-ink placeholder:text-taupe focus:outline-none"
           />
         </span>
       </label>
       <label className="relative flex items-center gap-3 rounded-lg px-4 py-2 transition-colors focus-within:bg-surface/70 hover:bg-surface/50 md:border-l md:border-hairline">
-        <MapPin className="h-[18px] w-[18px] shrink-0 text-champagne" aria-hidden />
+        <MapPin className="h-[18px] w-[18px] shrink-0 text-champagne-dark" aria-hidden />
         <span className="min-w-0 flex-1">
           <span className="block text-2xs font-semibold uppercase tracking-[0.14em] text-taupe">City</span>
           <select value={location} onChange={(e) => setLocation(e.target.value)} className={cn(selectClass, "h-7")} aria-label="City">
@@ -65,7 +65,7 @@ export default function SearchBarCard({ cities, className }: SearchBarCardProps)
         <ChevronDown className="pointer-events-none absolute right-4 h-4 w-4 text-taupe" aria-hidden />
       </label>
       <label className="relative flex items-center gap-3 rounded-lg px-4 py-2 transition-colors focus-within:bg-surface/70 hover:bg-surface/50 md:border-l md:border-hairline">
-        <Sparkles className="h-[18px] w-[18px] shrink-0 text-champagne" aria-hidden />
+        <Sparkles className="h-[18px] w-[18px] shrink-0 text-champagne-dark" aria-hidden />
         <span className="min-w-0 flex-1">
           <span className="block text-2xs font-semibold uppercase tracking-[0.14em] text-taupe">For</span>
           <select value={category} onChange={(e) => setCategory(e.target.value)} className={cn(selectClass, "h-7")} aria-label="Salon type">

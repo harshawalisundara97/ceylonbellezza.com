@@ -14,7 +14,7 @@ export default function AboutContact({ content }: { content: Record<string, stri
         )}
         {content.contact_info && (
           <div className="h-fit rounded-lg border border-line/80 bg-card p-5 shadow-xs">
-            <p className="text-2xs font-semibold uppercase tracking-[0.16em] text-champagne">Contact</p>
+            <p className="text-2xs font-semibold uppercase tracking-[0.16em] text-champagne-dark">Contact</p>
             <p className="mt-2 whitespace-pre-line text-[15px] leading-relaxed text-ink">{content.contact_info}</p>
           </div>
         )}

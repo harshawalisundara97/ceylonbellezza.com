@@ -60,7 +60,7 @@ export default function ConsoleLogin({ eyebrow, title, subtitle, imageSrc, image
           <Link href="/" className="mb-10 inline-flex items-center gap-1.5 text-[13px] text-taupe transition-colors hover:text-ink">
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> Back to Ceylon Bellezza
           </Link>
-          <p className="text-2xs font-semibold uppercase tracking-[0.18em] text-champagne">{eyebrow}</p>
+          <p className="text-2xs font-semibold uppercase tracking-[0.18em] text-champagne-dark">{eyebrow}</p>
           <h1 className="mt-2 font-serif text-[2.5rem] font-semibold leading-none text-ink">{title}</h1>
           <p className="mt-3 text-sm text-taupe">{subtitle}</p>
 

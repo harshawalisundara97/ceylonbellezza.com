@@ -60,12 +60,12 @@ export default function SalonRightRail({ salon }: { salon: SalonDetail }) {
       <div className="rounded-xl border border-line/80 bg-card p-6 shadow-xs">
         <p className="text-2xs font-semibold uppercase tracking-[0.16em] text-taupe">Location</p>
         <p className="mt-3 flex items-start gap-2 text-sm text-ink">
-          <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-champagne" aria-hidden />
+          <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-champagne-dark" aria-hidden />
           {salon.address}, {salon.city}
         </p>
         {salon.phone && (
           <a href={`tel:${salon.phone.replace(/[^\d+]/g, "")}`} className="mt-3 flex items-center gap-2 text-sm font-medium text-ink hover:text-accent">
-            <Phone className="h-4 w-4 shrink-0 text-champagne" aria-hidden />
+            <Phone className="h-4 w-4 shrink-0 text-champagne-dark" aria-hidden />
             {salon.phone}
           </a>
         )}

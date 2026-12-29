@@ -24,6 +24,11 @@ export default function Modal({ open, onClose, children, title, description, foo
   const reducedMotion = usePrefersReducedMotion();
   const titleId = useId();
 
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
+
   useEffect(() => {
     if (!open) return;
     const previouslyFocused = document.activeElement as HTMLElement | null;
@@ -38,7 +43,7 @@ export default function Modal({ open, onClose, children, title, description, foo
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        onClose();
+        close.current();
         return;
       }
       if (event.key !== "Tab" || !contentRef.current) return;
@@ -64,7 +69,7 @@ export default function Modal({ open, onClose, children, title, description, foo
       document.body.style.overflow = originalOverflow;
       previouslyFocused?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (typeof document === "undefined") return null;
 

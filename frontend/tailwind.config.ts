@@ -22,6 +22,7 @@ const config: Config = {
         champagne: {
           DEFAULT: channel("champagne"),
           light: channel("champagne-light"),
+          dark: channel("champagne-dark"),
         },
         success: { DEFAULT: channel("success"), light: channel("success-light") },
         warning: { DEFAULT: channel("warning"), light: channel("warning-light") },

@@ -90,7 +90,7 @@ export default function SearchFilters({
           <div className="mt-3 flex flex-wrap gap-2">
             {cities.map((c) => (
               <button key={c.name} type="button" aria-pressed={city.toLowerCase() === c.name.toLowerCase()} onClick={() => onCityChange(city.toLowerCase() === c.name.toLowerCase() ? "" : c.name)} className={chip(city.toLowerCase() === c.name.toLowerCase())}>
-                {c.name} <span className="ml-0.5 font-mono text-xs opacity-60">{c.count}</span>
+                {c.name} <span className="ml-0.5 font-mono text-xs">{c.count}</span>
               </button>
             ))}
           </div>

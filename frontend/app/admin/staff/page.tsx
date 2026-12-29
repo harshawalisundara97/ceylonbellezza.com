@@ -32,7 +32,7 @@ const DAY_SHORT = ["M", "T", "W", "T", "F", "S", "S"];
 function WeekDots({ hours }: { hours: Availability[] }) {
   const working = new Set(hours.map((h) => h.day_of_week));
   return (
-    <div className="flex gap-1" aria-label={`Works ${DAY_LONG.filter((_, i) => working.has(i)).join(", ") || "no set days"}`}>
+    <div className="flex gap-1" role="img" aria-label={`Works ${DAY_LONG.filter((_, i) => working.has(i)).join(", ") || "no set days"}`}>
       {DAY_SHORT.map((d, i) => (
         <span
           key={i}

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
+import SiteFrame from "@/components/SiteFrame";
 import ClientBookingPanel from "@/components/ClientBookingPanel";
 
 export const metadata: Metadata = {
@@ -10,12 +9,10 @@ export const metadata: Metadata = {
 
 export default function BookingPage() {
   return (
-    <main>
-      <Header />
+    <SiteFrame>
       <div className="mx-auto min-h-[60vh] max-w-2xl px-5 py-12 sm:px-8 sm:py-16">
         <ClientBookingPanel />
       </div>
-      <Footer />
-    </main>
+    </SiteFrame>
   );
 }

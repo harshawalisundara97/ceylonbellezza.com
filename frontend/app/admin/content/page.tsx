@@ -141,7 +141,7 @@ export default function ContentPage() {
           </div>
 
           {/* Live preview */}
-          <aside className="xl:sticky xl:top-20">
+          <aside aria-label="Preview" className="xl:sticky xl:top-20">
             <p className="mb-2 flex items-center gap-1.5 text-[13px] font-medium text-taupe">
               <Eye className="h-4 w-4" aria-hidden /> Preview, as clients see it
             </p>
@@ -154,14 +154,14 @@ export default function ContentPage() {
               </div>
               <div className="space-y-4 p-5">
                 <div className="rounded-lg border border-line/70 bg-card p-6">
-                  <p className="text-2xs font-semibold uppercase tracking-[0.16em] text-champagne">About</p>
+                  <p className="text-2xs font-semibold uppercase tracking-[0.16em] text-champagne-dark">About</p>
                   <h2 className="mt-1 font-serif text-2xl font-semibold text-ink">{salon?.name ?? "Your salon"}</h2>
                   <p className="mt-3 whitespace-pre-line text-[15px] leading-relaxed text-taupe">
                     {values.about_us || <span className="italic text-taupe/60">Your About text will appear here.</span>}
                   </p>
                 </div>
                 <div className="rounded-lg border border-line/70 bg-card p-6">
-                  <p className="text-2xs font-semibold uppercase tracking-[0.16em] text-champagne">Contact</p>
+                  <p className="text-2xs font-semibold uppercase tracking-[0.16em] text-champagne-dark">Contact</p>
                   <p className="mt-2 whitespace-pre-line text-[15px] leading-relaxed text-ink">
                     {values.contact_info || <span className="italic text-taupe/60">Your contact details will appear here.</span>}
                   </p>

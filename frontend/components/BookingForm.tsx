@@ -182,7 +182,7 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
 
   return (
     <section id="book" className="scroll-mt-24 py-10" aria-labelledby="book-heading">
-      <p className="text-2xs font-semibold uppercase tracking-[0.18em] text-champagne">Book online</p>
+      <p className="text-2xs font-semibold uppercase tracking-[0.18em] text-champagne-dark">Book online</p>
       <h2 id="book-heading" className="mt-2 font-serif text-[2.4rem] font-semibold leading-none text-ink">Book an appointment</h2>
 
       <form onSubmit={handleSubmit} className="mt-6 overflow-hidden rounded-xl border border-line/80 bg-card shadow-sm">
@@ -301,12 +301,12 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
 
         {/* Summary */}
         <div className="border-t border-line/80 bg-surface/60 p-5 sm:p-7">
-          <dl className="grid gap-3 text-sm sm:grid-cols-4">
-            <div className="flex items-start gap-2"><Scissors className="mt-0.5 h-4 w-4 text-taupe" aria-hidden /><div><dt className="text-xs text-taupe">Service</dt><dd className="font-medium text-ink">{service ? `${service.name} · ${service.duration_minutes} min` : "Not chosen yet"}</dd></div></div>
-            <div className="flex items-start gap-2"><UserRound className="mt-0.5 h-4 w-4 text-taupe" aria-hidden /><div><dt className="text-xs text-taupe">With</dt><dd className="font-medium text-ink">{staff?.name ?? "Anyone available"}</dd></div></div>
-            <div className="flex items-start gap-2"><CalendarCheck2 className="mt-0.5 h-4 w-4 text-taupe" aria-hidden /><div><dt className="text-xs text-taupe">When</dt><dd className="font-medium text-ink">{form.scheduled_at ? formatWhen(form.scheduled_at) : "Not chosen yet"}</dd></div></div>
-            <div className="flex items-start gap-2"><Wallet className="mt-0.5 h-4 w-4 text-taupe" aria-hidden /><div><dt className="text-xs text-taupe">Pay at the salon</dt><dd className="font-serif text-xl font-semibold text-ink">{service ? formatCurrency(service.price) : "—"}</dd></div></div>
-          </dl>
+          <div className="grid gap-3 text-sm sm:grid-cols-4">
+            <div className="flex items-start gap-2"><Scissors className="mt-0.5 h-4 w-4 text-taupe" aria-hidden /><div><p className="text-xs text-taupe">Service</p><p className="font-medium text-ink">{service ? `${service.name} · ${service.duration_minutes} min` : "Not chosen yet"}</p></div></div>
+            <div className="flex items-start gap-2"><UserRound className="mt-0.5 h-4 w-4 text-taupe" aria-hidden /><div><p className="text-xs text-taupe">With</p><p className="font-medium text-ink">{staff?.name ?? "Anyone available"}</p></div></div>
+            <div className="flex items-start gap-2"><CalendarCheck2 className="mt-0.5 h-4 w-4 text-taupe" aria-hidden /><div><p className="text-xs text-taupe">When</p><p className="font-medium text-ink">{form.scheduled_at ? formatWhen(form.scheduled_at) : "Not chosen yet"}</p></div></div>
+            <div className="flex items-start gap-2"><Wallet className="mt-0.5 h-4 w-4 text-taupe" aria-hidden /><div><p className="text-xs text-taupe">Pay at the salon</p><p className="font-serif text-xl font-semibold text-ink">{service ? formatCurrency(service.price) : "—"}</p></div></div>
+          </div>
           {error && <p className="mt-4 rounded-sm border border-danger/20 bg-danger-light px-3.5 py-2.5 text-sm text-danger" role="alert">{error}</p>}
           <div className="mt-5 flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs text-taupe">This is a request until the salon confirms it. No payment is taken online.</p>

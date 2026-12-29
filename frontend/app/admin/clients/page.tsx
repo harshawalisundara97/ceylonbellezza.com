@@ -175,7 +175,7 @@ export default function ClientsPage() {
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                     <Avatar name={active.name} size="xl" className="ring-white/10" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-2xs font-semibold uppercase tracking-[0.16em] text-champagne">
+                      <p className="text-2xs font-semibold uppercase tracking-[0.16em] text-champagne-dark">
                         Client since {formatDate(active.firstSeen, { month: "long", year: "numeric" })}
                       </p>
                       <h2 className="mt-1 truncate font-serif text-[2rem] font-semibold leading-tight">{active.name}</h2>
@@ -207,7 +207,7 @@ export default function ClientsPage() {
                         <li key={b.id}>
                           <button type="button" onClick={() => setSelectedBooking(b)} className="flex w-full items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-surface/60">
                             <span className="flex w-12 shrink-0 flex-col items-center rounded-sm border border-line/70 bg-card py-1 text-center leading-none">
-                              <span className="text-2xs font-semibold uppercase tracking-wider text-champagne">{formatDate(b.scheduled_at, { month: "short" })}</span>
+                              <span className="text-2xs font-semibold uppercase tracking-wider text-champagne-dark">{formatDate(b.scheduled_at, { month: "short" })}</span>
                               <span className="mt-0.5 font-serif text-xl font-semibold text-ink">{formatDate(b.scheduled_at, { day: "numeric" })}</span>
                             </span>
                             <span className="min-w-0 flex-1">

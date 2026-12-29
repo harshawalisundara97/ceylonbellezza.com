@@ -186,7 +186,7 @@ export default function PlatformLeadsPage() {
               </div>
               {lead.message && (
                 <blockquote className="mx-5 mb-5 flex gap-2.5 rounded-md bg-surface/70 p-3.5 text-sm leading-relaxed text-ink">
-                  <MessageSquareText className="mt-0.5 h-4 w-4 shrink-0 text-champagne" aria-hidden />
+                  <MessageSquareText className="mt-0.5 h-4 w-4 shrink-0 text-champagne-dark" aria-hidden />
                   <span>{lead.message}</span>
                 </blockquote>
               )}

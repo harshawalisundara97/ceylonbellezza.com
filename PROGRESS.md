@@ -5,14 +5,14 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 | | |
 |---|---|
 | Status | In development. The live site is a demo, not ready for real clients |
-| Phase | 4. Salon owner tools (phases 1 to 3 are done except for tasks that wait on the owner) |
-| Current task | None in progress |
+| Phase | 6. Payments (phases 1 to 5 are done except for tasks that wait on the owner) |
+| Current task | CBZ-053: Record payment at the salon |
 | Last completed task | CBZ-051: Client accounts, history and favourites |
 | Completed | 42 of 69 |
-| Remaining | 27 (11 of them blocked) |
+| Remaining | 27 (12 of them blocked) |
 | Latest tests | 552 backend tests, site lint, types, build and smoke tests pass (29 December 2026) |
 | Latest commit | `git log -1` |
-| Next task | CBZ-052 |
+| Next task | CBZ-053 |
 
 ## How to resume
 
@@ -32,6 +32,7 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 | CBZ-042 Photo upload | A storage service |
 | CBZ-054, CBZ-065, CBZ-067 | Merchant account, plan pricing, SMS provider |
 | CBZ-064 Sinhala and Tamil | Fluent reviewers |
+| CBZ-052 Accessibility | Someone to try booking with VoiceOver or TalkBack. The rest is built and tested |
 
 ## Live versions (checked 27 December 2026)
 
@@ -45,7 +46,8 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 - Bookings for one salon are serialised by locking the salon row, so two requests cannot take the same time.
 - A booking keeps its own end time and price, so changing a service later does not alter existing bookings.
 - Opening hours and stylists' hours are read in `backend/app/schedule.py`. No hours means no online booking.
-- Clients reach a booking by a signed private link, with no account.
+- Clients reach a booking by a signed private link. An account is optional: an emailed one-time link proves the address,
+  and the bookings made with that address are the history.
 - Attempt limits are stored in the database, so all servers share them.
 - Every request checks the account and its `session_version`, so sessions can be ended at once.
 - Changes by owners and operators go through `backend/app/audit.py` in the same commit as the change.

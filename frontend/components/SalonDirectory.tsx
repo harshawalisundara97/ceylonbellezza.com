@@ -13,7 +13,7 @@ export default function SalonDirectory({ salons, total }: { salons: SalonSummary
     <section className="mx-auto max-w-6xl px-5 py-14 sm:px-8 sm:py-20" aria-labelledby="salons-heading">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-2xs font-semibold uppercase tracking-[0.18em] text-champagne">Book today</p>
+          <p className="text-2xs font-semibold uppercase tracking-[0.18em] text-champagne-dark">Book today</p>
           <h2 id="salons-heading" className="mt-2 font-serif text-[2.5rem] font-semibold leading-none text-ink">Salons on Ceylon Bellezza</h2>
         </div>
         {total > salons.length && (

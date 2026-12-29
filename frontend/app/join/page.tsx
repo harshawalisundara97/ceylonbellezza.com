@@ -4,8 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { CalendarCheck2, CheckCircle2, Images, Scissors, UsersRound } from "lucide-react";
 import { createLead } from "@/lib/api";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
+import SiteFrame from "@/components/SiteFrame";
 import Input from "@/components/ui/Input";
 import Textarea from "@/components/ui/Textarea";
 import Field from "@/components/ui/Field";
@@ -44,11 +43,10 @@ export default function JoinPage() {
   }
 
   return (
-    <main>
-      <Header />
+    <SiteFrame>
       <section className="mx-auto grid max-w-6xl gap-12 px-5 py-12 sm:px-8 sm:py-16 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
         <div>
-          <p className="flex items-center gap-3 text-2xs font-semibold uppercase tracking-[0.2em] text-champagne">
+          <p className="flex items-center gap-3 text-2xs font-semibold uppercase tracking-[0.2em] text-champagne-dark">
             <span className="h-px w-8 bg-champagne" aria-hidden /> For salon owners
           </p>
           <h1 className="mt-5 font-serif text-[2.8rem] font-semibold leading-[1] text-ink sm:text-[3.6rem]">
@@ -125,7 +123,6 @@ export default function JoinPage() {
           </div>
         </div>
       </section>
-      <Footer />
-    </main>
+    </SiteFrame>
   );
 }

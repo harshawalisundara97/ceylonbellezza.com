@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
+import SiteFrame from "@/components/SiteFrame";
 import SearchResults from "@/components/SearchResults";
 
 export const metadata: Metadata = {
@@ -12,12 +11,10 @@ export const metadata: Metadata = {
 
 export default function SearchPage() {
   return (
-    <main>
-      <Header />
+    <SiteFrame>
       <Suspense fallback={null}>
         <SearchResults />
       </Suspense>
-      <Footer />
-    </main>
+    </SiteFrame>
   );
 }

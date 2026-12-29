@@ -50,9 +50,9 @@ function SalonIdentity() {
   const name = salon?.name ?? "Your salon";
   return (
     <div className="mb-1 rounded-md bg-white/[0.05] p-3">
-      <p className="text-2xs font-semibold uppercase tracking-[0.16em] text-white/40">Signed in to</p>
+      <p className="text-2xs font-semibold uppercase tracking-[0.16em] text-white/60">Signed in to</p>
       <p className="mt-1 truncate font-serif text-lg font-semibold leading-tight text-white">{name}</p>
-      {salon && <p className="truncate text-xs text-white/50">{salon.city}</p>}
+      {salon && <p className="truncate text-xs text-white/60">{salon.city}</p>}
     </div>
   );
 }

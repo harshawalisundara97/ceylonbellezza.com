@@ -21,7 +21,7 @@ export default function ServiceList({ services, bookable }: { services: Service[
       ) : (
         Object.entries(grouped).map(([category, items]) => (
           <div key={category} className="mt-7">
-            <h3 className="flex items-center gap-3 text-2xs font-semibold uppercase tracking-[0.16em] text-champagne">
+            <h3 className="flex items-center gap-3 text-2xs font-semibold uppercase tracking-[0.16em] text-champagne-dark">
               {category}
               <span className="h-px flex-1 bg-line" aria-hidden />
             </h3>

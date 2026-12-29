@@ -15,15 +15,14 @@ interface TabsProps {
 
 export default function Tabs({ tabs, activeKey, onChange, className }: TabsProps) {
   return (
-    <div role="tablist" className={cn("flex gap-6 overflow-x-auto no-scrollbar border-b border-line", className)}>
+    <div role="group" className={cn("flex gap-6 overflow-x-auto no-scrollbar border-b border-line", className)}>
       {tabs.map((tab) => {
         const active = tab.key === activeKey;
         return (
           <button
             key={tab.key}
             type="button"
-            role="tab"
-            aria-selected={active}
+            aria-pressed={active}
             onClick={() => onChange(tab.key)}
             className={cn(
               "relative -mb-px inline-flex items-center gap-2 whitespace-nowrap border-b-2 pb-3 pt-1 text-sm font-medium transition-colors",

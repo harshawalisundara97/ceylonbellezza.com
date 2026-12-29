@@ -115,10 +115,11 @@ jobs:
       - name: Fill the database with demo salons
         working-directory: backend
         run: |
-          DEMO_OWNER_PASSWORD=$(openssl rand -hex 16)
-          echo "::add-mask::$DEMO_OWNER_PASSWORD"
-          echo "DEMO_OWNER_PASSWORD=$DEMO_OWNER_PASSWORD" >> "$GITHUB_ENV"
-          export DEMO_OWNER_PASSWORD
+          export DEMO_OWNER_PASSWORD=$(openssl rand -hex 16) DEMO_PLATFORM_ADMIN_PASSWORD=$(openssl rand -hex 16)
+          for name in DEMO_OWNER_PASSWORD DEMO_PLATFORM_ADMIN_PASSWORD; do
+            echo "::add-mask::${!name}"
+            echo "$name=${!name}" >> "$GITHUB_ENV"
+          done
           PYTHONPATH=. python scripts/seed_demo_data.py
       - run: npm install
         working-directory: frontend

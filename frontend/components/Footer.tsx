@@ -49,7 +49,7 @@ export default function Footer() {
         ))}
       </div>
       <div className="border-t border-white/10">
-        <p className="mx-auto max-w-6xl px-5 py-6 text-xs text-white/45 sm:px-8">© {new Date().getFullYear()} Ceylon Bellezza. Prices are set by each salon and paid at the salon.</p>
+        <p className="mx-auto max-w-6xl px-5 py-6 text-xs text-white/60 sm:px-8">© {new Date().getFullYear()} Ceylon Bellezza. Prices are set by each salon and paid at the salon.</p>
       </div>
     </footer>
   );

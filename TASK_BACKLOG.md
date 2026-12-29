@@ -97,14 +97,14 @@ The gaps in that older numbering (such as CBZ-SEC-003 to 008) come from a list t
 | CBZ-048 | **Search by free date** | Medium | Search | CBZ-007, CBZ-046 | Shows salons with a free time that day | Fully booked excluded | Completed | 6cef2fe |
 | CBZ-049 | **Reviews from completed visits** | High | Trust | CBZ-014 | Only a client with a completed booking can review, once; operator can hide abuse | Eligibility, duplicate | Completed | 0a1c805 |
 | CBZ-050 | **Search engine basics**: sitemap, robots, social images, salon structured data | High | SEO | – | Every active salon is listed; suspended ones are not | Output tests | Completed | 0a1c805 |
-| CBZ-051 | **Client accounts, history and favourites** | Medium | Accounts | CBZ-023 | Sign-in by email link; past guest bookings appear only for a proven email | Ownership | Completed | see log |
-| CBZ-052 | **Accessibility pass** | High | Quality | CBZ-008 | Main journeys work by keyboard and screen reader; contrast meets AA | Automated and manual | Pending | |
+| CBZ-051 | **Client accounts, history and favourites** | Medium | Accounts | CBZ-023 | Sign-in by email link; past guest bookings appear only for a proven email | Ownership | Completed | 9b3eca5 |
+| CBZ-052 | **Accessibility pass** | High | Quality | CBZ-008 | Main journeys work by keyboard and screen reader; contrast meets AA | Automated and manual | Blocked: built and checked automatically; a person must listen with a screen reader | |
 
 ## Phase 6: Payments and POS
 
 | ID | Task | Priority | Category | Depends on | Acceptance criteria | Tests | Status | Commit |
 |---|---|---|---|---|---|---|---|---|
-| CBZ-053 | **Record payment at the salon** and issue receipts | High | POS | CBZ-002 | Amount, method, discount and refund are stored; totals always balance | Rounding, refund | Pending | |
+| CBZ-053 | **Record payment at the salon** and issue receipts | High | POS | CBZ-002 | Amount, method, discount and refund are stored; totals always balance | Rounding, refund | In Progress | |
 | CBZ-054 | **Online deposits** | Medium | Payments | CBZ-053 | Signed provider callbacks, no double charge, refunds | Provider sandbox | Blocked: needs a merchant account (e.g. PayHere) | |
 | CBZ-055 | **Product sales and stock** | Low | POS | CBZ-053 | Sales lower stock; low-stock list | Concurrent sale | Pending | |
 

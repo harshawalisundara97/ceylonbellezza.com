@@ -136,7 +136,7 @@ export default function SearchResults() {
 
   return (
     <div className="mx-auto max-w-6xl px-5 pb-20 pt-8 sm:px-8 sm:pt-12">
-      <p className="text-2xs font-semibold uppercase tracking-[0.18em] text-champagne">Find a salon</p>
+      <p className="text-2xs font-semibold uppercase tracking-[0.18em] text-champagne-dark">Find a salon</p>
       <h1 className="mt-2 font-serif text-[2.5rem] font-semibold leading-tight text-ink sm:text-[3rem]">{title}</h1>
 
       <div className="mt-8 grid grid-cols-1 items-start gap-8 lg:grid-cols-[290px_1fr]">

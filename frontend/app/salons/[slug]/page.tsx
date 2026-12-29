@@ -3,8 +3,7 @@ import { notFound } from "next/navigation";
 import { getReviews, getSalonBySlug } from "@/lib/api";
 import { categoryLabel, salonCover } from "@/lib/salonMeta";
 import { salonStructuredData } from "@/lib/structuredData";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
+import SiteFrame from "@/components/SiteFrame";
 import SalonHero from "@/components/SalonHero";
 import ServiceList from "@/components/ServiceList";
 import StaffList from "@/components/StaffList";
@@ -42,9 +41,8 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
   const reviews = salon.rating !== null ? await getReviews(slug).catch(() => null) : null;
 
   return (
-    <main>
+    <SiteFrame>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: salonStructuredData(salon) }} />
-      <Header />
       <SalonHero salon={salon} />
       <div className="mx-auto max-w-6xl px-5 pb-16 sm:px-8">
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1fr_330px] lg:gap-14">
@@ -79,7 +77,6 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
           </div>
         </div>
       </div>
-      <Footer />
-    </main>
+    </SiteFrame>
   );
 }

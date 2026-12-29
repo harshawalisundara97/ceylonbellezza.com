@@ -5,8 +5,7 @@ import type { SalonSearch } from "@/lib/types";
 import { STOCK } from "@/lib/images";
 import SalonDirectory from "@/components/SalonDirectory";
 import Hero from "@/components/Hero";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
+import SiteFrame from "@/components/SiteFrame";
 import SmartImage from "@/components/ui/SmartImage";
 import Reveal from "@/components/ui/Reveal";
 
@@ -33,8 +32,7 @@ export default async function HomePage() {
   const cities = found?.cities ?? [];
 
   return (
-    <main>
-      <Header />
+    <SiteFrame>
       <Hero salonCount={found?.total ?? 0} cities={cities.map((c) => c.name)} lowestPrice={found?.lowest_price ?? null} />
 
       {cities.length > 0 && (
@@ -112,7 +110,6 @@ export default async function HomePage() {
         </Reveal>
       </section>
 
-      <Footer />
-    </main>
+    </SiteFrame>
   );
 }

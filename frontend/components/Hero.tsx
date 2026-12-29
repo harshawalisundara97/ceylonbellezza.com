@@ -18,7 +18,7 @@ export default function Hero({ salonCount, cities, lowestPrice }: HeroProps) {
     <section className="relative overflow-hidden">
       <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-10 pt-8 sm:px-8 lg:grid-cols-[1.05fr_1fr] lg:gap-14 lg:pb-16 lg:pt-14">
         <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease }}>
-          <p className="flex items-center gap-3 text-2xs font-semibold uppercase tracking-[0.2em] text-champagne">
+          <p className="flex items-center gap-3 text-2xs font-semibold uppercase tracking-[0.2em] text-champagne-dark">
             <span className="h-px w-8 bg-champagne" aria-hidden />
             Salons across Sri Lanka
           </p>
@@ -61,7 +61,7 @@ export default function Hero({ salonCount, cities, lowestPrice }: HeroProps) {
             <div className="pointer-events-none absolute inset-0 rounded-[2rem] rounded-tl-[7rem] ring-1 ring-inset ring-ink/5" aria-hidden />
           </div>
           <div className="absolute -bottom-5 -left-3 hidden rounded-lg border border-line/70 bg-card/95 px-5 py-4 shadow-floating backdrop-blur sm:block lg:-left-10">
-            <p className="text-2xs font-semibold uppercase tracking-[0.16em] text-champagne">How it works</p>
+            <p className="text-2xs font-semibold uppercase tracking-[0.16em] text-champagne-dark">How it works</p>
             <p className="mt-1 max-w-[220px] text-sm leading-snug text-ink">Pick a service and stylist, choose a time, and the salon confirms your booking.</p>
           </div>
         </motion.div>

@@ -16,7 +16,7 @@ const PARTS_OF_DAY = [
   { label: "Evening", from: 17 * 60, to: 24 * 60 },
 ];
 
-const focusRing = "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-champagne has-[:focus-visible]:ring-offset-2";
+const focusRing = "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-champagne-dark has-[:focus-visible]:ring-offset-2";
 
 interface TimePickerProps {
   /** Fetches the free times. Must keep its identity between renders (useCallback). */

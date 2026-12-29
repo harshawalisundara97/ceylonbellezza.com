@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ReactNode, useEffect, useState } from "react";
+import { KeyboardEvent, ReactNode, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { LucideIcon } from "lucide-react";
 import { LogOut, Menu, X } from "lucide-react";
+import SkipLink from "@/components/ui/SkipLink";
 import { cn } from "@/components/ui/cn";
 
 export interface NavItem {
@@ -41,7 +42,7 @@ function Wordmark({ consoleLabel }: { consoleLabel: string }) {
       <span className="block font-serif text-[1.65rem] font-semibold leading-none tracking-tight text-white">
         Ceylon <span className="italic text-champagne">Bellezza</span>
       </span>
-      <span className="mt-2 block text-2xs font-semibold uppercase tracking-[0.2em] text-white/45">{consoleLabel}</span>
+      <span className="mt-2 block text-2xs font-semibold uppercase tracking-[0.2em] text-white/60">{consoleLabel}</span>
     </Link>
   );
 }
@@ -63,7 +64,7 @@ function SidebarContent({
         {groups.map((group, index) => (
           <div key={group.label ?? index}>
             {group.label && (
-              <p className="mb-2 px-3 text-2xs font-semibold uppercase tracking-[0.16em] text-white/35">{group.label}</p>
+              <p className="mb-2 px-3 text-2xs font-semibold uppercase tracking-[0.16em] text-white/60">{group.label}</p>
             )}
             <ul className="space-y-0.5">
               {group.items.map((item) => {
@@ -88,7 +89,7 @@ function SidebarContent({
                           aria-hidden
                         />
                       )}
-                      <Icon className={cn("h-[18px] w-[18px]", active ? "text-champagne" : "text-white/45 group-hover:text-white/80")} aria-hidden />
+                      <Icon className={cn("h-[18px] w-[18px]", active ? "text-champagne" : "text-white/60 group-hover:text-white/80")} aria-hidden />
                       {item.label}
                     </Link>
                   </li>
@@ -105,7 +106,7 @@ function SidebarContent({
           onClick={onLogout}
           className="mt-1 flex w-full items-center gap-3 rounded-sm px-3 py-2 text-[14px] font-medium text-white/60 transition-colors hover:bg-white/[0.04] hover:text-white"
         >
-          <LogOut className="h-[18px] w-[18px] text-white/45" aria-hidden />
+          <LogOut className="h-[18px] w-[18px] text-white/60" aria-hidden />
           Log out
         </button>
       </div>
@@ -118,14 +119,32 @@ export default function AppShell({ consoleLabel, groups, identity, onLogout, top
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
+  const drawer = useRef<HTMLDivElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+
   useEffect(() => setDrawerOpen(false), [pathname]);
+
+  function keepInDrawer(event: KeyboardEvent) {
+    if (event.key === "Escape") {
+      setDrawerOpen(false);
+      menuButton.current?.focus();
+    }
+    if (event.key !== "Tab" || !drawer.current) return;
+    const stops = drawer.current.querySelectorAll<HTMLElement>("a[href], button");
+    const [first, last] = [stops[0], stops[stops.length - 1]];
+    const edge = event.shiftKey ? first : last;
+    if (document.activeElement !== edge) return;
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+  }
 
   const current = groups.flatMap((g) => g.items).find((item) => isActive(pathname, item));
 
   return (
     <div className="min-h-screen bg-bg">
+      <SkipLink />
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] bg-forest lg:block">
+      <aside aria-label="Sidebar" className="fixed inset-y-0 left-0 z-30 hidden w-[248px] bg-forest lg:block">
         <span className="absolute inset-y-0 right-0 w-px bg-gradient-to-b from-champagne/0 via-champagne/40 to-champagne/0" aria-hidden />
         <SidebarContent consoleLabel={consoleLabel} groups={groups} identity={identity} onLogout={onLogout} pathname={pathname} />
       </aside>
@@ -141,7 +160,12 @@ export default function AppShell({ consoleLabel, groups, identity, onLogout, top
               exit={{ opacity: 0 }}
               onClick={() => setDrawerOpen(false)}
             />
-            <motion.aside
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Menu"
+              ref={drawer}
+              onKeyDown={keepInDrawer}
               className="absolute inset-y-0 left-0 w-[272px] bg-forest shadow-lg"
               initial={{ x: "-100%" }}
               animate={{ x: 0 }}
@@ -150,6 +174,7 @@ export default function AppShell({ consoleLabel, groups, identity, onLogout, top
             >
               <button
                 type="button"
+                autoFocus
                 onClick={() => setDrawerOpen(false)}
                 className="absolute right-3 top-4 rounded-sm p-2 text-white/60 hover:bg-white/10 hover:text-white"
                 aria-label="Close menu"
@@ -164,7 +189,7 @@ export default function AppShell({ consoleLabel, groups, identity, onLogout, top
                 pathname={pathname}
                 onNavigate={() => setDrawerOpen(false)}
               />
-            </motion.aside>
+            </motion.div>
           </div>
         )}
       </AnimatePresence>
@@ -174,7 +199,9 @@ export default function AppShell({ consoleLabel, groups, identity, onLogout, top
           <div className="mx-auto flex h-14 max-w-[1320px] items-center gap-3 px-4 sm:px-6 lg:px-10">
             <button
               type="button"
+              ref={menuButton}
               onClick={() => setDrawerOpen(true)}
+              aria-expanded={drawerOpen}
               className="-ml-1.5 rounded-sm p-2 text-ink hover:bg-ink/5 lg:hidden"
               aria-label="Open menu"
             >
@@ -187,7 +214,7 @@ export default function AppShell({ consoleLabel, groups, identity, onLogout, top
               <span>{consoleLabel}</span>
               {current && (
                 <>
-                  <span className="text-line">/</span>
+                  <span className="text-line" aria-hidden>/</span>
                   <span className="font-medium text-ink">{current.label}</span>
                 </>
               )}
@@ -195,7 +222,7 @@ export default function AppShell({ consoleLabel, groups, identity, onLogout, top
             <div className="ml-auto flex items-center gap-2">{topBarRight}</div>
           </div>
         </header>
-        <main className="mx-auto max-w-[1320px] px-4 pb-16 pt-6 sm:px-6 sm:pt-8 lg:px-10">{children}</main>
+        <main id="content" tabIndex={-1} className="outline-none mx-auto max-w-[1320px] px-4 pb-16 pt-6 sm:px-6 sm:pt-8 lg:px-10">{children}</main>
       </div>
     </div>
   );

@@ -15,7 +15,7 @@
 
   /* Text */
   --color-ink: 30 36 34;             /* #1E2422 */
-  --color-taupe: 107 117 112;        /* #6B7570 muted text */
+  --color-taupe: 94 104 99;          /* #5E6863 muted text */
 
   /* Lines */
   --color-hairline: 239 233 222;     /* #EFE9DE dividers */
@@ -26,13 +26,14 @@
   --color-accent-light: 232 240 237; /* #E8F0ED */
   --color-forest: 10 38 34;          /* #0A2622 console sidebar */
   --color-champagne: 201 163 78;     /* #C9A34E */
+  --color-champagne-dark: 135 101 28; /* #87651C gold that can be read on light backgrounds */
   --color-champagne-light: 243 233 210; /* #F3E9D2 */
   --color-charcoal: 30 36 34;
 
   /* Status */
-  --color-success: 47 125 95;        /* #2F7D5F sage */
+  --color-success: 38 108 81;        /* #266C51 sage */
   --color-success-light: 228 242 235;
-  --color-warning: 168 110 22;       /* #A86E16 amber */
+  --color-warning: 140 88 14;        /* #8C580E amber */
   --color-warning-light: 251 240 218;
   --color-danger: 166 65 47;         /* #A6412F clay */
   --color-danger-light: 248 231 226;
@@ -70,7 +71,7 @@
     color: rgb(var(--color-ink));
   }
   :focus-visible {
-    outline: 2px solid rgb(var(--color-champagne));
+    outline: 2px solid rgb(var(--color-champagne-dark));
     outline-offset: 2px;
   }
   input[type="date"]::-webkit-calendar-picker-indicator,

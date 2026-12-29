@@ -22,7 +22,7 @@ const NAV: NavGroup[] = [
 function PlatformIdentity() {
   return (
     <div className="mb-1 rounded-md bg-white/[0.05] p-3">
-      <p className="text-2xs font-semibold uppercase tracking-[0.16em] text-white/40">Signed in as</p>
+      <p className="text-2xs font-semibold uppercase tracking-[0.16em] text-white/60">Signed in as</p>
       <p className="mt-1 font-serif text-lg font-semibold leading-tight text-white">Platform admin</p>
     </div>
   );

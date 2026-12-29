@@ -258,7 +258,7 @@ export default function ServicesPage() {
                             </p>
                           </div>
                           <p className="font-serif text-2xl font-semibold text-ink sm:w-32 sm:text-right">{formatCurrency(s.price)}</p>
-                          <div className="flex gap-1 sm:opacity-60 sm:transition-opacity sm:group-hover:opacity-100 sm:focus-within:opacity-100">
+                          <div className="flex gap-1">
                             <Button variant="ghost" size="sm" onClick={() => openEdit(s)}>
                               <Pencil className="h-3.5 w-3.5" aria-hidden /> Edit
                             </Button>

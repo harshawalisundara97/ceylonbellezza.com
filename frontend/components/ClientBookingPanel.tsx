@@ -106,12 +106,15 @@ export default function ClientBookingPanel() {
 
   if (token === "" || failure?.notFound) {
     return (
-      <EmptyState
-        icon={CalendarX2}
-        title="We can't find this booking"
-        description="Open the full link from your booking email or confirmation page. If it still doesn't work, please call the salon."
-        action={<Link href="/search" className="text-sm font-medium text-accent underline underline-offset-4">Find a salon</Link>}
-      />
+      <>
+        <h1 className="sr-only">Your booking</h1>
+        <EmptyState
+          icon={CalendarX2}
+          title="We can't find this booking"
+          description="Open the full link from your booking email or confirmation page. If it still doesn't work, please call the salon."
+          action={<Link href="/search" className="text-sm font-medium text-accent underline underline-offset-4">Find a salon</Link>}
+        />
+      </>
     );
   }
 
@@ -148,7 +151,7 @@ export default function ClientBookingPanel() {
 
   return (
     <>
-      <p className="text-2xs font-semibold uppercase tracking-[0.18em] text-champagne">Your booking</p>
+      <p className="text-2xs font-semibold uppercase tracking-[0.18em] text-champagne-dark">Your booking</p>
       <h1 className="mt-2 font-serif text-[2.4rem] font-semibold leading-none text-ink">{booking.salon_name}</h1>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <StatusBadge status={booking.status} />

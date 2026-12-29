@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { MessageCircle, X, Send } from "lucide-react";
 
@@ -16,6 +16,19 @@ export default function ChatWidget() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const opener = useRef<HTMLButtonElement>(null);
+  const closed = useRef(false);
+
+  // The button is only there again after closing.
+  useEffect(() => {
+    if (!open && closed.current) opener.current?.focus();
+  }, [open]);
+
+  function close() {
+    closed.current = true;
+    setOpen(false);
+  }
 
   const pathname = usePathname();
   if (pathname?.startsWith("/admin") || pathname?.startsWith("/platform")) {
@@ -60,7 +73,8 @@ export default function ChatWidget() {
         type="button"
         onClick={() => setOpen(true)}
         className="fixed bottom-5 right-5 z-40 flex h-14 items-center gap-2 rounded-pill bg-forest pl-4 pr-5 text-sm font-medium text-white shadow-floating ring-1 ring-champagne/30 transition-transform hover:-translate-y-0.5 sm:bottom-6 sm:right-6"
-        aria-label="Open chat"
+        aria-label="Ask about salons"
+        ref={opener}
       >
         <MessageCircle className="h-5 w-5 text-champagne" aria-hidden />
         <span className="hidden sm:inline">Ask about salons</span>
@@ -72,6 +86,7 @@ export default function ChatWidget() {
     <div
       className="fixed inset-x-3 bottom-3 z-40 flex h-[min(520px,calc(100vh-1.5rem))] flex-col overflow-hidden rounded-xl border border-line/70 bg-card shadow-lg sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-[360px]"
       role="dialog"
+      onKeyDown={(event) => event.key === "Escape" && close()}
       aria-label="Salon assistant"
     >
       <div className="relative flex items-center justify-between bg-forest px-4 py-3.5">
@@ -80,7 +95,7 @@ export default function ChatWidget() {
           <p className="font-serif text-xl font-semibold leading-tight text-white">Ceylon <span className="italic text-champagne">Bellezza</span></p>
           <p className="text-xs text-white/60">Ask about salons, services and prices</p>
         </div>
-        <button type="button" onClick={() => setOpen(false)} aria-label="Close chat" className="rounded-sm p-1.5 text-white/70 hover:bg-white/10 hover:text-white">
+        <button type="button" onClick={close} aria-label="Close chat" className="rounded-sm p-1.5 text-white/70 hover:bg-white/10 hover:text-white">
           <X className="h-5 w-5" />
         </button>
       </div>
@@ -109,7 +124,8 @@ export default function ChatWidget() {
           </div>
         ))}
         {loading && (
-          <div className="flex w-fit gap-1 rounded-lg rounded-bl-sm bg-surface px-3.5 py-3" aria-label="Assistant is typing">
+          <div className="flex w-fit gap-1 rounded-lg rounded-bl-sm bg-surface px-3.5 py-3">
+            <span className="sr-only">Assistant is typing</span>
             {[0, 1, 2].map((i) => (
               <span key={i} className="h-1.5 w-1.5 animate-bounce rounded-full bg-taupe/60" style={{ animationDelay: `${i * 120}ms` }} />
             ))}
@@ -120,11 +136,12 @@ export default function ChatWidget() {
       <form onSubmit={handleSend} className="flex items-center gap-2 border-t border-hairline p-3">
         <input
           type="text"
+          autoFocus
           value={input}
           onChange={(event) => setInput(event.target.value)}
           placeholder="Ask a question…"
           aria-label="Your question"
-          className="h-10 flex-1 rounded-pill border border-line bg-card px-4 text-sm text-ink placeholder:text-taupe/70 focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/10"
+          className="h-10 flex-1 rounded-pill border border-line bg-card px-4 text-sm text-ink placeholder:text-taupe focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/10"
         />
         <button
           type="submit"

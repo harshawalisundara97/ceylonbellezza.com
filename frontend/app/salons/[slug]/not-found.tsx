@@ -1,12 +1,10 @@
 import Link from "next/link";
 import { SearchX } from "lucide-react";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
+import SiteFrame from "@/components/SiteFrame";
 
 export default function SalonNotFound() {
   return (
-    <main>
-      <Header />
+    <SiteFrame>
       <section className="flex min-h-[60vh] flex-col items-center justify-center px-6 py-20 text-center">
         <span className="flex h-14 w-14 items-center justify-center rounded-full bg-champagne-light text-[#7A5E1F]">
           <SearchX className="h-6 w-6" aria-hidden />
@@ -17,7 +15,6 @@ export default function SalonNotFound() {
           Browse all salons
         </Link>
       </section>
-      <Footer />
-    </main>
+    </SiteFrame>
   );
 }
