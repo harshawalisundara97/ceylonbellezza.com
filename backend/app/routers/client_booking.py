@@ -3,15 +3,17 @@
 from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import booking_emails, localtime
 from app.booking_link import booking_id_from
 from app.booking_rules import InvalidTime, SlotUnavailable, ensure_sensible_time, lock_salon
 from app.database import get_db
-from app.models import Booking, Salon, Service, Staff
+from app.models import Booking, Review, Salon, Service, Staff
 from app.rate_limit import BOOKING, client_address, enforce
 from app.schedule import Schedule, bookable_days, free_times
+from app.schemas.review import OwnReviewRead, ReviewCreateRequest
 from app.schemas.booking import AvailabilityResponse, ClientBookingRead, RescheduleRequest
 
 router = APIRouter(prefix="/booking", tags=["client booking"])
@@ -39,6 +41,7 @@ def _can_move(booking: Booking, salon: Salon) -> bool:
 def _read(db: Session, booking: Booking) -> ClientBookingRead:
     salon = db.get(Salon, booking.salon_id)
     staff = db.get(Staff, booking.staff_id) if booking.staff_id else None
+    review = db.query(Review).filter(Review.booking_id == booking.id).first()
     return ClientBookingRead(
         reference=booking.reference,
         status=booking.status,
@@ -52,6 +55,8 @@ def _read(db: Session, booking: Booking) -> ClientBookingRead:
         price=booking.price,
         can_cancel=_can_cancel(booking),
         can_move=_can_move(booking, salon),
+        can_review=review is None and booking.status == "completed",
+        review=OwnReviewRead.model_validate(review) if review else None,
     )
 
 
@@ -145,4 +150,19 @@ def move_booking(
     db.commit()
     db.refresh(booking)
     booking_emails.booking_moved_by_client(db, booking, previous_start)
+    return _read(db, booking)
+
+
+@router.post("/review", response_model=ClientBookingRead, status_code=status.HTTP_201_CREATED)
+def write_review(payload: ReviewCreateRequest, booking: Booking = Depends(get_booking), db: Session = Depends(get_db)):
+    """Once, after the salon has marked the visit as completed. It stays if the salon changes that later."""
+    if booking.status != "completed":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="You can review a visit once it is completed.")
+    author = (booking.customer_name.split() or ["Client"])[0][:50]
+    db.add(Review(booking_id=booking.id, salon_id=booking.salon_id, author=author, **payload.model_dump()))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="You have already reviewed this visit.")
     return _read(db, booking)

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { CalendarX2 } from "lucide-react";
 import {
-  BookingError, cancelClientBooking, getClientBooking, getClientFreeTimes, moveClientBooking,
+  BookingError, cancelClientBooking, getClientBooking, getClientFreeTimes, moveClientBooking, reviewClientBooking,
 } from "@/lib/api";
 import { ClientBooking } from "@/lib/types";
 import { formatCurrency } from "@/lib/format";
@@ -16,6 +16,8 @@ import ErrorState from "@/components/ui/ErrorState";
 import Skeleton from "@/components/ui/Skeleton";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { useToast } from "@/components/ui/Toast";
+import Stars from "@/components/ui/Stars";
+import ReviewForm from "./ReviewForm";
 import TimePicker from "./TimePicker";
 
 function explain(booking: ClientBooking): string {
@@ -193,6 +195,21 @@ export default function ClientBookingPanel() {
           </div>
         )}
       </div>
+
+      {booking.can_review && (
+        <ReviewForm
+          salonName={booking.salon_name}
+          busy={busy}
+          onSend={(rating, comment) => token && change(() => reviewClientBooking(token, rating, comment), "Thank you for your review")}
+        />
+      )}
+      {booking.review && (
+        <div className="mt-6 rounded-xl border border-line/80 bg-card p-5 shadow-sm sm:p-7">
+          <h2 className="font-serif text-2xl font-semibold text-ink">Your review</h2>
+          <Stars rating={booking.review.rating} className="mt-3" />
+          {booking.review.comment && <p className="mt-2 whitespace-pre-line break-words text-[15px] text-ink">{booking.review.comment}</p>}
+        </div>
+      )}
 
       <ConfirmDialog
         open={confirmingCancel}

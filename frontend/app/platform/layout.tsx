@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Building2, History, Inbox, KeyRound } from "lucide-react";
+import { MessageSquareQuote, Building2, History, Inbox, KeyRound } from "lucide-react";
 import { getToken, clearToken } from "@/lib/platformAuth";
 import AppShell, { NavGroup } from "@/components/admin/AppShell";
 
@@ -12,6 +12,7 @@ const NAV: NavGroup[] = [
     items: [
       { href: "/platform", label: "Salons", icon: Building2, exact: true },
       { href: "/platform/leads", label: "Partner requests", icon: Inbox },
+      { href: "/platform/reviews", label: "Reviews", icon: MessageSquareQuote },
       { href: "/platform/activity", label: "Activity", icon: History },
     ],
   },

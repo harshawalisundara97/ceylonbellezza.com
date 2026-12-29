@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import AwareDatetime, BaseModel, EmailStr
 
 from app.schemas.fields import Phone, line
+from app.schemas.review import OwnReviewRead
 
 
 class Gender(str, Enum):
@@ -79,6 +80,8 @@ class ClientBookingRead(BaseModel):
     price: float
     can_cancel: bool
     can_move: bool
+    can_review: bool
+    review: OwnReviewRead | None
 
 
 class RescheduleRequest(BaseModel):

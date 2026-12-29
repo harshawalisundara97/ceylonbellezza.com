@@ -92,11 +92,11 @@ The gaps in that older numbering (such as CBZ-SEC-003 to 008) come from a list t
 
 | ID | Task | Priority | Category | Depends on | Acceptance criteria | Tests | Status | Commit |
 |---|---|---|---|---|---|---|---|---|
-| CBZ-046 | **Search by service.** Only salon names match today | High | Search | – | "Haircut" finds salons offering it; server-side with paging | Match, no match, paging | Completed | see log |
-| CBZ-047 | **Nearby search** by distance | Medium | Search | CBZ-046 | Sorted by distance when the visitor shares a location | Distance order | Completed | see log |
-| CBZ-048 | **Search by free date** | Medium | Search | CBZ-007, CBZ-046 | Shows salons with a free time that day | Fully booked excluded | Completed | see log |
-| CBZ-049 | **Reviews from completed visits** | High | Trust | CBZ-014 | Only a client with a completed booking can review, once; operator can hide abuse | Eligibility, duplicate | Pending | |
-| CBZ-050 | **Search engine basics**: sitemap, robots, social images, salon structured data | High | SEO | – | Every active salon is listed; suspended ones are not | Output tests | Pending | |
+| CBZ-046 | **Search by service.** Only salon names match today | High | Search | – | "Haircut" finds salons offering it; server-side with paging | Match, no match, paging | Completed | 6cef2fe |
+| CBZ-047 | **Nearby search** by distance | Medium | Search | CBZ-046 | Sorted by distance when the visitor shares a location | Distance order | Completed | 6cef2fe |
+| CBZ-048 | **Search by free date** | Medium | Search | CBZ-007, CBZ-046 | Shows salons with a free time that day | Fully booked excluded | Completed | 6cef2fe |
+| CBZ-049 | **Reviews from completed visits** | High | Trust | CBZ-014 | Only a client with a completed booking can review, once; operator can hide abuse | Eligibility, duplicate | Completed | see log |
+| CBZ-050 | **Search engine basics**: sitemap, robots, social images, salon structured data | High | SEO | – | Every active salon is listed; suspended ones are not | Output tests | Completed | see log |
 | CBZ-051 | **Client accounts, history and favourites** | Medium | Accounts | CBZ-023 | Sign-in by email link; past guest bookings appear only for a proven email | Ownership | Pending | |
 | CBZ-052 | **Accessibility pass** | High | Quality | CBZ-008 | Main journeys work by keyboard and screen reader; contrast meets AA | Automated and manual | Pending | |
 

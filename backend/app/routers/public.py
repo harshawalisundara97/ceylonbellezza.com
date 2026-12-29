@@ -16,6 +16,7 @@ from app.booking_rules import (
 )
 from app.database import get_db
 from app.models import Booking, ContentBlock, GalleryItem, Salon, SalonHours, Service, Staff
+from app.ratings import ratings, rounded
 from app.rate_limit import BOOKING, client_address, enforce
 from app.schemas.public import (
     PublicGalleryItemRead,
@@ -65,6 +66,8 @@ def get_salon_by_slug(slug: str, db: Session = Depends(get_db)):
     )
     content_blocks = db.query(ContentBlock).filter(ContentBlock.salon_id == salon.id).all()
 
+    by_salon = ratings(db)
+    rated = db.query(by_salon).filter(by_salon.c.salon_id == salon.id).first()
     hours = db.query(SalonHours).filter(SalonHours.salon_id == salon.id).order_by(SalonHours.day_of_week).all()
 
     return PublicSalonDetail(
@@ -78,6 +81,8 @@ def get_salon_by_slug(slug: str, db: Session = Depends(get_db)):
         latitude=salon.latitude,
         longitude=salon.longitude,
         template_settings=salon.template_settings,
+        rating=rounded(rated.rating) if rated else None,
+        review_count=rated.review_count if rated else 0,
         services=[PublicServiceRead.model_validate(s) for s in services],
         staff=[PublicStaffRead.model_validate(s) for s in staff],
         gallery=[PublicGalleryItemRead.model_validate(g) for g in gallery],

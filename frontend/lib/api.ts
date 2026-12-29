@@ -1,5 +1,5 @@
 import { apiErrorMessage } from "./apiError";
-import { BookingCreatePayload, ClientBooking, CreatedBooking, FreeTimes, LeadCreatePayload, SalonDetail, SalonSearch } from "./types";
+import { BookingCreatePayload, ClientBooking, CreatedBooking, FreeTimes, LeadCreatePayload, Review, SalonDetail, SalonSearch } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -37,6 +37,19 @@ export async function getSalonBySlug(slug: string): Promise<SalonDetail | null> 
     throw new Error(`Failed to fetch salon ${slug}: ${response.status}`);
   }
   return response.json();
+}
+
+export async function getReviews(slug: string, skip = 0): Promise<{ reviews: Review[]; total: number }> {
+  const response = await fetch(`${API_URL}/salons/${slug}/reviews?skip=${skip}`, { cache: "no-store" });
+  if (!response.ok) throw new Error(`Failed to fetch reviews: ${response.status}`);
+  return response.json();
+}
+
+/** The address part of every listed salon, for the sitemap. */
+export async function getSalonSlugs(): Promise<string[]> {
+  const response = await fetch(`${API_URL}/salons`, { cache: "no-store" });
+  if (!response.ok) throw new Error(`Failed to fetch salons: ${response.status}`);
+  return ((await response.json()) as { slug: string }[]).map((salon) => salon.slug);
 }
 
 /** A refused booking or change. `taken` means the time has gone and the free times need reloading. */
@@ -98,6 +111,9 @@ export const cancelClientBooking = (token: string) => clientBookingFetch<ClientB
 
 export const moveClientBooking = (token: string, scheduledAt: string) =>
   clientBookingFetch<ClientBooking>(token, "/reschedule", { scheduled_at: scheduledAt });
+
+export const reviewClientBooking = (token: string, rating: number, comment: string) =>
+  clientBookingFetch<ClientBooking>(token, "/review", { rating, comment });
 
 export const getClientFreeTimes = (token: string, from: string, days: number) =>
   clientBookingFetch<FreeTimes>(token, `/availability?${new URLSearchParams({ from_date: from, days: String(days) })}`);

@@ -9,6 +9,9 @@ export interface SalonSummary {
 }
 
 export interface SearchedSalon extends SalonSummary {
+  /** 1 to 5, null without reviews. */
+  rating: number | null;
+  review_count: number;
   /** A few services that match the words searched for. */
   matching_services: { name: string; price: number }[];
   /** Null without a shared location, or for a salon without a position. */
@@ -64,6 +67,8 @@ export interface SalonDetail {
   address: string;
   /** Empty when there is none, or the salon's contact details are switched off. */
   phone: string;
+  rating: number | null;
+  review_count: number;
   latitude: number | null;
   longitude: number | null;
   template_settings: Record<string, unknown>;
@@ -129,6 +134,17 @@ export interface ClientBooking {
   price: number;
   can_cancel: boolean;
   can_move: boolean;
+  can_review: boolean;
+  review: { rating: number; comment: string } | null;
+}
+
+export interface Review {
+  id: string;
+  author: string;
+  rating: number;
+  comment: string;
+  service_name: string;
+  created_at: string;
 }
 
 export interface LeadCreatePayload {

@@ -1,6 +1,7 @@
 import { MapPin, Scissors, UsersRound } from "lucide-react";
 import { SalonDetail } from "@/lib/types";
 import { categoryLabel, salonCover } from "@/lib/salonMeta";
+import Stars from "@/components/ui/Stars";
 import SmartImage from "@/components/ui/SmartImage";
 
 export default function SalonHero({ salon }: { salon: SalonDetail }) {
@@ -40,6 +41,11 @@ export default function SalonHero({ salon }: { salon: SalonDetail }) {
           <h1 className="mt-3 font-serif text-[2.8rem] font-semibold leading-[1] text-ink sm:text-[3.6rem]">{salon.name}</h1>
           <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-taupe">
             <span className="inline-flex items-center gap-1.5"><Scissors className="h-4 w-4" aria-hidden />{salon.services.length} {salon.services.length === 1 ? "service" : "services"}</span>
+            {salon.rating !== null && (
+              <a href="#reviews" className="inline-flex items-center gap-1.5 hover:text-ink">
+                <Stars rating={salon.rating} /> {salon.rating.toFixed(1)} ({salon.review_count})
+              </a>
+            )}
             {salon.staff.length > 0 && (
               <span className="inline-flex items-center gap-1.5"><UsersRound className="h-4 w-4" aria-hidden />{salon.staff.length} on the team</span>
             )}
@@ -58,6 +64,7 @@ export default function SalonHero({ salon }: { salon: SalonDetail }) {
             { href: "#services", label: "Services", show: true },
             { href: "#team", label: "Team", show: salon.staff.length > 0 },
             { href: "#gallery", label: "Gallery", show: salon.gallery.length > 0 },
+            { href: "#reviews", label: "Reviews", show: salon.rating !== null },
             { href: "#about", label: "About", show: Boolean(salon.content.about_us || salon.content.contact_info) },
             { href: "#book", label: "Book", show: salon.takes_online_bookings },
           ]

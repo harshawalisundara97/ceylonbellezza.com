@@ -28,6 +28,8 @@ Choose a quiet hour. Bookings cannot be saved between steps 3 and 4.
 - Salons without opening hours or stylists' working hours stop taking online bookings until they add them.
 - Set in the API project: `EMAIL_FROM` and `ALERT_EMAIL` (both optional), and check `FRONTEND_URL` is the live site's
   address, because links in emails and browser access depend on it.
+- Set in the site project, once there is an own domain: `SITE_URL` (for example `https://example.lk`). Without it the
+  sitemap and shared links use the project's Vercel address.
 - Leave `ENABLE_SQLADMIN`, `SQLADMIN_ALLOW_EDITS` and `ENABLE_API_DOCS` unset.
 
 ## Back up

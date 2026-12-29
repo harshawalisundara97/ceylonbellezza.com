@@ -23,6 +23,8 @@ class SearchedService(BaseModel):
 
 
 class SearchedSalon(PublicSalonSummary):
+    rating: float | None  # 1 to 5, None without reviews
+    review_count: int
     matching_services: list[SearchedService]  # a few that match the words searched for
     distance_km: float | None
 
@@ -83,6 +85,8 @@ class PublicSalonDetail(BaseModel):
     latitude: float | None = None
     longitude: float | None = None
     template_settings: dict
+    rating: float | None
+    review_count: int
     services: list[PublicServiceRead]
     staff: list[PublicStaffRead]
     gallery: list[PublicGalleryItemRead]

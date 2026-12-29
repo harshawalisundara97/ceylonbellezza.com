@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import Salon, Service
+from app.ratings import ratings, rounded
 from app.rate_limit import SEARCH_BY_DAY, client_address, enforce
 from app.schedule import Schedule, bookable_days, has_free_time
 from app.schemas.public import CityCount, PublicSalonSummary, SearchedSalon, SearchedService, SearchResponse
@@ -73,7 +74,7 @@ def search(
     free_on: date | None = None,
     latitude: float | None = Query(default=None, ge=-90, le=90, allow_inf_nan=False),
     longitude: float | None = Query(default=None, ge=-180, le=180, allow_inf_nan=False),
-    sort: Literal["name", "price-asc", "price-desc", "distance"] = "name",
+    sort: Literal["name", "price-asc", "price-desc", "distance", "rating"] = "name",
     page: int = Query(default=1, ge=1, le=10_000),
     per_page: int = Query(default=12, ge=1, le=50),
     db: Session = Depends(get_db),
@@ -90,10 +91,13 @@ def search(
         .group_by(Service.salon_id)
         .subquery()
     )
+    rated = ratings(db)
     distance = _distance(latitude, longitude) if near else cast(None, Float)
     active = db.query(Salon).outerjoin(prices, prices.c.salon_id == Salon.id).filter(Salon.status == "active")
 
-    found = active.with_entities(Salon, prices.c.lowest, distance.label("distance"))
+    found = active.outerjoin(rated, rated.c.salon_id == Salon.id).with_entities(
+        Salon, prices.c.lowest, distance.label("distance"), rated.c.rating, rated.c.review_count
+    )
     words = q.replace("\x00", " ").lower().split()
     if words:
         offers_it = (
@@ -119,6 +123,7 @@ def search(
         "name": [],
         "price-asc": [prices.c.lowest.asc().nulls_last()],
         "price-desc": [prices.c.lowest.desc().nulls_last()],
+        "rating": [rated.c.rating.desc().nulls_last(), rated.c.review_count.desc()],
         "distance": [distance.asc().nulls_last()],
     }[sort]
     # The id settles ties, so no salon is on two pages or on none.
@@ -150,6 +155,8 @@ def search(
             SearchedSalon(
                 **PublicSalonSummary.model_validate(row.Salon).model_dump(exclude={"starting_price"}),
                 starting_price=float(row.lowest) if row.lowest is not None else None,
+                rating=rounded(row.rating),
+                review_count=row.review_count or 0,
                 matching_services=matches[row.Salon.id],
                 distance_km=round(row.distance, 1) if row.distance is not None else None,
             )

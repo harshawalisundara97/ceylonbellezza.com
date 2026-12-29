@@ -20,7 +20,7 @@ const TYPING_PAUSE_MS = 350;
 /** Same as BOOKING_HORIZON_DAYS in backend/app/booking_rules.py. */
 const DAYS_AHEAD = 90;
 const FILTERS = ["service", "location", "category", "day", "min", "max"] as const;
-const SORTS = ["name", "price-asc", "price-desc"];
+const SORTS = ["name", "rating", "price-asc", "price-desc"];
 
 type Param = (typeof FILTERS)[number] | "sort" | "page";
 
@@ -185,6 +185,7 @@ export default function SearchResults() {
               >
                 {here && <option value="distance">Nearest</option>}
                 <option value="name">Name</option>
+                <option value="rating">Best rated</option>
                 <option value="price-asc">Lowest price</option>
                 <option value="price-desc">Highest price</option>
               </Dropdown>

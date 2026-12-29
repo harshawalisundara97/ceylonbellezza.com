@@ -84,6 +84,11 @@ def _get_owned_booking(booking_id: uuid.UUID, admin: dict, db: Session) -> Booki
     return booking
 
 
+def _is_recent(booking: Booking) -> bool:
+    """So tidying up old bookings doesn't ask people about visits they have forgotten."""
+    return datetime.now(timezone.utc) - booking.ends_at < timedelta(days=7)
+
+
 def _read(db: Session, booking: Booking) -> dict:
     staff = db.get(Staff, booking.staff_id) if booking.staff_id else None
     return {
@@ -252,4 +257,6 @@ def update_booking_status(
             booking_emails.booking_confirmed(db, booking)
         elif booking.status == "cancelled":
             booking_emails.booking_cancelled_by_salon(db, booking)
+    if booking.status == "completed" and previous in ("pending", "confirmed") and _is_recent(booking):
+        booking_emails.visit_completed(db, booking)
     return booking

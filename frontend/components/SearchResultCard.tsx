@@ -3,6 +3,7 @@ import { ArrowRight, MapPin } from "lucide-react";
 import { SearchedSalon } from "@/lib/types";
 import { formatCurrency } from "@/lib/format";
 import { categoryLabel, salonCover } from "@/lib/salonMeta";
+import Stars from "@/components/ui/Stars";
 import SmartImage from "@/components/ui/SmartImage";
 
 export default function SearchResultCard({ salon }: { salon: SearchedSalon }) {
@@ -26,6 +27,11 @@ export default function SearchResultCard({ salon }: { salon: SearchedSalon }) {
             <MapPin className="h-3.5 w-3.5" aria-hidden /> {salon.city}
             {salon.distance_km !== null && ` · about ${Math.max(1, Math.round(salon.distance_km))} km away`}
           </p>
+          {salon.rating !== null && (
+            <p className="mt-1.5 flex items-center gap-1.5 text-sm text-taupe">
+              <Stars rating={salon.rating} /> {salon.rating.toFixed(1)} ({salon.review_count})
+            </p>
+          )}
           {salon.matching_services.length > 0 && (
             <ul className="mt-3 space-y-0.5 text-sm text-ink">
               {salon.matching_services.map((service, i) => (

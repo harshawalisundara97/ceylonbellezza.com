@@ -43,6 +43,8 @@ const ACTION_LABEL: Record<string, string> = {
   "sign_in.role": "Changed access",
   "sign_in.password": "Gave a temporary password",
   "sign_in.removed": "Removed sign-in",
+  "review.hidden": "Hid a review",
+  "review.shown": "Showed a review again",
   "service.archived": "Archived service",
   "service.restored": "Restored service",
   "staff.archived": "Archived team member",

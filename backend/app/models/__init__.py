@@ -5,6 +5,7 @@ from app.models.content import ContentBlock
 from app.models.gallery import GalleryItem
 from app.models.lead import SalonLead
 from app.models.rate_limit import RateLimit
+from app.models.review import Review
 from app.models.salon import Salon, SalonHours
 from app.models.service import Service
 from app.models.staff import Staff, StaffAvailability, staff_services, TimeOff
@@ -25,4 +26,5 @@ __all__ = [
     "RateLimit",
     "AuditEntry",
     "TimeOff",
+    "Review",
 ]

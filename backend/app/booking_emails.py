@@ -146,3 +146,14 @@ def booking_moved_by_client(db: Session, booking: Booking, previous_start: datet
         "We've passed your new time to {salon}. It isn't confirmed yet: you'll get another email when the salon answers.",
         "View, move or cancel",
     )
+
+
+def visit_completed(db: Session, booking: Booking) -> bool:
+    return _to_client(
+        db,
+        booking,
+        "review-client",
+        "How was your visit to {salon}?",
+        "Thank you for visiting {salon}. A short review helps other people choose. Only your first name is shown with it.",
+        "Write a review",
+    )
