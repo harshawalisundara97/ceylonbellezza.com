@@ -8,13 +8,14 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app import audit, booking_emails, commission
+from app import audit, booking_emails, commission, offers, receipts
 from app.auth.dependencies import get_current_salon_admin
 from app.booking_rules import lock_salon
 from app.database import get_db
 from app.period import period
-from app.models import Booking, Payment, Product, Sale, SaleLine, Service, Staff
-from app.schemas.sale import MethodTotal, ProductLine, ReceiptSent, RefundRequest, SaleCreateRequest, SaleRead, SalesPeriod
+from app.models import Booking, ClientPackage, Payment, Product, Promotion, Sale, SaleLine, Service, Staff
+from app.schemas.offer import BookingOffers
+from app.schemas.sale import CancelRequest, MethodTotal, ProductLine, ReceiptSent, RefundRequest, SaleCreateRequest, SaleRead, SalesPeriod
 
 router = APIRouter(prefix="/dashboard/sales", tags=["sales"])
 
@@ -37,6 +38,21 @@ def _discount(payload: SaleCreateRequest, subtotal: Decimal) -> Decimal:
     return payload.discount_amount
 
 
+def _offer(payload: SaleCreateRequest, booking: Booking, db: Session) -> tuple[Decimal, str]:
+    """What the promotion or package takes off the service, and its name."""
+    if payload.promotion_id is not None:
+        offer, work_out, kind = db.get(Promotion, payload.promotion_id), offers.promotion_discount, "Promotion"
+    else:
+        offer, work_out, kind = db.get(ClientPackage, payload.used_package_id), offers.package_discount, "Package"
+    if offer is None or offer.salon_id != booking.salon_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"{kind} not found")
+    db.refresh(offer)  # it may have ended while this waited for its turn
+    try:
+        return work_out(db, offer, booking), offer.name
+    except offers.NotUsable as reason:
+        raise _conflict(str(reason))
+
+
 def _own_sale(sale_id: uuid.UUID, admin: dict, db: Session) -> Sale:
     sale = db.get(Sale, sale_id)
     if sale is None or sale.salon_id != uuid.UUID(admin["salon_id"]):
@@ -51,7 +67,7 @@ def _booking_to_pay(booking_id: uuid.UUID, salon_id: uuid.UUID, db: Session) -> 
     if booking.status not in ("confirmed", "completed"):
         raise _conflict("Only confirmed or completed bookings can be paid.")
     for earlier in db.query(Sale).filter(Sale.booking_id == booking.id):
-        if earlier.refunded < earlier.total:
+        if not earlier.cancelled:
             raise _conflict(f"This booking is already paid: see receipt {earlier.number}.")
     return booking
 
@@ -72,10 +88,9 @@ def record_sale(payload: SaleCreateRequest, admin: dict = Depends(get_current_sa
     salon_id = uuid.UUID(admin["salon_id"])
     # One at a time for each salon: receipt numbers have no gaps, and pressing twice can't charge twice.
     lock_salon(db, salon_id)
-    if payload.request_id is not None:
-        saved = db.query(Sale).filter(Sale.salon_id == salon_id, Sale.request_id == payload.request_id).first()
-        if saved is not None:
-            return saved
+    saved = receipts.saved_before(db, salon_id, payload.request_id)
+    if saved is not None:
+        return saved
     booking = _booking_to_pay(payload.booking_id, salon_id, db) if payload.booking_id else None
     staff_id = booking.staff_id if booking else None
     lines = []
@@ -89,29 +104,38 @@ def record_sale(payload: SaleCreateRequest, admin: dict = Depends(get_current_sa
     for position, item in enumerate(lines):
         item.position, item.amount = position, item.unit_price * item.quantity
     subtotal = sum(item.amount for item in lines)
-    discount = _discount(payload, subtotal)
+    off_service, reason = None, payload.discount_reason
+    if payload.promotion_id or payload.used_package_id:
+        off_service, reason = _offer(payload, booking, db)
+    discount = _discount(payload, subtotal) if off_service is None else off_service
     total = subtotal - discount
     paid = sum((p.amount for p in payload.payments), Decimal(0))
     if paid != total:
         raise _invalid(f"The payments add up to Rs. {paid:,.2f}, but the total is Rs. {total:,.2f}.")
 
-    last = db.query(func.max(Sale.number)).filter(Sale.salon_id == salon_id).scalar() or 0
     sale = Sale(
-        salon_id=salon_id, booking_id=payload.booking_id, request_id=payload.request_id, number=last + 1,
+        salon_id=salon_id, booking_id=payload.booking_id, request_id=payload.request_id,
         customer_name=booking.customer_name if booking else payload.customer_name,
-        subtotal=subtotal, discount=discount, discount_reason=payload.discount_reason if discount else "", total=total,
-        lines=lines,
+        subtotal=subtotal, discount=discount, discount_reason=reason if discount else "", total=total,
+        promotion_id=payload.promotion_id, used_package_id=payload.used_package_id, lines=lines,
         payments=[Payment(salon_id=salon_id, kind="payment", method=p.method, amount=p.amount) for p in payload.payments],
     )
     if booking:
-        commission.give(sale, service, db.get(Staff, staff_id) if staff_id else None)
-    db.add(sale)
-    changes = {"total": ["", f"{total:.2f}"]}
-    if discount:
-        changes["discount"] = ["", f"{discount:.2f}"]
-    audit.record(db, admin, "sale.recorded", f"Receipt {sale.number}", changes)
+        commission.give(sale, service, db.get(Staff, staff_id) if staff_id else None, off_service)
+    return receipts.save(db, admin, sale)
+
+
+@router.get("/offers/{booking_id}", response_model=BookingOffers)
+def list_booking_offers(booking_id: uuid.UUID, admin: dict = Depends(get_current_salon_admin), db: Session = Depends(get_db)):
+    """The promotions and packages that can pay for this booking."""
+    salon_id = uuid.UUID(admin["salon_id"])
+    lock_salon(db, salon_id)  # an old booking may get its client here
+    booking = db.query(Booking).filter(Booking.id == booking_id, Booking.salon_id == salon_id).first()
+    if booking is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking not found")
+    found = offers.for_booking(db, booking)
     db.commit()
-    return sale
+    return found
 
 
 @router.get("", response_model=SalesPeriod)
@@ -149,6 +173,33 @@ def list_sales(
     )
 
 
+def _put_back(sale: Sale, db: Session) -> None:
+    for item in sale.lines:
+        if item.product_id:
+            product = db.query(Product).filter(Product.id == item.product_id).populate_existing().one()
+            product.stock += item.quantity
+
+
+@router.post("/{sale_id}/cancel", response_model=SaleRead)
+def cancel_sale(
+    sale_id: uuid.UUID, payload: CancelRequest, admin: dict = Depends(get_current_salon_admin), db: Session = Depends(get_db)
+):
+    """Undoes a sale without money, such as a package visit recorded by mistake."""
+    lock_salon(db, uuid.UUID(admin["salon_id"]))
+    sale = _own_sale(sale_id, admin, db)
+    db.refresh(sale)
+    if sale.cancelled:
+        raise _conflict("This sale is already undone.")
+    if sale.total > 0:
+        raise _conflict("Refund this sale instead.")
+    if payload.restock:
+        _put_back(sale, db)
+    sale.cancelled = True
+    audit.record(db, admin, "sale.cancelled", f"Receipt {sale.number}", {"reason": ["", payload.reason]})
+    db.commit()
+    return sale
+
+
 @router.post("/{sale_id}/refunds", response_model=SaleRead, status_code=status.HTTP_201_CREATED)
 def refund_sale(
     sale_id: uuid.UUID, payload: RefundRequest, admin: dict = Depends(get_current_salon_admin), db: Session = Depends(get_db)
@@ -162,10 +213,8 @@ def refund_sale(
     if payload.restock:
         if payload.amount != left:
             raise _conflict("Products only go back into stock with a full refund.")
-        for item in sale.lines:
-            if item.product_id:
-                product = db.query(Product).filter(Product.id == item.product_id).populate_existing().one()
-                product.stock += item.quantity
+        _put_back(sale, db)
+    sale.cancelled = payload.amount == left
     before = sale.refunded
     sale.payments.append(
         Payment(

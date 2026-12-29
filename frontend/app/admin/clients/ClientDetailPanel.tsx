@@ -16,6 +16,7 @@ import Skeleton from "@/components/ui/Skeleton";
 import StatusBadge from "@/components/ui/StatusBadge";
 import Textarea from "@/components/ui/Textarea";
 import { useToast } from "@/components/ui/Toast";
+import ClientPackages from "./ClientPackages";
 import BookingDetailModal from "@/app/admin/bookings/BookingDetailModal";
 
 function ClientStat({ icon: Icon, label, value }: { icon: typeof Repeat; label: string; value: React.ReactNode }) {
@@ -213,6 +214,8 @@ export default function ClientDetailPanel({ clientId, onBack, onChanged }: Clien
         {bookings.length < total && <Button variant="secondary" size="sm" className="mt-4" loading={busy} onClick={more}>Show more</Button>}
       </div>
 
+      {canEdit && <ClientPackages clientId={clientId} clientName={client.name} />}
+
       {canEdit && (
         <div className="flex flex-wrap items-center gap-3 border-t border-hairline p-5">
           <p className="mr-auto text-sm text-taupe">When a client asks for their data</p>
@@ -224,7 +227,7 @@ export default function ClientDetailPanel({ clientId, onBack, onChanged }: Clien
       <ConfirmDialog
         open={erasing}
         title={`Delete everything about ${client.name}?`}
-        description="Their name, contact details, notes and reviews are removed for good. Past visits and payments stay in your reports without a name. This can't be undone."
+        description="Their name, contact details, notes, reviews and unused packages are removed for good. Past visits and payments stay in your reports without a name. This can't be undone."
         confirmLabel="Delete client"
         loading={busy}
         onConfirm={erase}

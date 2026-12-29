@@ -7,12 +7,12 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 | Status | In development. The live site is a demo, not ready for real clients |
 | Phase | 6. Payments (phases 1 to 5 are done except for tasks that wait on the owner) |
 | Current task | None in progress |
-| Last completed task | CBZ-068: Load test and indexes |
-| Completed | 53 of 69 |
-| Remaining | 16 (12 of them blocked) |
-| Latest tests | 670 backend tests, site lint, types, build and smoke tests pass (29 December 2026) |
+| Last completed task | CBZ-059: Promotions and packages |
+| Completed | 54 of 69 |
+| Remaining | 15 (12 of them blocked) |
+| Latest tests | 708 backend tests, site lint, types, build and smoke tests pass (29 December 2026) |
 | Latest commit | `git log -1` |
-| Next task | CBZ-059 |
+| Next task | CBZ-020 |
 
 ## How to resume
 
@@ -56,6 +56,9 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
   Closing a salon covers every table with a `salon_id`, new ones included. The log keeps what was done, not by whom.
 - `backend/scripts/load_test.py` holds the response time limits. The volume (300 salons, a million bookings, 5 visitors at once) is an
   assumption, not agreed with the owner. A search that looks at many calendars loads them together (`Calendars` in `app/schedule.py`).
+- Promotions and packages (`app/offers.py`): the day of the visit decides, not the day of payment. Uses are counted from sales that are
+  not `cancelled`, so nothing can drift. Terms never change: end one and add another. A visit paid with a package earns the stylist no
+  commission. Clients see offers on the salon's page, and the salon takes them off when the client pays, not when they book.
 - Totals come from `app/reports.py`; pages never download bookings to count them. A test holds the console to a second per request
   with 10,000 bookings.
 - Commission is worked out when a sale is saved (`app/commission.py`) and taken back when it is refunded, on that day. Rates are never sent

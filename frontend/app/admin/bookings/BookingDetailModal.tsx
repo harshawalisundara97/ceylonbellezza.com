@@ -74,7 +74,7 @@ export default function BookingDetailModal({ booking, onClose, onChanged }: Book
       current = false;
     };
   }, [bookingId, canMove]);
-  const unpaid = sales !== null && sales.every((sale) => sale.total > 0 && sale.refunded >= sale.total);
+  const unpaid = sales !== null && sales.every((sale) => sale.cancelled);
 
   async function changeStatus(status: BookingStatus) {
     if (!booking) return;
@@ -169,7 +169,7 @@ export default function BookingDetailModal({ booking, onClose, onChanged }: Book
                 <DetailRow icon={Banknote} label="Paid">
                   {sales.map((sale) => (
                     <button key={sale.id} type="button" onClick={() => setReceipt(sale)} className="mr-3 text-accent underline underline-offset-4">
-                      {formatMoney(sale.total)}{sale.refunded > 0 && `, ${formatMoney(sale.refunded)} refunded`} (receipt {sale.number})
+                      {formatMoney(sale.total)}{sale.cancelled && sale.total === 0 && ", undone"}{sale.refunded > 0 && `, ${formatMoney(sale.refunded)} refunded`} (receipt {sale.number})
                     </button>
                   ))}
                 </DetailRow>

@@ -3,6 +3,7 @@ import uuid
 from pydantic import BaseModel
 
 from app.schemas.hours import DayHours
+from app.schemas.offer import PublicPackage, PublicPromotion
 
 
 class PublicSalonSummary(BaseModel):
@@ -93,3 +94,5 @@ class PublicSalonDetail(BaseModel):
     opening_hours: list[DayHours]
     takes_online_bookings: bool
     content: dict[str, str]
+    promotions: list[PublicPromotion]
+    packages: list[PublicPackage]

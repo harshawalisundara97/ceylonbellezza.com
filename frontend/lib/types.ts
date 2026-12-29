@@ -76,6 +76,9 @@ export interface SalonDetail {
   staff: Staff[];
   gallery: GalleryItem[];
   content: Record<string, string>;
+  /** Running today and not used up. */
+  promotions: { name: string; percent: number | null; amount: number | null; service_name: string | null; last_day: string; once_per_client: boolean }[];
+  packages: { name: string; service_name: string; visits: number; price: number; valid_days: number }[];
   opening_hours: DayHours[];
   takes_online_bookings: boolean;
 }

@@ -15,7 +15,7 @@ from app.booking_rules import lock_salon
 from app.csv_file import csv_file
 from app.database import Base
 from app.models import (
-    AuditEntry, Booking, Client, ClientRecord, ClientRecordKey, Review, Sale, Salon, SalonAdmin, SalonLead, Service, Staff,
+    AuditEntry, Booking, Client, ClientPackage, ClientRecord, ClientRecordKey, Review, Sale, Salon, SalonAdmin, SalonLead, Service, Staff,
 )
 
 ERASED_NAME = "Deleted client"
@@ -45,6 +45,18 @@ def booking_details(db: Session, *conditions) -> list[dict]:
     ]
 
 
+def package_details(db: Session, *conditions) -> list[dict]:
+    rows = (
+        db.query(ClientPackage, Salon.name, Service.name)
+        .join(Salon, Salon.id == ClientPackage.salon_id).join(Service, Service.id == ClientPackage.service_id)
+        .filter(*conditions).order_by(ClientPackage.last_day)
+    )
+    return [
+        {"name": package.name, "salon": salon, "service": service, "visits": package.visits, "last_day": package.last_day.isoformat()}
+        for package, salon, service in rows
+    ]
+
+
 def _refuse_if_upcoming(db: Session, *conditions) -> None:
     ahead = db.query(Booking.id).filter(
         *conditions, Booking.status.in_(("pending", "confirmed")), Booking.ends_at > datetime.now(timezone.utc)
@@ -62,10 +74,17 @@ def _erase_bookings(db: Session, bookings: list[uuid.UUID]) -> None:
     )
 
 
+def _erase_package_receipts(db: Session, record_id: uuid.UUID) -> None:
+    """These have the client's name without having a booking."""
+    bought = select(ClientPackage.id).where(ClientPackage.client_record_id == record_id)
+    db.execute(update(Sale).where(Sale.sold_package_id.in_(bought)).values(customer_name=ERASED_NAME))
+
+
 def erase_client_record(db: Session, record: ClientRecord) -> None:
     """Everything one salon holds about one of its clients. Call with the salon locked."""
     _refuse_if_upcoming(db, Booking.client_record_id == record.id)
     _erase_bookings(db, list(db.scalars(select(Booking.id).where(Booking.client_record_id == record.id))))
+    _erase_package_receipts(db, record.id)
     db.execute(delete(ClientRecord).where(ClientRecord.id == record.id))
 
 
@@ -91,6 +110,8 @@ def erase_client(db: Session, client: Client) -> list[uuid.UUID]:
             delete(ClientRecord) if left is None
             else update(ClientRecord).values(name=left.customer_name, phone=left.customer_phone, email=left.customer_email, notes="")
         )
+        if left is None:
+            _erase_package_receipts(db, record_id)
         db.execute(change.where(ClientRecord.id == record_id))
     db.execute(delete(Client).where(Client.id == client.id))
     return salons

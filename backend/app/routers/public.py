@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app import client_records, booking_emails, localtime
+from app import client_records, booking_emails, localtime, offers
 from app.booking_choice import check_choice
 from app.booking_link import token_for
 from app.booking_rules import (
@@ -76,6 +76,8 @@ def get_salon_by_slug(slug: str, db: Session = Depends(get_db)):
     rated = db.query(by_salon).filter(by_salon.c.salon_id == salon.id).first()
     hours = db.query(SalonHours).filter(SalonHours.salon_id == salon.id).order_by(SalonHours.day_of_week).all()
 
+    promotions, packages = offers.public(db, salon.id)
+
     return PublicSalonDetail(
         id=salon.id,
         slug=salon.slug,
@@ -99,6 +101,8 @@ def get_salon_by_slug(slug: str, db: Session = Depends(get_db)):
             for block in content_blocks
             if block.key != "contact_info" or salon.has_module("contact_form")
         },
+        promotions=promotions,
+        packages=packages,
     )
 
 

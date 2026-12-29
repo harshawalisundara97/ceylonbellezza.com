@@ -1,23 +1,25 @@
 """A salon's own clients. Stylists see the clients they have bookings with, and only those bookings."""
 
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import case, func, or_
 from sqlalchemy.orm import Session
 
-from app import audit, personal_data
+from app import audit, localtime, offers, personal_data, receipts
 from app.auth.dependencies import get_current_salon_admin, get_salon_member, get_salon_owner, only_own_bookings
 from app.booking_rules import lock_salon
 from app.client_records import attach_missing, phone_key
 from app.database import get_db
-from app.models import Booking, ClientRecord, ClientRecordKey, Service, Staff
+from app.models import Booking, ClientPackage, ClientRecord, ClientRecordKey, Package, Payment, Sale, SaleLine, Service, Staff
 from app.schemas.booking import BookingRead, DashboardBookingRead
 from app.schemas.client_record import (
     ClientBookings, ClientDetail, ClientList, ClientListItem, MergeRequest, NotesRequest, PossibleDuplicate,
 )
+from app.schemas.offer import ClientPackageRead, SellPackageRequest
+from app.schemas.sale import SaleRead
 
 router = APIRouter(prefix="/dashboard/clients", tags=["clients"])
 
@@ -171,11 +173,45 @@ def merge_clients(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Their notes are too long together. Shorten them first.")
     record.notes = notes
     db.query(Booking).filter(Booking.client_record_id == other.id).update({"client_record_id": record.id})
+    db.query(ClientPackage).filter(ClientPackage.client_record_id == other.id).update({"client_record_id": record.id})
     db.query(ClientRecordKey).filter(ClientRecordKey.record_id == other.id).update({"record_id": record.id})
     db.delete(other)
     audit.record(db, admin, "client.merged", TARGET)
     db.commit()
     return read_client(client_id, admin, db)
+
+
+@router.get("/{client_id}/packages", response_model=list[ClientPackageRead])
+def list_client_packages(client_id: uuid.UUID, admin: dict = Depends(get_current_salon_admin), db: Session = Depends(get_db)):
+    record = _summary(client_id, admin, db).ClientRecord
+    return offers.of_client(db, record.salon_id, record.id)
+
+
+@router.post("/{client_id}/packages", response_model=SaleRead, status_code=status.HTTP_201_CREATED)
+def sell_package(
+    client_id: uuid.UUID, payload: SellPackageRequest, admin: dict = Depends(get_current_salon_admin), db: Session = Depends(get_db)
+):
+    salon_id = uuid.UUID(admin["salon_id"])
+    lock_salon(db, salon_id)
+    saved = receipts.saved_before(db, salon_id, payload.request_id)
+    if saved is not None:
+        return saved
+    record = _summary(client_id, admin, db).ClientRecord
+    package = db.query(Package).filter(Package.id == payload.package_id, Package.salon_id == salon_id, ~Package.archived).first()
+    if package is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Package not found")
+    sold = ClientPackage(
+        id=uuid.uuid4(), salon_id=salon_id, client_record_id=record.id, name=package.name, service_id=package.service_id,
+        visits=package.visits, last_day=localtime.today() + timedelta(days=package.valid_days),
+    )
+    db.add(sold)
+    db.flush()
+    return receipts.save(db, admin, Sale(
+        salon_id=salon_id, request_id=payload.request_id, customer_name=record.name, sold_package_id=sold.id,
+        subtotal=package.price, discount=0, total=package.price,
+        lines=[SaleLine(kind="package", name=package.name, position=0, quantity=1, unit_price=package.price, amount=package.price)],
+        payments=[Payment(salon_id=salon_id, kind="payment", method=payload.method, amount=package.price)],
+    ))
 
 
 @router.get("/{client_id}/export")
@@ -187,6 +223,7 @@ def export_client(client_id: uuid.UUID, admin: dict = Depends(get_current_salon_
     return {
         "name": record.name, "phone": record.phone, "email": record.email, "notes": record.notes,
         "bookings": personal_data.booking_details(db, Booking.client_record_id == record.id),
+        "packages": personal_data.package_details(db, ClientPackage.client_record_id == record.id),
     }
 
 

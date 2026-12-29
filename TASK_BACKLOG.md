@@ -115,7 +115,7 @@ The gaps in that older numbering (such as CBZ-SEC-003 to 008) come from a list t
 | CBZ-056 | **Client records**: notes, history, merge duplicates | Medium | CRM | CBZ-002 | One record per client per salon; no sharing between salons | Isolation, merge | Completed | fc4d1e3 |
 | CBZ-057 | **Expenses and cash flow** | Medium | Finance | CBZ-053 | Income less expenses per period | Totals | Completed | 466e3a9 |
 | CBZ-058 | **Stylist commission** | Medium | Finance | CBZ-053 | Rates per stylist or service; past periods stay fixed | Rate change | Completed | 466e3a9 |
-| CBZ-059 | **Promotions and packages** | Low | Marketing | CBZ-053 | Limits and dates enforced on the server | Expired, overused | Pending | |
+| CBZ-059 | **Promotions and packages** | Low | Marketing | CBZ-053 | Limits and dates enforced on the server | Expired, overused | Completed | see log |
 
 ## Phase 8: Reporting and analytics
 
@@ -139,5 +139,5 @@ The gaps in that older numbering (such as CBZ-SEC-003 to 008) come from a list t
 | CBZ-065 | **Plans and limits** per salon | Medium | Billing | CBZ-009 | Limits enforced by the API | Over the limit | Blocked: needs pricing decisions | |
 | CBZ-066 | **Subscription billing** | Medium | Billing | CBZ-054, CBZ-065 | Invoices, failed payment handling, grace period | Provider sandbox | Pending | |
 | CBZ-067 | **SMS and WhatsApp messages** | Medium | Messaging | CBZ-013 | Consent and cost limits per salon | Provider sandbox | Blocked: needs a provider account | |
-| CBZ-068 | **Load test and indexes** | Medium | Performance | CBZ-046 | Target response times met at agreed volume | Load script | Completed | see log |
+| CBZ-068 | **Load test and indexes** | Medium | Performance | CBZ-046 | Target response times met at agreed volume | Load script | Completed | aa13a9e |
 | CBZ-069 | **Data export and deletion** for clients and salons | High | Privacy | CBZ-056 | Export and erase on request, with an audit record | Nothing personal left | Completed | 50868ae |

@@ -5,6 +5,7 @@ import { categoryLabel, salonCover } from "@/lib/salonMeta";
 import { salonStructuredData } from "@/lib/structuredData";
 import SiteFrame from "@/components/SiteFrame";
 import SalonHero from "@/components/SalonHero";
+import OfferList from "@/components/OfferList";
 import ServiceList from "@/components/ServiceList";
 import StaffList from "@/components/StaffList";
 import GalleryGrid from "@/components/GalleryGrid";
@@ -54,6 +55,7 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
       <div className="mx-auto max-w-6xl px-5 pb-16 sm:px-8">
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1fr_330px] lg:gap-14">
           <div className="min-w-0">
+            {salon.promotions.length + salon.packages.length > 0 && <OfferList promotions={salon.promotions} packages={salon.packages} />}
             <Reveal>
               <ServiceList services={salon.services} bookable={salon.takes_online_bookings} />
             </Reveal>

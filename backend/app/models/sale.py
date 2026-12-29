@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Numeric, String, UniqueConstraint
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Numeric, String, UniqueConstraint, false
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -37,6 +37,17 @@ class Sale(Base):
     discount_reason: Mapped[str] = mapped_column(String(100), default="")
     total: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    # Fully refunded, or undone when nothing was paid. Then the booking can be paid again and what it used is free again.
+    cancelled: Mapped[bool] = mapped_column(default=False, server_default=false())
+    promotion_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("promotions.id", ondelete="SET NULL", name="fk_sales_promotion_id"), index=True
+    )
+    used_package_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("client_packages.id", ondelete="SET NULL", name="fk_sales_used_package_id"), index=True
+    )
+    sold_package_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("client_packages.id", ondelete="SET NULL", name="fk_sales_sold_package_id"), index=True
+    )
 
     lines: Mapped[list["SaleLine"]] = relationship(order_by="SaleLine.position", lazy="selectin")
     payments: Mapped[list["Payment"]] = relationship(order_by="Payment.created_at", lazy="selectin")
@@ -55,7 +66,7 @@ class SaleLine(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     sale_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("sales.id", ondelete="CASCADE"), index=True)
     position: Mapped[int]
-    kind: Mapped[str] = mapped_column(String(20))  # service, extra or product
+    kind: Mapped[str] = mapped_column(String(20))  # service, extra, product or package
     name: Mapped[str] = mapped_column(String(150))  # copied, so renaming a service leaves receipts alone
     quantity: Mapped[int]
     unit_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))

@@ -73,7 +73,7 @@ export default function SalesPage() {
                       <span className="block text-taupe">Receipt {sale.number}, {days.from === days.to ? formatTime(sale.created_at) : formatWhen(sale.created_at)}, {sale.lines.map((item) => item.name).join(", ")}</span>
                     </span>
                     <span className="flex items-center gap-3">
-                      {sale.refunded > 0 && <Badge variant="neutral">{sale.refunded === sale.total ? "Refunded" : "Partly refunded"}</Badge>}
+                      {(sale.refunded > 0 || sale.cancelled) && <Badge variant="neutral">{!sale.cancelled ? "Partly refunded" : sale.total > 0 ? "Refunded" : "Undone"}</Badge>}
                       <span className="font-semibold tabular text-ink">{formatMoney(sale.total)}</span>
                     </span>
                   </button>

@@ -3,7 +3,7 @@
 import { FormEvent, useState } from "react";
 import { createPortal } from "react-dom";
 import { Mail, Printer, Undo2 } from "lucide-react";
-import { emailReceipt, fromCents, METHODS, PaymentMethod, refundSale, Sale, toCents } from "@/lib/sales";
+import { cancelSale, emailReceipt, fromCents, METHODS, PaymentMethod, refundSale, Sale, toCents } from "@/lib/sales";
 import { formatMoney } from "@/lib/format";
 import Button from "@/components/ui/Button";
 import Dropdown from "@/components/ui/Dropdown";
@@ -18,13 +18,14 @@ export default function ReceiptModal({ sale, onClose, onChanged }: { sale: Sale;
   const { salon } = useAdminSalon();
   const { showToast } = useToast();
   const left = sale.total - sale.refunded;
+  const free = sale.total === 0; // nothing to refund, only to undo
   const [refunding, setRefunding] = useState(false);
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [reason, setReason] = useState("");
   const [restock, setRestock] = useState(false);
   const hasProducts = sale.lines.some((item) => item.kind === "product");
-  const isFullRefund = toCents(amount) === Math.round(left * 100);
+  const isFullRefund = free || toCents(amount) === Math.round(left * 100);
   const [busy, setBusy] = useState(false);
 
   async function run(action: () => Promise<void>) {
@@ -40,6 +41,13 @@ export default function ReceiptModal({ sale, onClose, onChanged }: { sale: Sale;
 
   function refund(event: FormEvent) {
     event.preventDefault();
+    if (free) {
+      return run(async () => {
+        onChanged(await cancelSale(sale.id, { reason, restock }));
+        setRefunding(false);
+        showToast("Undone. The booking can be paid again.", "success");
+      });
+    }
     const cents = toCents(amount);
     if (!cents) return showToast("Enter the amount to refund.", "error");
     run(async () => {
@@ -58,11 +66,11 @@ export default function ReceiptModal({ sale, onClose, onChanged }: { sale: Sale;
   const footer = refunding ? (
     <>
       <Button variant="ghost" onClick={() => setRefunding(false)} disabled={busy}>Back</Button>
-      <Button type="submit" form="refund-form" loading={busy}>Record refund</Button>
+      <Button type="submit" form="refund-form" loading={busy}>{free ? "Undo" : "Record refund"}</Button>
     </>
   ) : (
     <>
-      {left > 0 && (
+      {!sale.cancelled && (
         <Button
           variant="danger-ghost"
           className="sm:mr-auto"
@@ -71,7 +79,7 @@ export default function ReceiptModal({ sale, onClose, onChanged }: { sale: Sale;
             setRefunding(true);
           }}
         >
-          <Undo2 className="h-4 w-4" aria-hidden /> Refund
+          <Undo2 className="h-4 w-4" aria-hidden /> {free ? "Undo" : "Refund"}
         </Button>
       )}
       {sale.booking_id && <Button variant="secondary" onClick={sendEmail} loading={busy}><Mail className="h-4 w-4" aria-hidden /> Email</Button>}
@@ -81,10 +89,14 @@ export default function ReceiptModal({ sale, onClose, onChanged }: { sale: Sale;
 
   return (
     <>
-      <Modal open onClose={onClose} title={refunding ? `Refund receipt ${sale.number}` : `Receipt ${sale.number}`} footer={footer} size="sm">
+      <Modal open onClose={onClose} title={refunding ? `${free ? "Undo" : "Refund"} receipt ${sale.number}` : `Receipt ${sale.number}`} footer={footer} size="sm">
         {refunding ? (
           <form id="refund-form" className="space-y-4" onSubmit={refund}>
-            <p className="text-sm text-taupe">This records money you give back yourself. Nothing is sent to a card or bank from here.</p>
+            <p className="text-sm text-taupe">
+              {free ? "Nothing was paid, so there is nothing to give back. A package gets its visit back." : "This records money you give back yourself. Nothing is sent to a card or bank from here."}
+              {sale.lines.some((item) => item.kind === "package") && " With a full refund, the package can't be used any more."}
+            </p>
+            {!free && <>
             <Field label="Amount" htmlFor="refund-amount" hint={`Up to ${formatMoney(left)}`}>
               <Input id="refund-amount" inputMode="decimal" required value={amount} onChange={(e) => setAmount(e.target.value)} />
             </Field>
@@ -93,6 +105,7 @@ export default function ReceiptModal({ sale, onClose, onChanged }: { sale: Sale;
                 {METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
               </Dropdown>
             </Field>
+            </>}
             <Field label="Reason" htmlFor="refund-reason">
               <Input id="refund-reason" required maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} />
             </Field>

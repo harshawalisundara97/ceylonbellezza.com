@@ -7,14 +7,18 @@ from app.models import Sale, Service, Staff
 CENT = Decimal("0.01")
 
 
-def give(sale: Sale, service: Service, staff: Staff | None) -> None:
-    """Sets the commission of each line. A discount is shared over the lines; products earn none."""
+def give(sale: Sale, service: Service, staff: Staff | None, off_service: Decimal | None = None) -> None:
+    """Sets the commission of each line; products earn none. A discount is shared over the lines, unless it is
+    `off_service`: a promotion or package only takes it off the service. So a visit paid with a package earns nothing."""
     if staff is None or not sale.subtotal:
         return
     percent = service.commission_percent if service.commission_percent is not None else staff.commission_percent
     for item in sale.lines:
         if item.kind != "product":
-            paid = item.amount * sale.total / sale.subtotal
+            if off_service is None:
+                paid = item.amount * sale.total / sale.subtotal
+            else:
+                paid = item.amount - (off_service if item.kind == "service" else 0)
             item.commission = (paid * percent / 100).quantize(CENT, ROUND_HALF_UP)
 
 

@@ -9,6 +9,7 @@ from app.models.rate_limit import RateLimit
 from app.models.review import Review
 from app.models.client_record import ClientRecord, ClientRecordKey
 from app.models.expense import Expense
+from app.models.offer import ClientPackage, Package, Promotion
 from app.models.product import Product
 from app.models.sale import Payment, Sale, SaleLine
 from app.models.salon import Salon, SalonHours
@@ -38,6 +39,9 @@ __all__ = [
     "ClientRecordKey",
     "Expense",
     "Product",
+    "Promotion",
+    "Package",
+    "ClientPackage",
     "Sale",
     "SaleLine",
     "Payment",

@@ -5,7 +5,7 @@ from datetime import timedelta
 
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import delete, func
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -15,7 +15,7 @@ from app.auth.security import create_access_token, decode_access_token
 from app.booking_link import token_for
 from app.database import get_db
 from app.email import send_client_sign_in
-from app.models import Booking, Client, Salon, Service, client_favourites
+from app.models import Booking, Client, ClientPackage, ClientRecordKey, Salon, Service, client_favourites
 from app.rate_limit import CLIENT_LINK_PER_ADDRESS, CLIENT_LINK_PER_EMAIL, client_address, enforce
 from app.routers.public import salon_summaries
 from app.schemas.client import (
@@ -96,11 +96,13 @@ def read_me(client: Client = Depends(get_client)):
 @router.get("/export")
 def export_my_data(client: Client = Depends(get_client), db: Session = Depends(get_db)):
     """Everything held under this email address, except the notes a salon keeps: those are the salon's to give."""
+    records = select(ClientRecordKey.record_id).where(ClientRecordKey.key == client.email)
     return {
         "email": client.email,
         "account_created": client.created_at,
         "favourite_salons": [salon.name for salon in list_favourites(client, db)],
         "bookings": personal_data.booking_details(db, func.lower(Booking.customer_email) == client.email),
+        "packages": personal_data.package_details(db, ClientPackage.client_record_id.in_(records)),
     }
 
 

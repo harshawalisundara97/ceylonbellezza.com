@@ -6,10 +6,9 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from fastapi.testclient import TestClient
 
-from app.database import get_db
 from app.main import app
 from app.models import AuditEntry, Product, Sale, Salon
-from tests.conftest import TestSessionLocal, owner_token
+from tests.conftest import owner_token
 
 
 def _salon(db_session, slug):
@@ -37,17 +36,6 @@ def call(client, headers):
 @pytest.fixture()
 def product(call):
     return call("POST", "/products", {"name": "Shampoo", "price": "1250.50", "stock": 5, "low_stock_at": 2}).json()
-
-
-@pytest.fixture()
-def own_sessions(client):
-    """A session for each request, closed after it, as in the real app. The shared one would show unsaved changes."""
-
-    def own_session():
-        with TestSessionLocal() as session:
-            yield session
-
-    app.dependency_overrides[get_db] = own_session
 
 
 def _sale(product, quantity, amount, **more):

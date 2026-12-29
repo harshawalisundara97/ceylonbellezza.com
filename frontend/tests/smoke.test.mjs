@@ -26,6 +26,8 @@ const SALON = {
   gallery: [],
   content: {},
   takes_online_bookings: true,
+  promotions: [{ name: "New Year", percent: 20, amount: null, service_name: null, last_day: "2027-01-31", once_per_client: false }],
+  packages: [{ name: "Five cuts", service_name: "Haircut", visits: 5, price: 8000, valid_days: 180 }],
   opening_hours: [{ day_of_week: 0, start_time: "09:00", end_time: "18:00" }],
 };
 
@@ -98,6 +100,8 @@ test("salon page shows the salon named in the address", async () => {
   assert.equal(status, 200);
   assert.match(html, /<title>Test Salon, Kandy/);
   assert.match(html, /Haircut/);
+  assert.match(html, /20% off/);
+  assert.match(html, /Five cuts/);
 });
 
 test("unknown salons and unknown addresses answer 404", async () => {
@@ -109,7 +113,7 @@ test("search, sign-in, console and platform pages open", async () => {
   const paths = [
     "/search", "/join", "/booking", "/forgot-password", "/reset-password",
     "/admin/login", "/admin/account", "/admin", "/admin/bookings", "/admin/clients", "/admin/services", "/admin/staff", "/admin/gallery", "/admin/content",
-    "/platform/login", "/platform/account", "/platform", "/platform/leads", "/platform/activity", "/platform/reviews", "/platform/reports", "/account", "/admin/profile", "/admin/sign-ins", "/admin/sales", "/admin/products", "/admin/expenses", "/admin/reports", "/admin/commission",
+    "/platform/login", "/platform/account", "/platform", "/platform/leads", "/platform/activity", "/platform/reviews", "/platform/reports", "/account", "/admin/profile", "/admin/sign-ins", "/admin/sales", "/admin/products", "/admin/offers", "/admin/expenses", "/admin/reports", "/admin/commission",
   ];
   for (const path of paths) assert.equal((await get(path)).status, 200, path);
 });

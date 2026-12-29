@@ -60,6 +60,17 @@ def client(db_session):
     app.dependency_overrides.clear()
 
 
+@pytest.fixture()
+def own_sessions(client):
+    """A session for each request, closed after it, as in the real app. The shared one would show unsaved changes."""
+
+    def own_session():
+        with TestSessionLocal() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = own_session
+
+
 def open_every_day(db_session, salon, start="08:00", end="20:00"):
     """Give a salon opening hours, without which it takes no online bookings."""
     db_session.add_all(

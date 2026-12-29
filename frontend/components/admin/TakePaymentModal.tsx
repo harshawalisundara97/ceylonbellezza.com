@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import type { DashboardBooking } from "@/lib/adminData";
 import { formatMoney } from "@/lib/format";
+import { BookingOffers, fetchBookingOffers, longDay } from "@/lib/offers";
 import { fetchProducts, fromCents, METHODS, PaymentMethod, Product, recordSale, Sale, toCents } from "@/lib/sales";
 import Button from "@/components/ui/Button";
 import Dropdown from "@/components/ui/Dropdown";
@@ -27,6 +28,8 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
   const [discountKind, setDiscountKind] = useState<"amount" | "percent">("amount");
   const [discount, setDiscount] = useState("");
   const [reason, setReason] = useState("");
+  const [offers, setOffers] = useState<BookingOffers | null>(null);
+  const [offer, setOffer] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("cash");
   // Paid in two ways: this much the second way, the rest the first.
   const [split, setSplit] = useState<{ method: PaymentMethod; amount: string } | null>(null);
@@ -38,6 +41,15 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
       .then((all) => setProducts(all.filter((product) => !product.archived)))
       .catch(() => setError("Your products couldn't be loaded. Close this and try again."));
   }, []);
+  const bookingId = booking?.id;
+  useEffect(() => {
+    if (!bookingId) return;
+    fetchBookingOffers(bookingId)
+      .then(setOffers)
+      .catch(() => setError("Promotions and packages couldn't be loaded. Close this and try again to use one."));
+  }, [bookingId]);
+  const promotion = offers?.promotions.find((p) => p.id === offer);
+  const usedPackage = offers?.packages.find((p) => p.id === offer);
   const quantities = chosen.map((item) => (/^\d{1,4}$/.test(item.quantity) ? Number(item.quantity) : 0));
   const productCents = chosen.reduce((sum, item, i) => sum + Math.round(item.product.price * 100) * quantities[i], 0);
   const available = products.filter((product) => product.stock > 0 && !chosen.some((item) => item.product.id === product.id));
@@ -46,7 +58,8 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
   const subtotal = Math.round((booking?.price ?? 0) * 100) + productCents + extraCents.reduce<number>((sum, cents) => sum + (cents ?? 0), 0);
   const percent = /^\d{1,3}$/.test(discount.trim()) ? Number(discount) : null;
   // Rounded the way the API does it.
-  const discountCents = !discount.trim() ? 0 : discountKind === "amount" ? toCents(discount) : percent === null ? null : Math.round((subtotal * percent) / 100);
+  const offCents = promotion ? Math.round(promotion.discount * 100) : usedPackage ? Math.round((booking?.price ?? 0) * 100) : null;
+  const discountCents = offCents !== null ? offCents : !discount.trim() ? 0 : discountKind === "amount" ? toCents(discount) : percent === null ? null : Math.round((subtotal * percent) / 100);
   const total = subtotal - (discountCents ?? 0);
   const splitCents = split ? toCents(split.amount) : 0;
 
@@ -77,8 +90,8 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
           customer_name: customer,
           products: chosen.map((item, i) => ({ product_id: item.product.id, quantity: quantities[i] })),
           extras: extras.map((extra, i) => ({ name: extra.name, price: fromCents(extraCents[i] ?? 0) })),
-          ...(discountKind === "amount" ? { discount_amount: fromCents(discountCents ?? 0) } : { discount_percent: percent ?? 0 }),
-          discount_reason: reason,
+          ...(offCents !== null ? { promotion_id: promotion?.id, used_package_id: usedPackage?.id } : discountKind === "amount" ? { discount_amount: fromCents(discountCents ?? 0) } : { discount_percent: percent ?? 0 }),
+          discount_reason: offCents !== null ? "" : reason,
           payments: payments.filter((p) => p.cents > 0).map((p) => ({ method: p.method, amount: fromCents(p.cents) })),
         })
       );
@@ -151,7 +164,17 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
             <Input id="sale-client" maxLength={150} value={customer} onChange={(e) => setCustomer(e.target.value)} />
           </Field>
         )}
-        <div className="grid gap-4 sm:grid-cols-2">
+        {offers && offers.promotions.length + offers.packages.length > 0 && (
+          <Field label="Promotion or package" htmlFor="offer" optional hint={usedPackage && "The stylist earns no commission on a visit paid with a package."}>
+            <Dropdown id="offer" value={offer} onChange={(e) => setOffer(e.target.value)}>
+              <option value="">None</option>
+              {offers.packages.map((p) => <option key={p.id} value={p.id}>{p.name}, {p.left} of {p.visits} visits left, until {longDay(p.last_day)}</option>)}
+              {offers.promotions.map((p) => <option key={p.id} value={p.id}>{p.name}, {formatMoney(p.discount)} off</option>)}
+            </Dropdown>
+          </Field>
+        )}
+        {offCents !== null && <p className="flex justify-between gap-4 text-sm text-ink"><span>{(promotion ?? usedPackage)?.name}</span><span className="tabular">− {formatMoney(offCents / 100)}</span></p>}
+        {offCents === null && <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Discount" htmlFor="discount" optional>
             <div className="grid grid-cols-[1fr_5rem] gap-2">
               <Input id="discount" inputMode="decimal" value={discount} onChange={(e) => setDiscount(e.target.value)} />
@@ -164,7 +187,7 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
           <Field label="Reason for the discount" htmlFor="discount-reason" optional>
             <Input id="discount-reason" maxLength={100} value={reason} onChange={(e) => setReason(e.target.value)} />
           </Field>
-        </div>
+        </div>}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Paid by" htmlFor="payment-method">
             <Dropdown id="payment-method" value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>{methodOptions}</Dropdown>

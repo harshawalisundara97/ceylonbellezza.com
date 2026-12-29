@@ -41,12 +41,20 @@ class SaleCreateRequest(BaseModel):
     discount_amount: Money = Decimal(0)
     discount_percent: int = Field(default=0, ge=0, le=100)
     discount_reason: text(100) = ""
+    # Instead of a discount. The server works out what they take off the service.
+    promotion_id: uuid.UUID | None = None
+    used_package_id: uuid.UUID | None = None
     payments: list[PaymentIn] = Field(max_length=10)
 
     @model_validator(mode="after")
     def one_discount(self):
         if self.discount_amount and self.discount_percent:
             raise ValueError("Give the discount as an amount or as a percentage, not both")
+        offers = [self.promotion_id is not None, self.used_package_id is not None]
+        if sum(offers) + bool(self.discount_amount or self.discount_percent) > 1:
+            raise ValueError("Choose a discount, a promotion or a package, not several")
+        if any(offers) and self.booking_id is None:
+            raise ValueError("Promotions and packages are for bookings")
         if self.booking_id is None and not self.products:
             raise ValueError("Choose a booking or a product")
         ids = [item.product_id for item in self.products]
@@ -60,6 +68,13 @@ class RefundRequest(BaseModel):
     amount: Paid
     reason: line(200)
     # Only with the refund that completes the sale. Otherwise the stock is changed on the product.
+    restock: bool = False
+
+
+class CancelRequest(BaseModel):
+    """For a sale where nothing was paid, so there is nothing to refund."""
+
+    reason: line(200)
     restock: bool = False
 
 
@@ -93,6 +108,7 @@ class SaleRead(BaseModel):
     discount_reason: str
     total: float
     refunded: float
+    cancelled: bool
     created_at: datetime
     lines: list[SaleLineRead]
     payments: list[PaymentRead]

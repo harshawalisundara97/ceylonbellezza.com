@@ -23,6 +23,8 @@ export interface Sale {
   discount_reason: string;
   total: number;
   refunded: number;
+  /** Fully refunded, or undone when nothing was paid. */
+  cancelled: boolean;
   created_at: string;
   lines: { kind: string; name: string; quantity: number; unit_price: number; amount: number }[];
   payments: { kind: "payment" | "refund"; method: PaymentMethod; amount: number; reason: string; created_at: string }[];
@@ -45,6 +47,9 @@ export interface NewSale {
   discount_amount?: string;
   discount_percent?: number;
   discount_reason: string;
+  /** Instead of a discount. */
+  promotion_id?: string;
+  used_package_id?: string;
   payments: { method: PaymentMethod; amount: string }[];
 }
 
@@ -52,6 +57,7 @@ const post = <T>(path: string, body: unknown = {}) => adminFetch<T>(`/dashboard/
 
 export const recordSale = (sale: NewSale) => post<Sale>("", sale);
 export const refundSale = (id: string, refund: { method: PaymentMethod; amount: string; reason: string; restock: boolean }) => post<Sale>(`/${id}/refunds`, refund);
+export const cancelSale = (id: string, undo: { reason: string; restock: boolean }) => post<Sale>(`/${id}/cancel`, undo);
 export const emailReceipt = (id: string) => post<{ email_sent: boolean }>(`/${id}/email`);
 export const fetchBookingSales = (bookingId: string) => adminFetch<SalesPeriod>(`/dashboard/sales?booking_id=${bookingId}`).then((p) => p.sales);
 export const fetchSales = (days: Period) => adminFetch<SalesPeriod>(`/dashboard/sales?${periodQuery(days)}`);

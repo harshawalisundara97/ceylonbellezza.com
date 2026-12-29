@@ -34,7 +34,7 @@ test("public pages have no known accessibility problems", async ({ page }) => {
 
 test("the salon console has no known accessibility problems", async ({ page }) => {
   await signIn(page, "owner@glamour.lk");
-  await check(page, ["", "/bookings", "/clients", "/services", "/staff", "/gallery", "/content", "/profile", "/sign-ins", "/sales", "/products", "/expenses", "/reports", "/commission", "/account"].map((p) => `/admin${p}`));
+  await check(page, ["", "/bookings", "/clients", "/services", "/staff", "/gallery", "/content", "/profile", "/sign-ins", "/sales", "/products", "/offers", "/expenses", "/reports", "/commission", "/account"].map((p) => `/admin${p}`));
 });
 
 test("the operator console has no known accessibility problems", async ({ page }) => {
