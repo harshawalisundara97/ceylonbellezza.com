@@ -148,6 +148,17 @@ def booking_moved_by_client(db: Session, booking: Booking, previous_start: datet
     )
 
 
+def visit_tomorrow(db: Session, booking: Booking) -> bool:
+    return _to_client(
+        db,
+        booking,
+        "reminder-client",
+        "Tomorrow: your appointment at {salon}",
+        "This is a reminder of your appointment at {salon} tomorrow. If you can't come, please cancel or move it so someone else can have the time.",
+        "View, move or cancel",
+    )
+
+
 def visit_completed(db: Session, booking: Booking) -> bool:
     return _to_client(
         db,

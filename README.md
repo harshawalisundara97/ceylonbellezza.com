@@ -53,6 +53,7 @@ owners' sign-in details; without it nothing is emailed and the platform console 
 the temporary password), `EMAIL_FROM` (the sender; the default only delivers to the
 Resend account's own address, so set one on a verified domain for real use),
 `ALERT_EMAIL` (where to report server errors, at most hourly for each kind),
+`CRON_SECRET` (lets the schedule send reminders the day before a visit),
 `ANTHROPIC_API_KEY` (chat assistant).
 
 ### API docs and the raw database panel

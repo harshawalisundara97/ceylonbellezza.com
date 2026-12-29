@@ -51,7 +51,7 @@ The gaps in that older numbering (such as CBZ-SEC-003 to 008) come from a list t
 | CBZ-017 | **Password reset for owners and operators** | High | Accounts | CBZ-012 | Single-use, expiring link; same answer whether or not the email exists; old sessions end | Expiry, reuse, unknown email | Completed | 1cd94d3 |
 | CBZ-018 | **Change password, and force it after a temporary one** | High | Accounts | – | Owner changes it in the console; a temporary password only allows changing it | Wrong current password, forced change | Completed | 1cd94d3 |
 | CBZ-019 | **Verified sending domain** | High | Email | CBZ-012 | Mail arrives from the salon marketplace's own domain | Real test email | Blocked: needs a domain and DNS access | |
-| CBZ-020 | **Appointment reminders** | Medium | Email | CBZ-013, CBZ-019 | Sent once, a day before; skipped if cancelled | Double run sends once | Pending | |
+| CBZ-020 | **Appointment reminders** | Medium | Email | CBZ-013, CBZ-019 | Sent once, a day before; skipped if cancelled | Double run sends once | Blocked: built and tested; real delivery needs the domain of CBZ-019 | |
 
 ## Phase 3: Security and production launch readiness
 
@@ -115,7 +115,7 @@ The gaps in that older numbering (such as CBZ-SEC-003 to 008) come from a list t
 | CBZ-056 | **Client records**: notes, history, merge duplicates | Medium | CRM | CBZ-002 | One record per client per salon; no sharing between salons | Isolation, merge | Completed | fc4d1e3 |
 | CBZ-057 | **Expenses and cash flow** | Medium | Finance | CBZ-053 | Income less expenses per period | Totals | Completed | 466e3a9 |
 | CBZ-058 | **Stylist commission** | Medium | Finance | CBZ-053 | Rates per stylist or service; past periods stay fixed | Rate change | Completed | 466e3a9 |
-| CBZ-059 | **Promotions and packages** | Low | Marketing | CBZ-053 | Limits and dates enforced on the server | Expired, overused | Completed | see log |
+| CBZ-059 | **Promotions and packages** | Low | Marketing | CBZ-053 | Limits and dates enforced on the server | Expired, overused | Completed | 4a4a7ff |
 
 ## Phase 8: Reporting and analytics
 

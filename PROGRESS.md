@@ -5,14 +5,14 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 | | |
 |---|---|
 | Status | In development. The live site is a demo, not ready for real clients |
-| Phase | 6. Payments (phases 1 to 5 are done except for tasks that wait on the owner) |
+| Phase | All phases: everything that can be built without the owner is built |
 | Current task | None in progress |
 | Last completed task | CBZ-059: Promotions and packages |
 | Completed | 54 of 69 |
-| Remaining | 15 (12 of them blocked) |
-| Latest tests | 708 backend tests, site lint, types, build and smoke tests pass (29 December 2026) |
+| Remaining | 15 (13 blocked; CBZ-011 waits for CBZ-031, CBZ-066 for CBZ-054 and CBZ-065) |
+| Latest tests | 717 backend, 17 site and 17 browser tests pass, with lint, types and build (29 December 2026) |
 | Latest commit | `git log -1` |
-| Next task | CBZ-020 |
+| Next task | None can start without the owner. First: approve a release (CBZ-033), then CBZ-031 and CBZ-032 |
 
 ## How to resume
 
@@ -28,13 +28,14 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 | CBZ-031 Remove demo salons | Approval to delete them from the live database |
 | CBZ-032 Old demo passwords | Someone with production access to change them |
 | CBZ-019, CBZ-036 Email and web domain | A domain and access to its DNS |
+| CBZ-020 Reminders | The same domain, and `CRON_SECRET` set in the API project. The code is built and tested |
 | CBZ-029 Privacy policy and terms | Business name, contact details and approval of the text |
 | CBZ-042 Photo upload | A storage service |
 | CBZ-054, CBZ-065, CBZ-067 | Merchant account, plan pricing, SMS provider |
 | CBZ-064 Sinhala and Tamil | Fluent reviewers |
 | CBZ-052 Accessibility | Someone to try booking with VoiceOver or TalkBack. The rest is built and tested |
 
-## Live versions (checked 27 December 2026)
+## Live versions (checked 29 December 2026)
 
 - Site: commit 492be56 (Next.js 14). API: commit 291965f. Neither has any phase 1 work.
 - Pushes to `main` do not appear to deploy: the newest commit had no deployment, and earlier ones went live hours later.

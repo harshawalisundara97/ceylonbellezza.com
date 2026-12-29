@@ -48,6 +48,9 @@ class Booking(Base):
     reference: Mapped[str] = mapped_column(String(20), unique=True, index=True, default=new_reference)
     status: Mapped[str] = mapped_column(String(20), default="pending")
 
+    # The time a reminder was sent for, so a moved visit gets a new one.
+    reminded_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
     client_record_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("client_records.id", ondelete="SET NULL", name="fk_bookings_client_record_id"), index=True
     )
