@@ -4,17 +4,19 @@ import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { CalendarDays, Heart } from "lucide-react";
 import {
-  askForSignInLink, ClientApiError, forgetClient, getFavourites, getHistory, getMe, HistoryItem, isSignedIn, signInWithLink, signOutEverywhere,
+  askForSignInLink, ClientApiError, deleteMyData, downloadMyData, forgetClient, getFavourites, getHistory, getMe, HistoryItem, isSignedIn, signInWithLink, signOutEverywhere,
 } from "@/lib/clientAccount";
 import { formatCurrency } from "@/lib/format";
 import type { SalonSummary } from "@/lib/types";
 import Button from "@/components/ui/Button";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import EmptyState from "@/components/ui/EmptyState";
 import ErrorState from "@/components/ui/ErrorState";
 import Field from "@/components/ui/Field";
 import Input from "@/components/ui/Input";
 import Skeleton from "@/components/ui/Skeleton";
 import StatusBadge from "@/components/ui/StatusBadge";
+import { useToast } from "@/components/ui/Toast";
 import SalonCard from "./SalonCard";
 import { useT } from "@/lib/i18n/client";
 import { msg } from "@/lib/i18n/core";
@@ -64,6 +66,55 @@ function AskForLink({ notice }: { notice: string | null }) {
       </Field>
       <Button type="submit" size="lg" className="w-full" loading={busy}>{t("Send me a link")}</Button>
     </form>
+  );
+}
+
+function YourData({ failed, onDeleted }: { failed: (err: unknown) => void; onDeleted: () => void }) {
+  const t = useT();
+  const { showToast } = useToast();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true);
+    try {
+      await action();
+    } catch (err) {
+      failed(err);
+      showToast(t(messageOf(err)), "error");
+    } finally {
+      setBusy(false);
+      setAsking(false);
+    }
+  }
+
+  const erase = () =>
+    run(async () => {
+      await deleteMyData();
+      showToast(t("Your data is deleted"), "success");
+      onDeleted();
+    });
+
+  return (
+    <section aria-labelledby="your-data">
+      <h2 id="your-data" className="font-serif text-[2rem] font-semibold leading-none text-ink">{t("Your data")}</h2>
+      <p className="mt-3 max-w-xl text-sm text-taupe">
+        {t("Get a copy of what is kept under your email address, or delete it here and at every salon you booked. For the notes a salon keeps, ask the salon.")}
+      </p>
+      <div className="mt-4 flex flex-wrap gap-3">
+        <Button variant="secondary" disabled={busy} onClick={() => run(downloadMyData)}>{t("Download my data")}</Button>
+        <Button variant="danger-ghost" disabled={busy} onClick={() => setAsking(true)}>{t("Delete my data")}</Button>
+      </div>
+      <ConfirmDialog
+        open={asking}
+        title={t("Delete all your data?")}
+        description={t("Your booking history, reviews, favourites and contact details are removed for good, and links to your bookings stop working. This can't be undone.")}
+        confirmLabel={t("Delete my data")}
+        loading={busy}
+        onConfirm={erase}
+        onCancel={() => setAsking(false)}
+      />
+    </section>
   );
 }
 
@@ -154,6 +205,7 @@ function History({ onSignedOut }: { onSignedOut: (notice: string | null) => void
           </div>
         )}
       </section>
+      <YourData failed={failed} onDeleted={() => onSignedOut(null)} />
     </div>
   );
 }

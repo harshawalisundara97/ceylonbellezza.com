@@ -16,6 +16,7 @@ STYLIST = {
     ("GET", "/dashboard/salon"), ("GET", "/dashboard/clients"), ("GET", "/dashboard/clients/{client_id}"),
     ("GET", "/dashboard/clients/{client_id}/bookings"),
 }
+OWNER = {("DELETE", "/dashboard/clients/{client_id}"), ("GET", "/dashboard/salon/export")}
 CONSOLE = [
     (method.upper(), path) for path, methods in app.openapi()["paths"].items() if path.startswith("/dashboard") for method in methods
 ]
@@ -77,7 +78,7 @@ def test_permission_matrix(caller, method, path):
     url = re.sub(r"\{.*?\}", "00000000-0000-0000-0000-000000000000", path)
     allowed = {
         "owner": True,
-        "manager": not path.startswith("/dashboard/sign-ins"),
+        "manager": not path.startswith("/dashboard/sign-ins") and (method, path) not in OWNER,
         "stylist": (method, path) in STYLIST,
     }
     # An empty request: who is asking is checked before what they send.

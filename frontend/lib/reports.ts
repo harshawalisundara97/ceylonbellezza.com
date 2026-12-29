@@ -1,5 +1,6 @@
 import { adminFetch, adminFile } from "./adminApi";
 import type { BookingStatus, DashboardBooking } from "./adminData";
+import { saveFile } from "./saveFile";
 import { lastDays, Period, periodQuery } from "@/components/admin/PeriodPicker";
 
 export interface ReportRow {
@@ -45,11 +46,5 @@ export const fetchOverview = () => adminFetch<Overview>("/dashboard/overview");
 /** How often each service was booked in the last 90 days. */
 export const fetchServiceCounts = () => fetchReport(lastDays(90)).then((report) => new Map(report.services.map((s) => [s.id ?? "", s.booked])));
 
-export async function downloadBookings(days: Period): Promise<void> {
-  const url = URL.createObjectURL(await adminFile(`/dashboard/reports/bookings.csv?${periodQuery(days)}`));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `bookings-${days.from}-to-${days.to}.csv`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
+export const downloadBookings = async (days: Period) =>
+  saveFile(await adminFile(`/dashboard/reports/bookings.csv?${periodQuery(days)}`), `bookings-${days.from}-to-${days.to}.csv`);

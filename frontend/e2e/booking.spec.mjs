@@ -6,6 +6,7 @@ const OWNER = "owner@glamour.lk"; // from scripts/seed_demo_data.py
 const CLIENT = "Test Client";
 
 test("an owner opens the salon, a client books, the owner confirms and the client sees it", async ({ page, browser }) => {
+  test.slow(); // one long journey
   const owner = await (await browser.newContext()).newPage();
 
   await test.step("the owner signs in and sets opening hours", async () => {

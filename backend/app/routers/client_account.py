@@ -9,6 +9,7 @@ from sqlalchemy import delete, func
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app import audit, personal_data
 from app.auth.dependencies import oauth2_scheme
 from app.auth.security import create_access_token, decode_access_token
 from app.booking_link import token_for
@@ -90,6 +91,33 @@ def end_sessions(client: Client = Depends(get_client), db: Session = Depends(get
 @router.get("/me", response_model=ClientRead)
 def read_me(client: Client = Depends(get_client)):
     return ClientRead(email=client.email)
+
+
+@router.get("/export")
+def export_my_data(client: Client = Depends(get_client), db: Session = Depends(get_db)):
+    """Everything held under this email address, except the notes a salon keeps: those are the salon's to give."""
+    return {
+        "email": client.email,
+        "account_created": client.created_at,
+        "favourite_salons": [salon.name for salon in list_favourites(client, db)],
+        "bookings": personal_data.booking_details(db, func.lower(Booking.customer_email) == client.email),
+    }
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_my_data(client: Client = Depends(get_client), db: Session = Depends(get_db)):
+    me = {"role": "client", "id": str(client.id), "email": ""}  # the log never names clients
+    try:
+        salons = personal_data.erase_client(db, client)
+    except personal_data.UpcomingBookings:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="You have an upcoming booking. Cancel it first, or delete your data after your visit.",
+        )
+    for salon_id in salons or [None]:
+        audit.record(db, me, "client.erased", "Client record", salon_id=salon_id)
+    db.commit()
 
 
 @router.get("/bookings", response_model=ClientHistory)

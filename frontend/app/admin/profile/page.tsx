@@ -1,8 +1,9 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { adminFetch, AdminApiError } from "@/lib/adminApi";
+import { adminFetch, adminFile, AdminApiError } from "@/lib/adminApi";
 import type { SalonProfile } from "@/lib/adminData";
+import { saveFile } from "@/lib/saveFile";
 import { useAdminSalon } from "@/components/admin/AdminSalonContext";
 import Button from "@/components/ui/Button";
 import Field from "@/components/ui/Field";
@@ -72,12 +73,40 @@ function ProfileForm({ salon, onSaved }: { salon: SalonProfile; onSaved: (salon:
   );
 }
 
+function SalonCopy({ slug }: { slug: string }) {
+  const { showToast } = useToast();
+  const [busy, setBusy] = useState(false);
+
+  async function save() {
+    setBusy(true);
+    try {
+      saveFile(await adminFile("/dashboard/salon/export"), `${slug}.zip`);
+    } catch (err) {
+      showToast(err instanceof AdminApiError ? err.message : "Couldn't make the file. Try again.", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="max-w-2xl rounded-lg border border-line/80 bg-card p-5 shadow-xs sm:p-7">
+      <h2 className="text-[15px] font-semibold text-ink">A copy of your salon&rsquo;s data</h2>
+      <p className="mt-1 text-sm text-taupe">
+        Spreadsheets of your bookings, clients, sales, team and everything else, in one zip file. It has your clients&rsquo; contact details, so keep it
+        somewhere safe. To close your salon and have it all deleted, contact Ceylon Bellezza.
+      </p>
+      <Button variant="secondary" className="mt-4" loading={busy} onClick={save}>Download everything</Button>
+    </section>
+  );
+}
+
 export default function SalonProfilePage() {
   const { salon, setSalon } = useAdminSalon();
   return (
     <div className="space-y-6">
       <PageHeader eyebrow="Your salon" title="Salon profile" description="How clients find and reach you. Changes go live as soon as you save." />
       {salon ? <ProfileForm key={salon.slug} salon={salon} onSaved={setSalon} /> : <Skeleton className="h-96 max-w-2xl rounded-lg" />}
+      {salon?.your_role === "owner" && <SalonCopy slug={salon.slug} />}
     </div>
   );
 }

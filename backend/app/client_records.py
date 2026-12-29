@@ -41,7 +41,8 @@ def attach(db: Session, booking: Booking) -> None:
 
 def attach_missing(db: Session, salon_id: uuid.UUID) -> None:
     """Bookings from before there were records, or made by the older version during an update."""
-    missing = db.query(Booking).filter(Booking.salon_id == salon_id, Booking.client_record_id.is_(None))
+    # Erased bookings have no phone number, and stay without a client.
+    missing = db.query(Booking).filter(Booking.salon_id == salon_id, Booking.client_record_id.is_(None), Booking.customer_phone != "")
     if missing.first() is None:
         return
     lock_salon(db, salon_id)

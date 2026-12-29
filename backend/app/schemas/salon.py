@@ -68,3 +68,7 @@ class SalonProfileRead(BaseModel):
     cover_image: str
     your_role: str  # of the person asking
     your_staff_id: uuid.UUID | None  # set for stylists
+
+
+class SalonEraseRequest(BaseModel):
+    name: str = Field(max_length=200)

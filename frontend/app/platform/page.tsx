@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { Building2, CircleCheck, CirclePause, ExternalLink, Inbox, MapPin, Plus, Settings2 } from "lucide-react";
 import { platformFetch, PlatformApiError } from "@/lib/platformApi";
 import { PageHeader } from "@/components/ui/PageHeading";
@@ -82,6 +82,8 @@ export default function PlatformSalonsPage() {
   const [managing, setManaging] = useState<Salon | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirmSuspend, setConfirmSuspend] = useState(false);
+  const [erasing, setErasing] = useState<Salon | null>(null);
+  const [typedName, setTypedName] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [details, setDetails] = useState<SalonDetails>(EMPTY_SALON_DETAILS);
   const [slugTouched, setSlugTouched] = useState(false);
@@ -109,6 +111,22 @@ export default function PlatformSalonsPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  async function erase(event: FormEvent) {
+    event.preventDefault();
+    if (!erasing) return;
+    setBusy("erase");
+    try {
+      await platformFetch<void>(`/admin/salons/${erasing.id}/erase`, { method: "POST", body: JSON.stringify({ name: typedName }) });
+      setSalons((prev) => prev.filter((s) => s.id !== erasing.id));
+      showToast(`${erasing.name} is deleted`, "success");
+      setErasing(null);
+    } catch (err) {
+      showToast(err instanceof PlatformApiError ? err.message : "Couldn't delete the salon. Try again.", "error");
+    } finally {
+      setBusy(null);
+    }
+  }
 
   const counts = useMemo(
     () => ({
@@ -294,9 +312,21 @@ export default function PlatformSalonsPage() {
                   <CirclePause className="h-4 w-4" aria-hidden /> Suspend salon
                 </Button>
               ) : (
-                <Button variant="ghost" className="sm:mr-auto" loading={busy === "status"} onClick={() => setStatus(managing, "active")}>
-                  <CircleCheck className="h-4 w-4" aria-hidden /> Reactivate
-                </Button>
+                <div className="flex flex-wrap gap-2 sm:mr-auto">
+                  <Button variant="ghost" loading={busy === "status"} onClick={() => setStatus(managing, "active")}>
+                    <CircleCheck className="h-4 w-4" aria-hidden /> Reactivate
+                  </Button>
+                  <Button
+                    variant="danger-ghost"
+                    onClick={() => {
+                      setTypedName("");
+                      setErasing(managing);
+                      setManaging(null);
+                    }}
+                  >
+                    Delete salon
+                  </Button>
+                </div>
               )}
               <Link href={`/salons/${managing.slug}`} target="_blank" className="inline-flex h-10 items-center justify-center gap-2 rounded-sm border border-line bg-card px-4 text-sm font-medium text-ink shadow-xs hover:border-accent/40">
                 <ExternalLink className="h-4 w-4" aria-hidden /> Public page
@@ -345,6 +375,26 @@ export default function PlatformSalonsPage() {
         onConfirm={() => managing && setStatus(managing, "suspended")}
         onCancel={() => setConfirmSuspend(false)}
       />
+
+      <Modal
+        open={erasing !== null}
+        onClose={() => setErasing(null)}
+        size="sm"
+        title={`Delete ${erasing?.name ?? "this salon"}?`}
+        description="Its page, bookings, clients, sales, team and sign-ins are removed for good. This can't be undone. The owner can download a copy first, while the salon is active."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setErasing(null)} disabled={busy === "erase"}>Keep it</Button>
+            <Button type="submit" form="erase-salon" variant="danger" loading={busy === "erase"} disabled={typedName.trim() !== erasing?.name}>Delete salon</Button>
+          </>
+        }
+      >
+        <form id="erase-salon" onSubmit={erase}>
+          <Field label="Type the salon's name" htmlFor="erase-name">
+            <Input id="erase-name" autoComplete="off" value={typedName} onChange={(e) => setTypedName(e.target.value)} />
+          </Field>
+        </form>
+      </Modal>
 
       {/* Add salon */}
       <Modal

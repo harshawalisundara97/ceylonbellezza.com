@@ -1,5 +1,6 @@
 import { msg } from "./i18n/core";
 import { apiErrorMessage } from "./apiError";
+import { jsonFile, saveFile } from "./saveFile";
 import type { SalonSummary } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -55,3 +56,5 @@ export const getMe = () => call<{ email: string }>("/me");
 export const getHistory = (skip = 0) => call<{ bookings: HistoryItem[]; total: number }>(`/bookings?skip=${skip}`);
 export const getFavourites = () => call<SalonSummary[]>("/favourites");
 export const setFavourite = (slug: string, on: boolean) => call<void>(`/favourites/${slug}`, on ? "PUT" : "DELETE");
+export const downloadMyData = async () => saveFile(jsonFile(await call<unknown>("/export")), "my-ceylon-bellezza-data.json");
+export const deleteMyData = () => call<void>("/me", "DELETE").then(forgetClient);

@@ -129,7 +129,7 @@ The gaps in that older numbering (such as CBZ-SEC-003 to 008) come from a list t
 
 | ID | Task | Priority | Category | Depends on | Acceptance criteria | Tests | Status | Commit |
 |---|---|---|---|---|---|---|---|---|
-| CBZ-063 | **Language support in the site** and a language switch | High | Languages | CBZ-008 | Text comes from language files; missing keys fail the tests | Key parity | Completed | see log |
+| CBZ-063 | **Language support in the site** and a language switch | High | Languages | CBZ-008 | Text comes from language files; missing keys fail the tests | Key parity | Completed | b02b4ef |
 | CBZ-064 | **Sinhala and Tamil text** for public pages and emails | High | Languages | CBZ-013, CBZ-063 | Reviewed by fluent speakers | Reviewer sign-off | Blocked: needs reviewers | |
 
 ## Phase 10: SaaS subscriptions and scaling
@@ -140,4 +140,4 @@ The gaps in that older numbering (such as CBZ-SEC-003 to 008) come from a list t
 | CBZ-066 | **Subscription billing** | Medium | Billing | CBZ-054, CBZ-065 | Invoices, failed payment handling, grace period | Provider sandbox | Pending | |
 | CBZ-067 | **SMS and WhatsApp messages** | Medium | Messaging | CBZ-013 | Consent and cost limits per salon | Provider sandbox | Blocked: needs a provider account | |
 | CBZ-068 | **Load test and indexes** | Medium | Performance | CBZ-046 | Target response times met at agreed volume | Load script | Pending | |
-| CBZ-069 | **Data export and deletion** for clients and salons | High | Privacy | CBZ-056 | Export and erase on request, with an audit record | Nothing personal left | Pending | |
+| CBZ-069 | **Data export and deletion** for clients and salons | High | Privacy | CBZ-056 | Export and erase on request, with an audit record | Nothing personal left | Completed | see log |

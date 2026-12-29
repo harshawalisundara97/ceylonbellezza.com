@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
 /** No email arrives here, so the test signs the same link the API would send. */
@@ -8,7 +9,7 @@ function signInLink(email) {
   return `/account#${body}.${createHmac("sha256", process.env.JWT_SECRET_KEY).update(body).digest("base64url")}`;
 }
 
-test("a client signs in with their link and saves a favourite salon", async ({ page }) => {
+test("a client signs in with their link, saves a favourite salon and deletes their data", async ({ page }) => {
   const link = signInLink("favourites@example.com");
   await page.goto(link);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -23,9 +24,17 @@ test("a client signs in with their link and saves a favourite salon", async ({ p
   await expect(page.getByRole("heading", { name: "Glamour Salon Colombo" })).toBeVisible();
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/account.png`, fullPage: true });
 
-  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download my data" }).click()]);
+  expect(JSON.parse(readFileSync(await file.path(), "utf8")).favourite_salons).toEqual(["Glamour Salon Colombo"]);
+  await page.getByRole("button", { name: "Delete my data" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete my data" }).click();
+  await expect(page.getByText("Your data is deleted")).toBeVisible();
   await expect(page.getByLabel("Email")).toBeVisible();
   await page.goto("/");
+  await page.goto(link);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByText("No bookings yet")).toBeVisible(); // a new, empty account
+  await expect(page.getByText("Save a salon on its page")).toBeVisible();
   await page.goto(link);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByText("already used")).toBeVisible();

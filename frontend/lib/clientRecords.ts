@@ -1,5 +1,6 @@
 import { adminFetch } from "./adminApi";
 import type { DashboardBooking } from "./adminData";
+import { jsonFile, saveFile } from "./saveFile";
 
 export type ClientSort = "recent" | "visits" | "name";
 
@@ -37,3 +38,7 @@ export const saveClientNotes = (id: string, notes: string) =>
 
 export const mergeClients = (keep: string, other: string) =>
   adminFetch<ClientDetail>(`/dashboard/clients/${keep}/merge`, { method: "POST", body: JSON.stringify({ other_id: other }) });
+
+export const downloadClient = async (id: string) => saveFile(jsonFile(await adminFetch<unknown>(`/dashboard/clients/${id}/export`)), "client-data.json");
+
+export const eraseClient = (id: string) => adminFetch<void>(`/dashboard/clients/${id}`, { method: "DELETE" });

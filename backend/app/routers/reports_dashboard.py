@@ -1,5 +1,3 @@
-import csv
-import io
 import uuid
 from datetime import timedelta
 
@@ -10,6 +8,7 @@ from sqlalchemy.orm import Session
 from app import localtime, reports
 from app.auth.dependencies import get_current_salon_admin
 from app.client_records import attach_missing
+from app.csv_file import csv_file
 from app.database import get_db
 from app.models import Booking, Payment, Sale, Service, Staff
 from app.period import Period, period
@@ -32,12 +31,6 @@ def read_report(days: Period = Depends(period), admin: dict = Depends(get_curren
     )
 
 
-def _cell(value) -> str:
-    """Names are typed by people, and a spreadsheet would run one that starts like a formula."""
-    text = str(value)
-    return "'" + text if text.startswith(("=", "+", "-", "@", "\t", "\r")) else text
-
-
 @router.get("/reports/bookings.csv")
 def export_bookings(days: Period = Depends(period), admin: dict = Depends(get_current_salon_admin), db: Session = Depends(get_db)):
     """For the salon's accounts. Clients are left out: a booking is named by its reference."""
@@ -54,19 +47,14 @@ def export_bookings(days: Period = Depends(period), admin: dict = Depends(get_cu
         .filter(Booking.salon_id == uuid.UUID(admin["salon_id"]), days.includes(Booking.scheduled_at))
         .order_by(Booking.scheduled_at, Booking.reference)
     )
-    file = io.StringIO()
-    writer = csv.writer(file)
-    writer.writerow(["Reference", "Day", "Time", "Service", "Stylist", "Status", "Price", "Paid"])
+    header = ["Reference", "Day", "Time", "Service", "Stylist", "Status", "Price", "Paid"]
+    lines = []
     for booking, service, stylist, amount in rows:
         when = booking.scheduled_at.astimezone(localtime.SALON_TZ)
-        writer.writerow([
-            booking.reference, f"{when:%Y-%m-%d}", f"{when:%H:%M}", _cell(service), _cell(stylist or ""), booking.status,
-            booking.price, "" if amount is None else amount,
-        ])
+        lines.append([booking.reference, f"{when:%Y-%m-%d}", f"{when:%H:%M}", service, stylist, booking.status, booking.price, amount])
     name = f"bookings-{days.first}-to-{days.last}.csv"
-    # The mark at the start lets Excel read Sinhala and Tamil names.
     return Response(
-        "\ufeff" + file.getvalue(), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{name}"'}
+        csv_file(header, lines), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{name}"'}
     )
 
 

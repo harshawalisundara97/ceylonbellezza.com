@@ -23,7 +23,7 @@ def get_booking(x_booking_token: str = Header(default="", max_length=200), db: S
     # In a header, not the address, so it stays out of access logs.
     booking_id = booking_id_from(x_booking_token)
     booking = db.get(Booking, booking_id) if booking_id else None
-    if booking is None:
+    if booking is None or not booking.customer_phone:  # erased
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="This booking link isn't valid. Please check the whole link was copied."
         )

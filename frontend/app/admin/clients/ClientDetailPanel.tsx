@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CalendarClock, ChevronLeft, Mail, Phone, Repeat, UserX, Wallet } from "lucide-react";
 import type { DashboardBooking } from "@/lib/adminData";
-import { ClientDetail, fetchClient, fetchClientBookings, mergeClients, saveClientNotes } from "@/lib/clientRecords";
+import { ClientDetail, downloadClient, eraseClient, fetchClient, fetchClientBookings, mergeClients, saveClientNotes } from "@/lib/clientRecords";
 import { formatDate, formatTime } from "@/lib/salonTime";
 import { formatCurrency } from "@/lib/format";
 import { useAdminSalon } from "@/components/admin/AdminSalonContext";
@@ -41,6 +41,7 @@ export default function ClientDetailPanel({ clientId, onBack, onChanged }: Clien
   const { salon } = useAdminSalon();
   const canEdit = salon !== null && salon.your_role !== "stylist";
   const { showToast } = useToast();
+  const [erasing, setErasing] = useState(false);
   const [client, setClient] = useState<ClientDetail | null>(null);
   const [bookings, setBookings] = useState<DashboardBooking[]>([]);
   const [total, setTotal] = useState(0);
@@ -103,6 +104,18 @@ export default function ClientDetailPanel({ clientId, onBack, onChanged }: Clien
         onChanged();
       } finally {
         setMerging(null);
+      }
+    });
+
+  const erase = () =>
+    run(async () => {
+      try {
+        await eraseClient(clientId);
+        showToast("The client's data is deleted", "success");
+        onBack();
+        onChanged();
+      } finally {
+        setErasing(false);
       }
     });
 
@@ -200,6 +213,23 @@ export default function ClientDetailPanel({ clientId, onBack, onChanged }: Clien
         {bookings.length < total && <Button variant="secondary" size="sm" className="mt-4" loading={busy} onClick={more}>Show more</Button>}
       </div>
 
+      {canEdit && (
+        <div className="flex flex-wrap items-center gap-3 border-t border-hairline p-5">
+          <p className="mr-auto text-sm text-taupe">When a client asks for their data</p>
+          <Button variant="secondary" size="sm" disabled={busy} onClick={() => run(() => downloadClient(clientId))}>Download a copy</Button>
+          {salon.your_role === "owner" && <Button variant="danger-ghost" size="sm" disabled={busy} onClick={() => setErasing(true)}>Delete client</Button>}
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={erasing}
+        title={`Delete everything about ${client.name}?`}
+        description="Their name, contact details, notes and reviews are removed for good. Past visits and payments stay in your reports without a name. This can't be undone."
+        confirmLabel="Delete client"
+        loading={busy}
+        onConfirm={erase}
+        onCancel={() => setErasing(false)}
+      />
       <BookingDetailModal
         booking={selected}
         onClose={() => setSelected(null)}

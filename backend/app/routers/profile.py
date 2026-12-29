@@ -1,10 +1,10 @@
 import uuid
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 
-from app import audit
-from app.auth.dependencies import get_current_salon_admin, get_salon_member
+from app import audit, personal_data
+from app.auth.dependencies import get_current_salon_admin, get_salon_member, get_salon_owner
 from app.database import get_db
 from app.models import Salon
 from app.onboarding import look_up_position
@@ -51,3 +51,12 @@ def save_profile(payload: SalonProfile, admin: dict = Depends(get_current_salon_
     db.commit()
     db.refresh(salon)
     return _read(salon, admin)
+
+
+@router.get("/export")
+def export_everything(admin: dict = Depends(get_salon_owner), db: Session = Depends(get_db)):
+    salon = db.get(Salon, uuid.UUID(admin["salon_id"]))
+    file = personal_data.export_salon(db, salon)
+    audit.record(db, admin, "salon.exported", salon.name)
+    db.commit()
+    return Response(file, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{salon.slug}.zip"'})

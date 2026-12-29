@@ -8,8 +8,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import case, func, or_
 from sqlalchemy.orm import Session
 
-from app import audit
-from app.auth.dependencies import get_current_salon_admin, get_salon_member, only_own_bookings
+from app import audit, personal_data
+from app.auth.dependencies import get_current_salon_admin, get_salon_member, get_salon_owner, only_own_bookings
 from app.booking_rules import lock_salon
 from app.client_records import attach_missing, phone_key
 from app.database import get_db
@@ -176,3 +176,30 @@ def merge_clients(
     audit.record(db, admin, "client.merged", TARGET)
     db.commit()
     return read_client(client_id, admin, db)
+
+
+@router.get("/{client_id}/export")
+def export_client(client_id: uuid.UUID, admin: dict = Depends(get_current_salon_admin), db: Session = Depends(get_db)):
+    """For a client who asks what the salon holds about them."""
+    record = _summary(client_id, admin, db).ClientRecord
+    audit.record(db, admin, "client.exported", TARGET)
+    db.commit()
+    return {
+        "name": record.name, "phone": record.phone, "email": record.email, "notes": record.notes,
+        "bookings": personal_data.booking_details(db, Booking.client_record_id == record.id),
+    }
+
+
+@router.delete("/{client_id}", status_code=status.HTTP_204_NO_CONTENT)
+def erase_client(client_id: uuid.UUID, admin: dict = Depends(get_salon_owner), db: Session = Depends(get_db)):
+    lock_salon(db, uuid.UUID(admin["salon_id"]))
+    record = _summary(client_id, admin, db).ClientRecord
+    try:
+        personal_data.erase_client_record(db, record)
+    except personal_data.UpcomingBookings:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="This client has an upcoming booking. Cancel it first, or wait until it is over."
+        )
+    audit.record(db, admin, "client.erased", TARGET)
+    db.commit()
