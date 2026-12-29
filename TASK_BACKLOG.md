@@ -122,7 +122,7 @@ The gaps in that older numbering (such as CBZ-SEC-003 to 008) come from a list t
 | ID | Task | Priority | Category | Depends on | Acceptance criteria | Tests | Status | Commit |
 |---|---|---|---|---|---|---|---|---|
 | CBZ-060 | **Owner reports**: revenue, services, stylists, no-shows, with export | High | Reports | CBZ-002, CBZ-039 | Calculated by the API in Sri Lankan days | Known data set | Completed | b91c483 |
-| CBZ-061 | **Operator reports**: active salons, bookings, growth | Medium | Reports | CBZ-060 | Totals only, no client details | Known data set | Completed | see log |
+| CBZ-061 | **Operator reports**: active salons, bookings, growth | Medium | Reports | CBZ-060 | Totals only, no client details | Known data set | Completed | f46d25e |
 | CBZ-062 | **Server-side paging** for bookings and clients. The console loads whole ranges and calculates in the browser | Medium | Performance | CBZ-056 | Stays quick with 10,000 bookings | Timed test | Completed | b91c483 |
 
 ## Phase 9: Sinhala, Tamil and English
@@ -139,5 +139,5 @@ The gaps in that older numbering (such as CBZ-SEC-003 to 008) come from a list t
 | CBZ-065 | **Plans and limits** per salon | Medium | Billing | CBZ-009 | Limits enforced by the API | Over the limit | Blocked: needs pricing decisions | |
 | CBZ-066 | **Subscription billing** | Medium | Billing | CBZ-054, CBZ-065 | Invoices, failed payment handling, grace period | Provider sandbox | Pending | |
 | CBZ-067 | **SMS and WhatsApp messages** | Medium | Messaging | CBZ-013 | Consent and cost limits per salon | Provider sandbox | Blocked: needs a provider account | |
-| CBZ-068 | **Load test and indexes** | Medium | Performance | CBZ-046 | Target response times met at agreed volume | Load script | Pending | |
+| CBZ-068 | **Load test and indexes** | Medium | Performance | CBZ-046 | Target response times met at agreed volume | Load script | Completed | see log |
 | CBZ-069 | **Data export and deletion** for clients and salons | High | Privacy | CBZ-056 | Export and erase on request, with an audit record | Nothing personal left | Completed | 50868ae |

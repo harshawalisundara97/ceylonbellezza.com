@@ -79,6 +79,9 @@ PYTHONPATH=. .venv/bin/python scripts/seed_demo_data.py      # salons, services,
 PYTHONPATH=. .venv/bin/python scripts/seed_demo_activity.py  # cover photos, working hours, ~2 months of bookings
 ```
 
+`scripts/load_test.py` measures how quickly the API answers with 300 salons and a million bookings.
+It needs an empty local database of its own; how to run it is at the top of the file.
+
 All demo salons, people and contact details are fictional. Demo clients use
 `@example.com` addresses; `seed_demo_activity.py --remove` deletes their bookings.
 

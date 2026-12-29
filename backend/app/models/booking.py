@@ -28,11 +28,12 @@ class Booking(Base):
             unique=True,
             postgresql_where=text("status <> 'cancelled'"),
         ),
+        Index("ix_bookings_salon_scheduled", "salon_id", "scheduled_at"),  # calendars, free times and reports
         Index("ix_bookings_client_email", text("lower(customer_email)")),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    salon_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("salons.id"), index=True)
+    salon_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("salons.id"))
     service_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("services.id"))
     staff_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("staff.id"), nullable=True)
     customer_name: Mapped[str] = mapped_column(String(150))

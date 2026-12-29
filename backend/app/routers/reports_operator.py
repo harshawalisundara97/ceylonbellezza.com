@@ -16,16 +16,22 @@ from app.schemas.report import MarketplaceReport, MarketplaceTotals, SalonRow
 router = APIRouter(prefix="/admin/reports", tags=["reports"], dependencies=[Depends(get_current_platform_admin)])
 
 
-def _totals(db: Session, days: Period) -> MarketplaceTotals:
-    booked, completed, no_shows, value, salons = (
-        db.query(
-            reports.BOOKED, reports.COMPLETED, reports.NO_SHOWS, reports.VALUE,
-            func.count(func.distinct(Booking.salon_id)).filter(Booking.status != "cancelled"),
-        ).filter(days.includes(Booking.scheduled_at)).one()
+def _by_salon(db: Session, days: Period) -> list[SalonRow]:
+    """Every salon, also those without bookings, busiest first."""
+    rows = (
+        db.query(Salon.id, Salon.name, Salon.city, Salon.status, reports.BOOKED, reports.COMPLETED, reports.NO_SHOWS, reports.VALUE)
+        .outerjoin(Booking, (Booking.salon_id == Salon.id) & days.includes(Booking.scheduled_at))
+        .group_by(Salon.id).order_by(reports.BOOKED.desc(), func.lower(Salon.name), Salon.id)
     )
-    new_salons = db.query(func.count(Salon.id)).filter(days.includes(Salon.created_at)).scalar()
+    names = ("id", "name", "city", "status", "booked", "completed", "no_shows", "value")
+    return [SalonRow(**dict(zip(names, row))) for row in rows]
+
+
+def _totals(db: Session, days: Period, salons: list[SalonRow]) -> MarketplaceTotals:
     return MarketplaceTotals(
-        booked=booked, completed=completed, no_shows=no_shows, value=value, salons_with_bookings=salons, new_salons=new_salons
+        **{name: sum(getattr(salon, name) for salon in salons) for name in ("booked", "completed", "no_shows", "value")},
+        salons_with_bookings=sum(salon.booked > 0 for salon in salons),
+        new_salons=db.query(func.count(Salon.id)).filter(days.includes(Salon.created_at)).scalar(),
     )
 
 
@@ -34,14 +40,8 @@ def read_marketplace(days: Period = Depends(period), db: Session = Depends(get_d
     first = days.first - timedelta(days=(days.last - days.first).days + 1)
     before = Period(first, days.first - timedelta(days=1), localtime.day_start(first), days.start)
     listed = dict(db.query(Salon.status, func.count()).group_by(Salon.status).all())
-    salons = (
-        db.query(Salon.id, Salon.name, Salon.city, Salon.status, reports.BOOKED, reports.COMPLETED, reports.NO_SHOWS, reports.VALUE)
-        .outerjoin(Booking, (Booking.salon_id == Salon.id) & days.includes(Booking.scheduled_at))
-        .group_by(Salon.id).order_by(reports.BOOKED.desc(), func.lower(Salon.name), Salon.id)
-    )
-    names = ("id", "name", "city", "status", "booked", "completed", "no_shows", "value")
+    salons = _by_salon(db, days)
     return MarketplaceReport(
         active_salons=listed.get("active", 0), suspended_salons=listed.get("suspended", 0),
-        now=_totals(db, days), before=_totals(db, before),
-        salons=[SalonRow(**dict(zip(names, row))) for row in salons],
+        now=_totals(db, days, salons), before=_totals(db, before, _by_salon(db, before)), salons=salons,
     )

@@ -7,12 +7,12 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 | Status | In development. The live site is a demo, not ready for real clients |
 | Phase | 6. Payments (phases 1 to 5 are done except for tasks that wait on the owner) |
 | Current task | None in progress |
-| Last completed task | CBZ-061: Operator reports |
-| Completed | 52 of 69 |
-| Remaining | 17 (12 of them blocked) |
+| Last completed task | CBZ-068: Load test and indexes |
+| Completed | 53 of 69 |
+| Remaining | 16 (12 of them blocked) |
 | Latest tests | 670 backend tests, site lint, types, build and smoke tests pass (29 December 2026) |
 | Latest commit | `git log -1` |
-| Next task | CBZ-068 |
+| Next task | CBZ-059 |
 
 ## How to resume
 
@@ -54,6 +54,8 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 - Copies and erasing are in `app/personal_data.py`. Erased visits and payments stay in the salon's figures without a name. Nothing is
   erased while a visit is still ahead. A name typed on a sale without a booking belongs to no client record, so it is not found.
   Closing a salon covers every table with a `salon_id`, new ones included. The log keeps what was done, not by whom.
+- `backend/scripts/load_test.py` holds the response time limits. The volume (300 salons, a million bookings, 5 visitors at once) is an
+  assumption, not agreed with the owner. A search that looks at many calendars loads them together (`Calendars` in `app/schedule.py`).
 - Totals come from `app/reports.py`; pages never download bookings to count them. A test holds the console to a second per request
   with 10,000 bookings.
 - Commission is worked out when a sale is saved (`app/commission.py`) and taken back when it is refunded, on that day. Rates are never sent

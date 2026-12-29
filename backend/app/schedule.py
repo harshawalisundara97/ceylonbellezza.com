@@ -31,6 +31,7 @@ from app.models import Booking, Salon, SalonHours, Service, Staff, StaffAvailabi
 from app.schemas.booking import AvailabilityResponse, DayAvailability
 
 SLOT_STEP = timedelta(minutes=15)
+LONGEST_VISIT = timedelta(days=1)
 
 Window = tuple[datetime, datetime]
 
@@ -47,8 +48,45 @@ def _overlap(first: list[Window], second: list[Window]) -> list[Window]:
     return sorted((start, end) for start, end in both if start < end)
 
 
+class Calendars:
+    """What some salons have set and booked between two days, loaded once for all of them."""
+
+    def __init__(self, db: Session, salon_ids: list[uuid.UUID], first_day: date, last_day: date, ignore_booking_id: uuid.UUID | None = None):
+        self.team: dict[uuid.UUID, list[Staff]] = defaultdict(list)
+        for member in db.query(Staff).filter(Staff.salon_id.in_(salon_ids), ~Staff.archived).order_by(Staff.name, Staff.id):
+            self.team[member.salon_id].append(member)
+        self.opening: dict[uuid.UUID, list[SalonHours]] = defaultdict(list)
+        for row in db.query(SalonHours).filter(SalonHours.salon_id.in_(salon_ids)):
+            self.opening[row.salon_id].append(row)
+        self.working: dict[uuid.UUID, list[StaffAvailability]] = defaultdict(list)
+        working = db.query(StaffAvailability, Staff.salon_id).join(Staff, Staff.id == StaffAvailability.staff_id)
+        for row, salon_id in working.filter(Staff.salon_id.in_(salon_ids), ~Staff.archived):
+            self.working[salon_id].append(row)
+        self.time_off: dict[uuid.UUID, list[TimeOff]] = defaultdict(list)
+        for row in db.query(TimeOff).filter(
+            TimeOff.salon_id.in_(salon_ids),
+            TimeOff.first_day <= last_day,
+            or_(TimeOff.last_day.is_(None), TimeOff.last_day >= first_day),
+        ):
+            self.time_off[row.salon_id].append(row)
+
+        bookings = db.query(Booking.salon_id, Booking.staff_id, Booking.scheduled_at, Booking.ends_at).filter(
+            Booking.salon_id.in_(salon_ids),
+            Booking.status != "cancelled",
+            Booking.scheduled_at < day_start(last_day + timedelta(days=1)),
+            # No visit is this long. It lets the index skip years of past bookings.
+            Booking.scheduled_at > day_start(first_day) - LONGEST_VISIT,
+            Booking.ends_at > day_start(first_day),
+        )
+        if ignore_booking_id is not None:
+            bookings = bookings.filter(Booking.id != ignore_booking_id)
+        self.booked: dict[uuid.UUID, list[tuple]] = defaultdict(list)
+        for salon_id, *visit in bookings:
+            self.booked[salon_id].append(visit)
+
+
 class Schedule:
-    """Everything needed to answer for one service between two days, loaded once."""
+    """Everything needed to answer for one service of a salon between two days."""
 
     def __init__(
         self,
@@ -59,39 +97,28 @@ class Schedule:
         last_day: date,
         ignore_booking_id: uuid.UUID | None = None,
         length: timedelta | None = None,
+        calendars: Calendars | None = None,
     ):
-        self.team = db.query(Staff).filter(Staff.salon_id == salon.id, ~Staff.archived).order_by(Staff.name, Staff.id).all()
+        found = calendars or Calendars(db, [salon.id], first_day, last_day, ignore_booking_id)
+        self.team = found.team[salon.id]
         self.choose(service, length)
 
         # Plain dicts: whether they are empty means "no hours set", so a lookup must not add keys.
         self._opening: dict[int, list] = {}
-        for row in db.query(SalonHours).filter(SalonHours.salon_id == salon.id):
+        for row in found.opening[salon.id]:
             self._opening.setdefault(row.day_of_week, []).append(row)
         self._working: dict[uuid.UUID, dict[int, list]] = {}
-        for row in db.query(StaffAvailability).filter(StaffAvailability.staff_id.in_([m.id for m in self.team])):
+        for row in found.working[salon.id]:
             self._working.setdefault(row.staff_id, {}).setdefault(row.day_of_week, []).append(row)
+        self._time_off = found.time_off[salon.id]
+        self._known_windows: dict[tuple, list[Window]] = {}
 
-        self._time_off = (
-            db.query(TimeOff)
-            .filter(
-                TimeOff.salon_id == salon.id,
-                TimeOff.first_day <= last_day,
-                or_(TimeOff.last_day.is_(None), TimeOff.last_day >= first_day),
-            )
-            .all()
-        )
-
-        bookings = db.query(Booking).filter(
-            Booking.salon_id == salon.id,
-            Booking.status != "cancelled",
-            Booking.scheduled_at < day_start(last_day + timedelta(days=1)),
-            Booking.ends_at > day_start(first_day),
-        )
-        if ignore_booking_id is not None:
-            bookings = bookings.filter(Booking.id != ignore_booking_id)
-        self._booked: dict[uuid.UUID | None, list[Booking]] = defaultdict(list)
-        for booking in bookings:
-            self._booked[booking.staff_id].append(booking)
+        # By day, because every quarter hour of a day asks for them again.
+        self._booked: dict[tuple[uuid.UUID | None, date], list[Window]] = defaultdict(list)
+        for staff_id, start, end in found.booked[salon.id]:
+            visit = (start.astimezone(SALON_TZ), end.astimezone(SALON_TZ))
+            for day in {visit[0].date(), visit[1].date()}:
+                self._booked[staff_id, day].append(visit)
 
     def choose(self, service: Service, length: timedelta | None = None) -> None:
         """Answer for this service of the salon from now on, without loading anything again."""
@@ -103,6 +130,12 @@ class Schedule:
         return bool(self._opening) or any(member.id in self._working for member in self.qualified)
 
     def _windows(self, member: Staff | None, day: date) -> list[Window]:
+        key = (member and member.id, day)
+        if key not in self._known_windows:
+            self._known_windows[key] = self._work_out_windows(member, day)
+        return self._known_windows[key]
+
+    def _work_out_windows(self, member: Staff | None, day: date) -> list[Window]:
         opening = [_window(day, row) for row in self._opening.get(day.weekday(), [])]
         if member is None or member.id not in self._working:
             return opening
@@ -110,7 +143,9 @@ class Schedule:
         return _overlap(working, opening) if self._opening else working
 
     def _clashes(self, staff_id: uuid.UUID | None, start: datetime, end: datetime) -> int:
-        return sum(b.scheduled_at < end and b.ends_at > start for b in self._booked[staff_id])
+        days = {start.astimezone(SALON_TZ).date(), end.astimezone(SALON_TZ).date()}
+        visits = {visit for day in days for visit in self._booked[staff_id, day]} if len(days) > 1 else self._booked[staff_id, days.pop()]
+        return sum(a < end and b > start for a, b in visits)
 
     def _is_off(self, staff_id: uuid.UUID | None, start: datetime, end: datetime) -> bool:
         day = start.astimezone(SALON_TZ).date()
@@ -167,7 +202,7 @@ class Schedule:
             raise SlotUnavailable("That time isn't available. Please choose another one.")
         if staff_id is not None or not self.team:
             return staff_id
-        return min(self.free_staff(start), key=lambda member: len(self._booked[member.id])).id
+        return min(self.free_staff(start), key=lambda member: len(self._booked[member.id, start.astimezone(SALON_TZ).date()])).id
 
     def times(self, day: date, staff_id: uuid.UUID | None, after: datetime, until: datetime) -> Iterator[datetime]:
         """Start times on this day, on the quarter hour, later than `after` and no later than `until`."""
