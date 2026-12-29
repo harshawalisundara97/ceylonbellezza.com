@@ -7,12 +7,12 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 | Status | In development. The live site is a demo, not ready for real clients |
 | Phase | 1. Booking reliability and data integrity |
 | Current task | None in progress |
-| Last completed task | CBZ-030: Error monitoring and structured logs |
-| Completed | 25 of 69 |
-| Remaining | 44 (11 of them blocked) |
+| Last completed task | CBZ-028: Dependency review in CI |
+| Completed | 26 of 69 |
+| Remaining | 43 (11 of them blocked) |
 | Latest tests | 371 backend tests, site lint, types, build and smoke tests pass (29 December 2026) |
 | Latest commit | `git log -1` |
-| Next task | CBZ-028 |
+| Next task | CBZ-035 |
 
 ## How to resume
 

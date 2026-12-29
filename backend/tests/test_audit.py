@@ -116,5 +116,5 @@ def test_only_operators_can_read_and_nobody_can_change(client, salon, operator):
     headers = {"Authorization": f"Bearer {owner_token(salon)}"}
 
     assert client.get("/admin/audit").status_code == client.get("/admin/audit", headers=headers).status_code == 401
-    methods = {m for route in app.routes if route.path.startswith("/admin/audit") for m in route.methods}
-    assert methods == {"GET"}
+    methods = {method for path, found in app.openapi()["paths"].items() if path.startswith("/admin/audit") for method in found}
+    assert methods == {"get"}

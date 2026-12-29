@@ -56,9 +56,10 @@ def test_error_is_logged_with_its_id_and_nothing_personal(client, broken, caplog
 def test_request_log_uses_the_route_not_the_address(client, db_session, caplog):
     with caplog.at_level(logging.INFO, logger="app"):
         client.get("/salons/some-private-looking-slug")
+        client.delete("/dashboard/services/some-private-looking-id")
 
-    line = next(line for line in _lines(caplog) if line["message"] == "request")
-    assert (line["route"], line["status"]) == ("GET /salons/{slug}", 404)
+    seen = [(line["route"], line["status"]) for line in _lines(caplog) if line["message"] == "request"]
+    assert seen == [("GET /salons/{slug}", 404), ("DELETE /dashboard/services/{service_id}", 401)]
     assert "private" not in caplog.text
 
 

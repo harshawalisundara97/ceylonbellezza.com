@@ -57,3 +57,21 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: npm test
+
+  dependencies:
+    # On its own, so a newly published problem never hides whether the code works.
+    name: Known problems in dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pipx run --python python3.11 --spec pip-audit==2.10.1 pip-audit -r backend/requirements.txt
+      - uses: actions/setup-node@v4
+        if: always()
+        with:
+          node-version: "20"
+      - run: npm audit
+        if: always()
+        working-directory: frontend
