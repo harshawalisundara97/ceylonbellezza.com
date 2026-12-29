@@ -96,7 +96,7 @@ export default function AdminDashboardPage() {
     const completed30 = bookings.filter((b) => b.status === "completed" && t(b) >= monthAgo.getTime() && t(b) < tomorrow.getTime());
     const value30 = completed30.reduce((sum, b) => sum + b.price, 0);
     const recent30 = bookings.filter((b) => t(b) >= monthAgo.getTime() && t(b) < tomorrow.getTime());
-    const statusMix = (["completed", "confirmed", "pending", "cancelled"] as const).map((s) => ({
+    const statusMix = (["completed", "confirmed", "pending", "no_show", "cancelled"] as const).map((s) => ({
       status: s,
       count: recent30.filter((b) => b.status === s).length,
     }));
@@ -456,7 +456,7 @@ export default function AdminDashboardPage() {
       <BookingDetailModal
         booking={selected}
         onClose={() => setSelected(null)}
-        onStatusChanged={applyUpdate}
+        onChanged={applyUpdate}
       />
     </div>
   );

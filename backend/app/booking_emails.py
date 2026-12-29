@@ -78,6 +78,25 @@ def booking_confirmed(db: Session, booking: Booking) -> bool:
     )
 
 
+def booking_made_by_salon(db: Session, booking: Booking) -> bool:
+    return _to_client(
+        db,
+        booking,
+        "salon-booked-client",
+        "Your appointment at {salon}",
+        "{salon} has booked this appointment for you.",
+        "View, move or cancel",
+    )
+
+
+def booking_changed_by_salon(db: Session, booking: Booking, previous_start: datetime) -> bool:
+    if booking.scheduled_at == previous_start:
+        text = "{salon} has changed who you will see. The time stays the same."
+    else:
+        text = "{salon} has moved your appointment. It was " + _when(previous_start) + ". If the new time doesn't suit you, you can move or cancel it."
+    return _to_client(db, booking, "changed-client", "Changed: your appointment at {salon}", text, "View, move or cancel")
+
+
 def booking_cancelled_by_salon(db: Session, booking: Booking) -> bool:
     return _to_client(
         db,

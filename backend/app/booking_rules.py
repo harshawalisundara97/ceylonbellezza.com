@@ -13,6 +13,17 @@ from app.models import Booking, Salon
 
 # How far ahead clients can book.
 BOOKING_HORIZON_DAYS = 90
+# How long ago an appointment may have started when the salon enters it, for people who walk in.
+WALK_IN_GRACE = timedelta(hours=1)
+
+# What a booking's status can change to. "completed" and "no_show" also need its start to have passed.
+STATUS_CHANGES = {
+    "pending": {"confirmed", "cancelled", "completed", "no_show"},
+    "confirmed": {"cancelled", "completed", "no_show"},
+    "completed": {"confirmed", "no_show"},
+    "no_show": {"confirmed", "completed"},
+    "cancelled": {"pending", "confirmed"},
+}
 
 
 class InvalidTime(Exception):
@@ -23,9 +34,20 @@ class SlotUnavailable(Exception):
     """The requested time cannot be booked. The message is safe to show to clients."""
 
 
-def ensure_sensible_time(starts_at: datetime, now: datetime | None = None) -> None:
+class StatusChangeRefused(Exception):
+    """The message is safe to show to the salon."""
+
+
+def ensure_status_change(current: str, new: str, starts_at: datetime) -> None:
+    if new not in STATUS_CHANGES[current]:
+        raise StatusChangeRefused(f"A {current.replace('_', '-')} booking can't be changed to {new.replace('_', '-')}.")
+    if new in ("completed", "no_show") and starts_at > datetime.now(timezone.utc):
+        raise StatusChangeRefused("This appointment hasn't started yet.")
+
+
+def ensure_sensible_time(starts_at: datetime, now: datetime | None = None, grace: timedelta = timedelta()) -> None:
     now = now or datetime.now(timezone.utc)
-    if starts_at <= now:
+    if starts_at <= now - grace:
         raise InvalidTime("That time has already passed. Please choose a later one.")
     if starts_at > now + timedelta(days=BOOKING_HORIZON_DAYS):
         raise InvalidTime(f"You can book up to {BOOKING_HORIZON_DAYS} days ahead.")

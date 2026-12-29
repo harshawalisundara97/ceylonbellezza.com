@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, List, CalendarX2, Check, CheckCheck } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, List, CalendarX2, Check, CheckCheck, Plus } from "lucide-react";
 import { adminFetch, AdminApiError } from "@/lib/adminApi";
 import { Availability, DashboardBooking, StaffMember, fetchBookings, sortByTime } from "@/lib/adminData";
 import { addDays, formatDate, formatTime, isSameDay, startOfDay, toIsoDate, fromIsoDate } from "@/lib/salonTime";
@@ -13,10 +13,11 @@ import Skeleton from "@/components/ui/Skeleton";
 import EmptyState from "@/components/ui/EmptyState";
 import ErrorState from "@/components/ui/ErrorState";
 import Avatar from "@/components/ui/Avatar";
-import StatusBadge from "@/components/ui/StatusBadge";
+import StatusBadge, { statusMeta } from "@/components/ui/StatusBadge";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
 import DayCalendar from "./DayCalendar";
+import NewBookingModal from "./NewBookingModal";
 import BookingDetailModal, { updateBookingStatus } from "./BookingDetailModal";
 
 type View = "day" | "list";
@@ -41,6 +42,7 @@ export default function BookingsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<DashboardBooking | null>(null);
+  const [adding, setAdding] = useState(false);
   const [quickUpdating, setQuickUpdating] = useState<string | null>(null);
   const { showToast } = useToast();
 
@@ -86,7 +88,7 @@ export default function BookingsPage() {
 
   const searched = useMemo(() => bookings.filter((b) => matchesSearch(b, query)), [bookings, query]);
   const counts = useMemo(() => {
-    const c = { all: searched.length, pending: 0, confirmed: 0, completed: 0, cancelled: 0 };
+    const c = { all: searched.length, pending: 0, confirmed: 0, completed: 0, no_show: 0, cancelled: 0 };
     for (const b of searched) c[b.status] += 1;
     return c;
   }, [searched]);
@@ -134,6 +136,8 @@ export default function BookingsPage() {
         title="Bookings"
         description="See who's in the chair, confirm new requests and keep the day on track."
         actions={
+          <>
+          <Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" aria-hidden /> New booking</Button>
           <SegmentedControl<View>
             label="Bookings view"
             value={view}
@@ -143,6 +147,7 @@ export default function BookingsPage() {
               { value: "list", label: "Week list", icon: List },
             ]}
           />
+          </>
         }
       />
 
@@ -185,6 +190,7 @@ export default function BookingsPage() {
               { value: "pending", label: "Pending", count: counts.pending },
               { value: "confirmed", label: "Confirmed", count: counts.confirmed },
               { value: "completed", label: "Completed", count: counts.completed },
+              { value: "no_show", label: "No-show", count: counts.no_show },
               { value: "cancelled", label: "Cancelled", count: counts.cancelled },
             ]}
           />
@@ -223,7 +229,7 @@ export default function BookingsPage() {
               onSelectBooking={setSelected}
             />
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-taupe">
-              {(["pending", "confirmed", "completed", "cancelled"] as const).map((s) => (
+              {(["pending", "confirmed", "completed", "no_show", "cancelled"] as const).map((s) => (
                 <span key={s} className="inline-flex items-center gap-1.5">
                   <span
                     className={cn(
@@ -231,10 +237,11 @@ export default function BookingsPage() {
                       s === "pending" && "border-warning bg-warning-light",
                       s === "confirmed" && "border-info bg-info-light",
                       s === "completed" && "border-success bg-success-light",
+                      s === "no_show" && "border-taupe bg-surface",
                       s === "cancelled" && "border-danger/60 bg-card ring-1 ring-line"
                     )}
                   />
-                  {s.charAt(0).toUpperCase() + s.slice(1)}
+                  {statusMeta(s).label}
                 </span>
               ))}
               <span className="inline-flex items-center gap-1.5">
@@ -305,8 +312,20 @@ export default function BookingsPage() {
       <BookingDetailModal
         booking={selected}
         onClose={() => setSelected(null)}
-        onStatusChanged={applyUpdate}
+        onChanged={applyUpdate}
       />
+      {adding && (
+        <NewBookingModal
+          staff={staff}
+          onClose={() => setAdding(false)}
+          onCreated={(booking) => {
+            setAdding(false);
+            const day = startOfDay(new Date(booking.scheduled_at));
+            if (isSameDay(day, selectedDate)) load();
+            else setSelectedDate(day);
+          }}
+        />
+      )}
     </div>
   );
 }

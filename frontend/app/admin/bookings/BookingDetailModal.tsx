@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { CalendarClock, Check, CheckCheck, Clock3, Hash, Mail, Phone, Scissors, UserRound, XCircle, RotateCcw } from "lucide-react";
+import { CalendarClock, Check, CheckCheck, Clock3, Hash, Mail, Phone, Scissors, UserRound, UserX, XCircle, RotateCcw } from "lucide-react";
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
 import Avatar from "@/components/ui/Avatar";
@@ -13,17 +13,19 @@ import { useToast } from "@/components/ui/Toast";
 import { formatCurrency } from "@/lib/format";
 import { BookingStatus, DashboardBooking, clientKey } from "@/lib/adminData";
 import { formatDate, formatTime } from "@/lib/salonTime";
+import MoveBookingModal from "./MoveBookingModal";
 
 interface BookingDetailModalProps {
   booking: DashboardBooking | null;
   onClose: () => void;
-  onStatusChanged: (updated: DashboardBooking) => void;
+  onChanged: (updated: DashboardBooking) => void;
 }
 
 const SUCCESS_MESSAGE: Record<BookingStatus, string> = {
   pending: "Booking moved back to pending",
   confirmed: "Booking confirmed",
   completed: "Booking marked as completed",
+  no_show: "Booking marked as a no-show",
   cancelled: "Booking cancelled",
 };
 
@@ -45,9 +47,10 @@ function DetailRow({ icon: Icon, label, children }: { icon: typeof Clock3; label
   );
 }
 
-export default function BookingDetailModal({ booking, onClose, onStatusChanged }: BookingDetailModalProps) {
+export default function BookingDetailModal({ booking, onClose, onChanged }: BookingDetailModalProps) {
   const [updating, setUpdating] = useState<BookingStatus | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [moving, setMoving] = useState(false);
   const { showToast } = useToast();
 
   async function changeStatus(status: BookingStatus) {
@@ -55,7 +58,7 @@ export default function BookingDetailModal({ booking, onClose, onStatusChanged }
     setUpdating(status);
     try {
       const updated = await updateBookingStatus(booking, status);
-      onStatusChanged(updated);
+      onChanged(updated);
       showToast(SUCCESS_MESSAGE[status], "success");
       setConfirmCancel(false);
       onClose();
@@ -67,45 +70,39 @@ export default function BookingDetailModal({ booking, onClose, onStatusChanged }
   }
 
   const status = booking?.status;
+  const isOpen = status === "pending" || status === "confirmed";
+  const hasStarted = booking !== null && new Date(booking.scheduled_at) <= new Date();
 
+  const change = (to: BookingStatus, label: string, Icon: typeof Clock3, variant: "primary" | "secondary" | "ghost" = "secondary") => (
+    <Button variant={variant} onClick={() => changeStatus(to)} loading={updating === to} disabled={updating !== null}>
+      <Icon className="h-4 w-4" aria-hidden /> {label}
+    </Button>
+  );
+
+  // Offers only what the API allows: see STATUS_CHANGES in backend/app/booking_rules.py.
   const footer = booking && (
-    <>
-      {(status === "pending" || status === "confirmed") && (
-        <Button variant="danger-ghost" className="sm:mr-auto" onClick={() => setConfirmCancel(true)} disabled={updating !== null}>
-          <XCircle className="h-4 w-4" aria-hidden /> Cancel booking
-        </Button>
-      )}
-      {(status === "cancelled" || status === "completed") && (
-        <Button variant="ghost" className="sm:mr-auto" onClick={() => changeStatus("pending")} loading={updating === "pending"} disabled={updating !== null}>
-          <RotateCcw className="h-4 w-4" aria-hidden /> Reopen as pending
-        </Button>
-      )}
-      {status === "pending" && (
+    <div className="flex w-full flex-wrap justify-end gap-2">
+      {isOpen && (
         <>
-          <Button variant="secondary" onClick={() => changeStatus("completed")} loading={updating === "completed"} disabled={updating !== null}>
-            Mark completed
+          <Button variant="danger-ghost" className="mr-auto" onClick={() => setConfirmCancel(true)} disabled={updating !== null}>
+            <XCircle className="h-4 w-4" aria-hidden /> Cancel booking
           </Button>
-          <Button onClick={() => changeStatus("confirmed")} loading={updating === "confirmed"} disabled={updating !== null}>
-            <Check className="h-4 w-4" aria-hidden /> Confirm booking
+          <Button variant="secondary" onClick={() => setMoving(true)} disabled={updating !== null}>
+            <CalendarClock className="h-4 w-4" aria-hidden /> Move
           </Button>
         </>
       )}
-      {status === "confirmed" && (
-        <Button onClick={() => changeStatus("completed")} loading={updating === "completed"} disabled={updating !== null}>
-          <CheckCheck className="h-4 w-4" aria-hidden /> Mark completed
-        </Button>
-      )}
-      {(status === "cancelled" || status === "completed") && (
-        <Button variant="secondary" onClick={onClose}>
-          Close
-        </Button>
-      )}
-    </>
+      {status === "cancelled" && change("pending", "Reopen as pending", RotateCcw, "ghost")}
+      {(status === "completed" || status === "no_show") && change("confirmed", "Undo", RotateCcw, "ghost")}
+      {(isOpen || status === "completed") && hasStarted && change("no_show", "No-show", UserX)}
+      {(isOpen || status === "no_show") && hasStarted && change("completed", "Mark completed", CheckCheck, status === "confirmed" ? "primary" : "secondary")}
+      {status === "pending" && change("confirmed", "Confirm booking", Check, "primary")}
+    </div>
   );
 
   return (
     <>
-      <Modal open={booking !== null && !confirmCancel} onClose={onClose} title="Appointment" footer={footer}>
+      <Modal open={booking !== null && !confirmCancel && !moving} onClose={onClose} title="Appointment" footer={footer}>
         {booking && (
           <div>
             <div className="flex items-center gap-4 rounded-md bg-surface/70 p-4">
@@ -147,11 +144,13 @@ export default function BookingDetailModal({ booking, onClose, onStatusChanged }
                   {booking.customer_phone}
                 </a>
               </DetailRow>
-              <DetailRow icon={Mail} label="Email">
-                <a href={`mailto:${booking.customer_email}`} className="break-all hover:text-accent">
-                  {booking.customer_email}
-                </a>
-              </DetailRow>
+              {booking.customer_email && (
+                <DetailRow icon={Mail} label="Email">
+                  <a href={`mailto:${booking.customer_email}`} className="break-all hover:text-accent">
+                    {booking.customer_email}
+                  </a>
+                </DetailRow>
+              )}
             </dl>
           </div>
         )}
@@ -172,6 +171,17 @@ export default function BookingDetailModal({ booking, onClose, onStatusChanged }
         onConfirm={() => changeStatus("cancelled")}
         onCancel={() => setConfirmCancel(false)}
       />
+      {booking && moving && (
+        <MoveBookingModal
+          booking={booking}
+          onClose={() => setMoving(false)}
+          onMoved={(moved) => {
+            setMoving(false);
+            onChanged(moved);
+            onClose();
+          }}
+        />
+      )}
     </>
   );
 }

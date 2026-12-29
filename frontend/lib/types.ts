@@ -98,7 +98,7 @@ export interface CreatedBooking extends Booking {
 /** What the private booking link shows. */
 export interface ClientBooking {
   reference: string;
-  status: "pending" | "confirmed" | "completed" | "cancelled";
+  status: "pending" | "confirmed" | "completed" | "no_show" | "cancelled";
   salon_name: string;
   salon_slug: string | null;
   salon_address: string;

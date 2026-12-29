@@ -5,6 +5,7 @@ export const STATUS_META: Record<string, { label: string; variant: BadgeVariant 
   pending: { label: "Pending", variant: "warning" },
   confirmed: { label: "Confirmed", variant: "info" },
   completed: { label: "Completed", variant: "success" },
+  no_show: { label: "No-show", variant: "neutral" },
   cancelled: { label: "Cancelled", variant: "danger" },
   active: { label: "Active", variant: "success" },
   suspended: { label: "Suspended", variant: "danger" },

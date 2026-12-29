@@ -140,7 +140,7 @@ def test_update_booking_status_rejects_invalid_value(client, db_session):
 def test_update_booking_status_accepts_completed(client, db_session):
     salon, token = _salon_and_token(db_session)
     service, staff = _service_and_staff(db_session, salon)
-    booking = _booking(salon, service, staff, datetime.now(timezone.utc) + timedelta(days=1))
+    booking = _booking(salon, service, staff, datetime.now(timezone.utc) - timedelta(hours=2))
     db_session.add(booking)
     db_session.commit()
 

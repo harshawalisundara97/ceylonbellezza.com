@@ -157,7 +157,12 @@ def bookable_days(from_date: date | None, days: int) -> tuple[date, date]:
 
 
 def free_times(
-    schedule: Schedule, first: date, last: date, staff_id: uuid.UUID | None, leave_out: datetime | None = None
+    schedule: Schedule,
+    first: date,
+    last: date,
+    staff_id: uuid.UUID | None,
+    leave_out: datetime | None = None,
+    grace: timedelta = timedelta(),
 ) -> AvailabilityResponse:
     now = datetime.now(timezone.utc)
     latest = now + timedelta(days=BOOKING_HORIZON_DAYS)
@@ -166,7 +171,7 @@ def free_times(
         takes_bookings=schedule.takes_bookings,
         last_date=_last_bookable_day(),
         days=[
-            DayAvailability(date=day, times=[t for t in schedule.times(day, staff_id, now, latest) if t != leave_out])
+            DayAvailability(date=day, times=[t for t in schedule.times(day, staff_id, now - grace, latest) if t != leave_out])
             for day in calendar
         ],
     )

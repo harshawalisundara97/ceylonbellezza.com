@@ -233,7 +233,7 @@ export default function ClientsPage() {
       <BookingDetailModal
         booking={selectedBooking}
         onClose={() => setSelectedBooking(null)}
-        onStatusChanged={(u) => setBookings((prev) => prev.map((b) => (b.id === u.id ? u : b)))}
+        onChanged={(u) => setBookings((prev) => prev.map((b) => (b.id === u.id ? u : b)))}
       />
     </div>
   );

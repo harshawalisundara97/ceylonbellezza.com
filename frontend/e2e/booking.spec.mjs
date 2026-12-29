@@ -26,12 +26,12 @@ test("an owner opens the salon, a client books, the owner confirms and the clien
     await page.goto(SALON);
     const form = page.getByRole("region", { name: "Book an appointment" });
     await form.locator("input[name=service]").first().check();
-    await form.locator("input[name=booking-day]:enabled").nth(1).check({ force: true });
-    await form.locator("input[name=booking-time]").first().check({ force: true });
+    await form.locator("label:has(input[name=booking-day]:enabled)").nth(1).click();
+    await form.locator("label:has(input[name=booking-time]:enabled)").first().click();
     await form.getByLabel("Full name").fill(CLIENT);
     await form.getByLabel("Phone").fill("0771234567");
     await form.getByLabel("Email").fill("client@example.com");
-    await form.locator("input[name=gender]").first().check({ force: true });
+    await form.locator("label:has(input[name=gender]:enabled)").first().click();
     await form.locator("button[type=submit]").click();
     await expect(page.getByRole("heading", { name: "Request sent" })).toBeVisible();
   });
@@ -48,5 +48,29 @@ test("an owner opens the salon, a client books, the owner confirms and the clien
     await page.locator("a[href^='/booking#']").click();
     await expect(page.getByRole("heading", { level: 1, name: "Glamour Salon Colombo" })).toBeVisible();
     await expect(page.getByText("Confirmed", { exact: true })).toBeVisible();
+  });
+
+  await test.step("the owner adds a phone booking and moves it", async () => {
+    await owner.getByRole("button", { name: "New booking" }).click();
+    const form = owner.getByRole("dialog", { name: "New booking" });
+    await form.getByLabel("Service").selectOption({ index: 1 });
+    await form.locator("label:has(input[name=booking-day]:enabled)").nth(1).click();
+    await form.locator("label:has(input[name=booking-time]:enabled)").first().click();
+    await form.getByLabel("Client's name").fill("Phone Client");
+    await form.getByLabel("Phone", { exact: true }).fill("0777654321");
+    await form.getByLabel("The appointment is for").selectOption("female");
+    await form.getByRole("button", { name: "Add booking" }).click();
+    await expect(form).toBeHidden();
+
+    const booking = owner.getByRole("listitem").filter({ hasText: "Phone Client" });
+    await booking.getByRole("button").first().click();
+    await expect(owner.getByRole("button", { name: "No-show" })).toBeHidden(); // it hasn't started
+    await owner.getByRole("button", { name: "Move" }).click();
+    const move = owner.getByRole("dialog", { name: "Move booking" });
+    await move.locator("label:has(input[name=booking-day]:enabled)").nth(1).click();
+    await move.locator("label:has(input[name=booking-time]:enabled)").last().click();
+    if (process.env.SHOTS) await owner.screenshot({ path: `${process.env.SHOTS}/move.png` });
+    await move.getByRole("button", { name: /^Move to/ }).click();
+    await expect(owner.getByText("Booking moved. Please tell the client: no email was sent.")).toBeVisible();
   });
 });

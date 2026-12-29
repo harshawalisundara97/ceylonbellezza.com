@@ -27,6 +27,8 @@ const ACTION_LABEL: Record<string, string> = {
   "salon.created": "Added salon",
   "salon.status": "Changed salon status",
   "salon.features": "Changed salon features",
+  "booking.created": "Added booking",
+  "booking.moved": "Moved booking",
   "partner_request.approved": "Approved partner request",
   "partner_request.declined": "Declined partner request",
   "service.created": "Added service",

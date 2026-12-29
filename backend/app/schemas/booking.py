@@ -15,7 +15,7 @@ class Gender(str, Enum):
     child = "child"
 
 
-BookingStatus = Literal["pending", "confirmed", "completed", "cancelled"]
+BookingStatus = Literal["pending", "confirmed", "completed", "no_show", "cancelled"]
 
 
 class BookingCreateRequest(BaseModel):
@@ -26,6 +26,17 @@ class BookingCreateRequest(BaseModel):
     customer_phone: Phone
     customer_email: EmailStr
     gender: Gender
+
+
+class SalonBookingCreateRequest(BookingCreateRequest):
+    """Entered by the salon, for someone who phoned or walked in."""
+
+    customer_email: EmailStr | Literal[""] = ""
+
+
+class SalonBookingMoveRequest(BaseModel):
+    scheduled_at: AwareDatetime
+    staff_id: uuid.UUID | None  # None for anyone who is free
 
 
 class BookingRead(BaseModel):
@@ -89,6 +100,10 @@ class AvailabilityResponse(BaseModel):
 class DashboardBookingRead(BookingRead):
     service_name: str
     staff_name: str | None
+
+
+class SalonBookingCreated(DashboardBookingRead):
+    email_sent: bool = False
 
 
 class BookingStatusUpdateRequest(BaseModel):

@@ -6,6 +6,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app import booking_emails, localtime
+from app.booking_choice import check_choice
 from app.booking_link import token_for
 from app.booking_rules import (
     InvalidTime,
@@ -105,23 +106,6 @@ def _bookable_salon(slug: str, db: Session) -> Salon:
     return salon
 
 
-def _check_choice(salon: Salon, service_id: uuid.UUID, staff_id: uuid.UUID | None, db: Session) -> Service:
-    service = db.get(Service, service_id)
-    if service is None or service.salon_id != salon.id:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Service does not belong to this salon")
-    if staff_id is not None:
-        staff = db.get(Staff, staff_id)
-        if staff is None or staff.salon_id != salon.id:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Staff member does not belong to this salon"
-            )
-        if service.id not in staff.service_ids:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"{staff.name} doesn't offer this service"
-            )
-    return service
-
-
 @router.get("/{slug}/availability", response_model=AvailabilityResponse)
 def list_free_times(
     slug: str,
@@ -132,7 +116,7 @@ def list_free_times(
     db: Session = Depends(get_db),
 ):
     salon = _bookable_salon(slug, db)
-    service = _check_choice(salon, service_id, staff_id, db)
+    service = check_choice(salon, service_id, staff_id, db)
 
     first, last = bookable_days(from_date, days)
     return free_times(Schedule(db, salon, service, first, last), first, last, staff_id)
@@ -144,7 +128,7 @@ def create_booking(slug: str, payload: BookingCreateRequest, request: Request, d
         db, BOOKING, client_address(request), message="Too many booking requests. Please wait a while or call the salon."
     )
     salon = _bookable_salon(slug, db)
-    service = _check_choice(salon, payload.service_id, payload.staff_id, db)
+    service = check_choice(salon, payload.service_id, payload.staff_id, db)
 
     try:
         ensure_sensible_time(payload.scheduled_at)

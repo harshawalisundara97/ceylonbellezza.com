@@ -107,7 +107,7 @@ export default function TimePicker({ loadTimes, value, onChange }: TimePickerPro
                 <label
                   key={d.date}
                   className={cn(
-                    "flex flex-col items-center rounded-md border py-2 text-center transition-colors",
+                    "relative flex flex-col items-center rounded-md border py-2 text-center transition-colors",
                     focusRing,
                     none ? "cursor-not-allowed border-hairline bg-surface/50 text-taupe" : "cursor-pointer",
                     !none && (active ? "border-accent bg-accent text-white" : "border-line text-ink hover:border-accent/40")
@@ -148,7 +148,7 @@ export default function TimePicker({ loadTimes, value, onChange }: TimePickerPro
                         <label
                           key={t}
                           className={cn(
-                            "cursor-pointer rounded-sm border py-2.5 text-center font-mono text-[13px] transition-colors",
+                            "relative cursor-pointer rounded-sm border py-2.5 text-center font-mono text-[13px] transition-colors",
                             focusRing,
                             t === value ? "border-accent bg-accent text-white" : "border-line text-ink hover:border-accent/40"
                           )}

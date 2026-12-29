@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Avatar from "@/components/ui/Avatar";
+import { statusMeta } from "@/components/ui/StatusBadge";
 import { cn } from "@/components/ui/cn";
 import { Availability, DashboardBooking, StaffMember } from "@/lib/adminData";
 import { weekday, formatTime, isSameDay, minutesOfDay } from "@/lib/salonTime";
@@ -14,6 +15,7 @@ const BLOCK_TONE: Record<DashboardBooking["status"], string> = {
   pending: "border-l-warning bg-warning-light/90 hover:bg-warning-light text-ink",
   confirmed: "border-l-info bg-info-light/90 hover:bg-info-light text-ink",
   completed: "border-l-success bg-success-light/90 hover:bg-success-light text-ink",
+  no_show: "border-l-taupe bg-surface text-taupe hover:bg-hairline",
   cancelled: "border-l-danger/60 bg-card text-taupe line-through decoration-taupe/50 hover:bg-danger-light/40",
 };
 
@@ -154,7 +156,7 @@ export default function DayCalendar({ date, bookings, staff, availability, onSel
                           BLOCK_TONE[booking.status]
                         )}
                         style={{ top: top + 1, height }}
-                        aria-label={`${formatTime(booking.scheduled_at)} ${booking.customer_name}, ${booking.service_name}, ${booking.status}`}
+                        aria-label={`${formatTime(booking.scheduled_at)} ${booking.customer_name}, ${booking.service_name}, ${statusMeta(booking.status).label}`}
                       >
                         <span className="font-mono text-[11px] text-taupe no-underline">{formatTime(booking.scheduled_at)}</span>
                         <span className={cn("block truncate text-[13px] font-semibold", compact && "inline")}>{booking.customer_name}</span>

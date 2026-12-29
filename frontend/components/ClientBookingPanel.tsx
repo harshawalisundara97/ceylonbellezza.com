@@ -28,6 +28,8 @@ function explain(booking: ClientBooking): string {
       return booking.can_cancel ? `${booking.salon_name} is expecting you.` : "This appointment has started or is over.";
     case "completed":
       return "This visit is complete.";
+    case "no_show":
+      return `${booking.salon_name} marked this appointment as missed.`;
     case "cancelled":
       return "This appointment is cancelled.";
   }
