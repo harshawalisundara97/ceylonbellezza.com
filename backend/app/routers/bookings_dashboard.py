@@ -39,6 +39,9 @@ def list_bookings(
     from_date: date | None = None,
     to_date: date | None = None,
     status: BookingStatus | None = None,
+    staff_id: uuid.UUID | None = None,
+    newest_first: bool = False,
+    limit: int | None = Query(default=None, ge=1, le=500),
     admin: dict = Depends(get_salon_member),
     db: Session = Depends(get_db),
 ):
@@ -64,7 +67,10 @@ def list_bookings(
     if status is not None:
         query = query.filter(Booking.status == status)
 
-    rows = query.order_by(Booking.scheduled_at.asc()).all()
+    if staff_id is not None:
+        query = query.filter(Booking.staff_id == staff_id)
+
+    rows = query.order_by(Booking.scheduled_at.desc() if newest_first else Booking.scheduled_at.asc()).limit(limit)
 
     return [
         DashboardBookingRead(

@@ -149,4 +149,20 @@ test("an owner opens the salon, a client books, the owner confirms and the clien
     await expect(stylists.getByRole("spinbutton").first()).toHaveValue("12.5");
     if (process.env.SHOTS) await owner.screenshot({ path: `${process.env.SHOTS}/commission.png`, animations: "disabled" });
   });
+
+  await test.step("the report and the dashboard show what happened", async () => {
+    await owner.goto("/admin/reports");
+    await expect(owner.getByText("Rs. 5,101.45")).toBeVisible();
+    await owner.getByLabel("To", { exact: true }).fill(new Date(Date.now() + 6 * 86_400_000).toISOString().slice(0, 10));
+    await expect(owner.getByRole("table").first()).toContainText("Women's Haircut");
+    if (process.env.SHOTS) await owner.screenshot({ path: `${process.env.SHOTS}/reports.png`, fullPage: true, animations: "disabled" });
+    const [file] = await Promise.all([owner.waitForEvent("download"), owner.getByRole("button", { name: "Bookings as a spreadsheet" }).click()]);
+    expect(file.suggestedFilename()).toMatch(/^bookings-.*\.csv$/);
+    await owner.goto("/admin");
+    await expect(owner.getByText("Most booked services")).toBeVisible();
+    if (process.env.SHOTS) await owner.screenshot({ path: `${process.env.SHOTS}/dashboard.png`, fullPage: true, animations: "disabled" });
+    await owner.goto("/admin/staff");
+    await owner.locator('xpath=//*[text()="Kavindi Silva"]/following::button[contains(., "View profile")][1]').click();
+    await expect(owner.getByRole("dialog")).toContainText(CLIENT);
+  });
 });

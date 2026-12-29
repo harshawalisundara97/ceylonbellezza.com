@@ -113,17 +113,17 @@ The gaps in that older numbering (such as CBZ-SEC-003 to 008) come from a list t
 | ID | Task | Priority | Category | Depends on | Acceptance criteria | Tests | Status | Commit |
 |---|---|---|---|---|---|---|---|---|
 | CBZ-056 | **Client records**: notes, history, merge duplicates | Medium | CRM | CBZ-002 | One record per client per salon; no sharing between salons | Isolation, merge | Completed | fc4d1e3 |
-| CBZ-057 | **Expenses and cash flow** | Medium | Finance | CBZ-053 | Income less expenses per period | Totals | Completed | see log |
-| CBZ-058 | **Stylist commission** | Medium | Finance | CBZ-053 | Rates per stylist or service; past periods stay fixed | Rate change | Completed | see log |
+| CBZ-057 | **Expenses and cash flow** | Medium | Finance | CBZ-053 | Income less expenses per period | Totals | Completed | 466e3a9 |
+| CBZ-058 | **Stylist commission** | Medium | Finance | CBZ-053 | Rates per stylist or service; past periods stay fixed | Rate change | Completed | 466e3a9 |
 | CBZ-059 | **Promotions and packages** | Low | Marketing | CBZ-053 | Limits and dates enforced on the server | Expired, overused | Pending | |
 
 ## Phase 8: Reporting and analytics
 
 | ID | Task | Priority | Category | Depends on | Acceptance criteria | Tests | Status | Commit |
 |---|---|---|---|---|---|---|---|---|
-| CBZ-060 | **Owner reports**: revenue, services, stylists, no-shows, with export | High | Reports | CBZ-002, CBZ-039 | Calculated by the API in Sri Lankan days | Known data set | Pending | |
+| CBZ-060 | **Owner reports**: revenue, services, stylists, no-shows, with export | High | Reports | CBZ-002, CBZ-039 | Calculated by the API in Sri Lankan days | Known data set | Completed | see log |
 | CBZ-061 | **Operator reports**: active salons, bookings, growth | Medium | Reports | CBZ-060 | Totals only, no client details | Known data set | Pending | |
-| CBZ-062 | **Server-side paging** for bookings and clients. The console loads whole ranges and calculates in the browser | Medium | Performance | CBZ-056 | Stays quick with 10,000 bookings | Timed test | Pending | |
+| CBZ-062 | **Server-side paging** for bookings and clients. The console loads whole ranges and calculates in the browser | Medium | Performance | CBZ-056 | Stays quick with 10,000 bookings | Timed test | Completed | see log |
 
 ## Phase 9: Sinhala, Tamil and English
 

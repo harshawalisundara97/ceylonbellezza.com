@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   CalendarDays,
+  ChartColumn,
   ExternalLink,
   Images,
   LayoutDashboard,
@@ -38,6 +39,7 @@ const NAV: NavGroup[] = [
   {
     label: "Money",
     items: [
+      { href: "/admin/reports", label: "Reports", icon: ChartColumn },
       { href: "/admin/sales", label: "Sales", icon: ReceiptText },
       { href: "/admin/products", label: "Products", icon: Package },
       { href: "/admin/expenses", label: "Expenses", icon: Wallet },

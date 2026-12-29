@@ -7,12 +7,12 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 | Status | In development. The live site is a demo, not ready for real clients |
 | Phase | 6. Payments (phases 1 to 5 are done except for tasks that wait on the owner) |
 | Current task | None in progress |
-| Last completed task | CBZ-058: Stylist commission |
-| Completed | 47 of 69 |
-| Remaining | 22 (12 of them blocked) |
-| Latest tests | 643 backend tests, site lint, types, build and smoke tests pass (29 December 2026) |
+| Last completed task | CBZ-062: Server-side paging |
+| Completed | 49 of 69 |
+| Remaining | 20 (12 of them blocked) |
+| Latest tests | 653 backend tests, site lint, types, build and smoke tests pass (29 December 2026) |
 | Latest commit | `git log -1` |
-| Next task | CBZ-060 |
+| Next task | CBZ-063 |
 
 ## How to resume
 
@@ -48,6 +48,8 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 - Opening hours and stylists' hours are read in `backend/app/schedule.py`. No hours means no online booking.
 - Clients reach a booking by a signed private link. An account is optional: an emailed one-time link proves the address,
   and the bookings made with that address are the history.
+- Totals come from `app/reports.py`; pages never download bookings to count them. A test holds the console to a second per request
+  with 10,000 bookings.
 - Commission is worked out when a sale is saved (`app/commission.py`) and taken back when it is refunded, on that day. Rates are never sent
   to stylists or the public.
 - Each salon has its own client records (`app/client_records.py`): matched by email, or by phone when there is none. Older bookings

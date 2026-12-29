@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Archive, ArchiveRestore, Clock3, Pencil, Plus, Scissors, Trash2 } from "lucide-react";
 import { adminFetch, AdminApiError } from "@/lib/adminApi";
-import { AdminService, DashboardBooking, fetchBookingHistory } from "@/lib/adminData";
+import { AdminService } from "@/lib/adminData";
+import { fetchServiceCounts } from "@/lib/reports";
 import { formatCurrency } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeading";
 import Badge from "@/components/ui/Badge";
@@ -29,7 +30,7 @@ function titleCase(s: string) {
 
 export default function ServicesPage() {
   const [services, setServices] = useState<AdminService[]>([]);
-  const [bookings, setBookings] = useState<DashboardBooking[]>([]);
+  const [bookingCount, setBookingCount] = useState<Map<string, number>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -52,7 +53,7 @@ export default function ServicesPage() {
     setLoading(true);
     setError(null);
     try {
-      await Promise.all([loadServices(), fetchBookingHistory(90, 0).then(setBookings).catch(() => setBookings([]))]);
+      await Promise.all([loadServices(), fetchServiceCounts().then(setBookingCount).catch(() => setBookingCount(new Map()))]);
     } catch (err) {
       setError(err instanceof AdminApiError ? err.message : "Couldn't load services. Check your connection and try again.");
     } finally {
@@ -65,11 +66,6 @@ export default function ServicesPage() {
   }, [load]);
 
   const categories = useMemo(() => Array.from(new Set(services.map((s) => s.category.trim().toLowerCase()))).sort(), [services]);
-  const bookingCount = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const b of bookings) if (b.status !== "cancelled") m.set(b.service_id, (m.get(b.service_id) ?? 0) + 1);
-    return m;
-  }, [bookings]);
 
   const grouped = useMemo(() => {
     const q = query.trim().toLowerCase();

@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Archive, ArchiveRestore, CalendarClock, Clock3, Pencil, Plus, Trash2, UserRound, UsersRound, CheckCheck } from "lucide-react";
 import { adminFetch, AdminApiError } from "@/lib/adminApi";
-import { AdminService, Availability, DashboardBooking, StaffMember, fetchBookingHistory, sortByTime } from "@/lib/adminData";
+import { AdminService, Availability, DashboardBooking, StaffMember, fetchStaffBookings } from "@/lib/adminData";
+import { fetchOverview, Overview } from "@/lib/reports";
 import { addDays, weekday, formatDate, formatTime, startOfDay } from "@/lib/salonTime";
 import { PageHeader } from "@/components/ui/PageHeading";
 import Button from "@/components/ui/Button";
@@ -51,7 +52,9 @@ function WeekDots({ hours }: { hours: Availability[] }) {
 
 export default function StaffPage() {
   const [staff, setStaff] = useState<StaffMember[]>([]);
-  const [bookings, setBookings] = useState<DashboardBooking[]>([]);
+  const [today, setToday] = useState<DashboardBooking[]>([]);
+  const [loads, setLoads] = useState<Overview["team"]>([]);
+  const [history, setHistory] = useState<DashboardBooking[] | null>(null);
   const [services, setServices] = useState<AdminService[]>([]);
   const [hours, setHours] = useState<Map<string, Availability[]>>(new Map());
   const [loading, setLoading] = useState(true);
@@ -82,7 +85,10 @@ export default function StaffPage() {
     try {
       await Promise.all([
         loadStaff(),
-        fetchBookingHistory(365, 120).then(setBookings),
+        fetchOverview().then((overview) => {
+          setToday(overview.today);
+          setLoads(overview.team);
+        }),
         adminFetch<AdminService[]>("/dashboard/services").then(setServices),
       ]);
     } catch (err) {
@@ -96,22 +102,23 @@ export default function StaffPage() {
     load();
   }, [load]);
 
-  const statsFor = useMemo(() => {
-    const today = startOfDay(new Date());
-    const weekEnd = addDays(today, 7).getTime();
-    const monthAgo = addDays(today, -30).getTime();
-    const tomorrow = addDays(today, 1).getTime();
-    return (id: string) => {
-      const mine = bookings.filter((b) => b.staff_id === id);
-      const t = (b: DashboardBooking) => new Date(b.scheduled_at).getTime();
-      return {
-        all: mine,
-        week: mine.filter((b) => t(b) >= today.getTime() && t(b) < weekEnd && b.status !== "cancelled").length,
-        completed30: mine.filter((b) => b.status === "completed" && t(b) >= monthAgo && t(b) < tomorrow).length,
-        today: sortByTime(mine.filter((b) => t(b) >= today.getTime() && t(b) < tomorrow && b.status !== "cancelled")),
-      };
+  const statsFor = (id: string) => {
+    const load = loads.find((l) => l.staff_id === id);
+    return { week: load?.week ?? 0, completed30: load?.completed_30 ?? 0, today: today.filter((b) => b.staff_id === id) };
+  };
+
+  const profileId = profile?.id;
+  useEffect(() => {
+    setHistory(null);
+    if (!profileId) return;
+    let current = true;
+    fetchStaffBookings(profileId)
+      .then((found) => current && setHistory(found))
+      .catch(() => current && showToast("Couldn't load the booking history. Try again.", "error"));
+    return () => {
+      current = false;
     };
-  }, [bookings]);
+  }, [profileId, showToast]);
 
   function openCreate() {
     setEditingId(null);
@@ -397,11 +404,13 @@ export default function StaffPage() {
 
             <div>
               <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink"><CheckCheck className="h-4 w-4 text-taupe" aria-hidden /> Booking history</p>
-              {profileStats.all.length === 0 ? (
+              {history === null ? (
+                <Skeleton className="mt-2 h-24 rounded-md" />
+              ) : history.length === 0 ? (
                 <p className="mt-2 text-sm text-taupe">No bookings with {profile.name} yet.</p>
               ) : (
                 <ul className="mt-2 max-h-64 divide-y divide-hairline overflow-y-auto rounded-md border border-line/70 scrollbar-thin">
-                  {sortByTime(profileStats.all, "desc").slice(0, 30).map((b) => (
+                  {history.map((b) => (
                     <li key={b.id} className="flex items-center gap-3 px-3 py-2.5 text-sm">
                       <span className="w-28 shrink-0 text-[13px] text-taupe">
                         {formatDate(b.scheduled_at, { day: "numeric", month: "short", year: "2-digit" })} <span className="font-mono">{formatTime(b.scheduled_at)}</span>

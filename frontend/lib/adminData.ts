@@ -55,11 +55,14 @@ export function fetchBookings(from: Date, to: Date, status?: string): Promise<Da
   return adminFetch<DashboardBooking[]>(`/dashboard/bookings?${params.toString()}`);
 }
 
-/** Bookings over a wide window, used for dashboards, client and staff history. */
-export function fetchBookingHistory(daysBack = 365, daysForward = 120): Promise<DashboardBooking[]> {
+/** The latest bookings of one team member, newest first. */
+export const fetchStaffBookings = (staffId: string) => {
   const today = startOfDay(new Date());
-  return fetchBookings(addDays(today, -daysBack), addDays(today, daysForward));
-}
+  const params = new URLSearchParams({
+    from_date: toIsoDate(addDays(today, -365)), to_date: toIsoDate(addDays(today, 90)), staff_id: staffId, newest_first: "true", limit: "30",
+  });
+  return adminFetch<DashboardBooking[]>(`/dashboard/bookings?${params}`);
+};
 
 export interface TimeOff {
   id: string;

@@ -18,8 +18,9 @@ import {
   FileText,
 } from "lucide-react";
 import { adminFetch, AdminApiError } from "@/lib/adminApi";
-import { AdminService, DashboardBooking, StaffMember, fetchBookingHistory, sortByTime } from "@/lib/adminData";
-import { addDays, formatTime, isSameDay, startOfDay, formatDate, minutesOfDay } from "@/lib/salonTime";
+import { AdminService, BOOKING_STATUSES, DashboardBooking, StaffMember } from "@/lib/adminData";
+import { fetchOverview, Overview } from "@/lib/reports";
+import { formatTime, fromIsoDate, isSameDay, startOfDay, formatDate, minutesOfDay } from "@/lib/salonTime";
 import { formatCurrency } from "@/lib/format";
 import { useAdminSalon } from "@/components/admin/AdminSalonContext";
 import BookingsChart, { DayCount } from "@/components/admin/BookingsChart";
@@ -42,11 +43,10 @@ function greeting(d: Date) {
 }
 
 const PAST_DAYS = 14;
-const FUTURE_DAYS = 7;
 
 export default function AdminDashboardPage() {
   const { salon } = useAdminSalon();
-  const [bookings, setBookings] = useState<DashboardBooking[]>([]);
+  const [overview, setOverview] = useState<Overview | null>(null);
   const [services, setServices] = useState<AdminService[]>([]);
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [loading, setLoading] = useState(true);
@@ -61,11 +61,11 @@ export default function AdminDashboardPage() {
     setError(null);
     try {
       const [b, s, st] = await Promise.all([
-        fetchBookingHistory(90, 30),
+        fetchOverview(),
         adminFetch<AdminService[]>("/dashboard/services"),
         adminFetch<StaffMember[]>("/dashboard/staff"),
       ]);
-      setBookings(b);
+      setOverview(b);
       setServices(s);
       setStaff(st);
     } catch (err) {
@@ -82,70 +82,34 @@ export default function AdminDashboardPage() {
   const serviceById = useMemo(() => new Map(services.map((s) => [s.id, s])), [services]);
 
   const stats = useMemo(() => {
+    if (!overview) return null;
+    const recent = BOOKING_STATUSES.reduce((sum, status) => sum + overview.statuses_30[status], 0);
     const today = startOfDay(now);
-    const tomorrow = addDays(today, 1);
-    const weekEnd = addDays(today, 8);
-    const monthAgo = addDays(today, -30);
-    const t = (b: DashboardBooking) => new Date(b.scheduled_at).getTime();
-    const live = bookings.filter((b) => b.status !== "cancelled");
-
-    const todays = sortByTime(live.filter((b) => t(b) >= today.getTime() && t(b) < tomorrow.getTime()));
-    const nextUp = todays.find((b) => t(b) >= now.getTime() && b.status !== "completed");
-    const upcomingWeek = live.filter((b) => t(b) >= tomorrow.getTime() && t(b) < weekEnd.getTime() && (b.status === "pending" || b.status === "confirmed"));
-    const pending = sortByTime(bookings.filter((b) => b.status === "pending" && t(b) >= today.getTime()));
-    const completed30 = bookings.filter((b) => b.status === "completed" && t(b) >= monthAgo.getTime() && t(b) < tomorrow.getTime());
-    const value30 = completed30.reduce((sum, b) => sum + b.price, 0);
-    const recent30 = bookings.filter((b) => t(b) >= monthAgo.getTime() && t(b) < tomorrow.getTime());
-    const statusMix = (["completed", "confirmed", "pending", "no_show", "cancelled"] as const).map((s) => ({
-      status: s,
-      count: recent30.filter((b) => b.status === s).length,
-    }));
-
-    const days: DayCount[] = [];
-    for (let i = -PAST_DAYS; i <= FUTURE_DAYS; i++) {
-      const d = addDays(today, i);
-      days.push({
-        date: d,
-        count: live.filter((b) => isSameDay(new Date(b.scheduled_at), d)).length,
-        future: i > 0,
-        today: i === 0,
-      });
-    }
-
-    const ninetyAgo = addDays(today, -90).getTime();
-    const serviceCounts = new Map<string, { name: string; count: number }>();
-    for (const b of live) {
-      if (t(b) < ninetyAgo) continue;
-      const entry = serviceCounts.get(b.service_id) ?? { name: b.service_name, count: 0 };
-      entry.count += 1;
-      serviceCounts.set(b.service_id, entry);
-    }
-    const topServices = Array.from(serviceCounts.entries())
-      .map(([id, v]) => ({ id, ...v }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 5);
-
+    const days: DayCount[] = overview.days.map(({ day, booked }) => {
+      const date = fromIsoDate(day);
+      return { date, count: booked, future: date > today, today: isSameDay(date, today) };
+    });
     const teamLoad = staff
       .filter((s) => !s.archived)
-      .map((s) => ({
-        staff: s,
-        count: live.filter((b) => b.staff_id === s.id && t(b) >= today.getTime() && t(b) < weekEnd.getTime()).length,
-      }))
+      .map((s) => ({ staff: s, count: overview.team.find((l) => l.staff_id === s.id)?.week ?? 0 }))
       .sort((a, b) => b.count - a.count);
+    return {
+      recent,
+      days,
+      teamLoad,
+      nextUp: overview.today.find((b) => new Date(b.scheduled_at) >= now && b.status !== "completed"),
+      statusMix: (["completed", "confirmed", "pending", "no_show", "cancelled"] as const).map((status) => ({ status, count: overview.statuses_30[status] })),
+      topServices: overview.services_90.filter((s) => s.booked > 0).slice(0, 5),
+    };
+  }, [overview, now, staff]);
 
-    const uniqueClients = new Set(recent30.map((b) => (b.customer_email || b.customer_phone).toLowerCase())).size;
-
-    return { todays, nextUp, upcomingWeek, pending, completed30, value30, statusMix, recent30, days, topServices, teamLoad, uniqueClients };
-  }, [bookings, now, staff]);
-
-  function applyUpdate(updated: DashboardBooking) {
-    setBookings((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
-  }
+  const refresh = () => fetchOverview().then(setOverview).catch(() => showToast("Couldn't refresh the numbers. Reload the page.", "error"));
 
   async function confirm(b: DashboardBooking) {
     setConfirming(b.id);
     try {
-      applyUpdate(await updateBookingStatus(b, "confirmed"));
+      await updateBookingStatus(b, "confirmed");
+      await refresh();
       showToast("Booking confirmed", "success");
     } catch (err) {
       showToast(err instanceof AdminApiError ? err.message : "Couldn't confirm the booking. Try again.", "error");
@@ -155,7 +119,7 @@ export default function AdminDashboardPage() {
   }
 
   const dateLine = formatDate(now, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  const isNewSalon = !loading && !error && bookings.length === 0;
+  const isNewSalon = overview !== null && !overview.has_bookings;
 
   return (
     <div className="space-y-6">
@@ -176,7 +140,7 @@ export default function AdminDashboardPage() {
 
       {error ? (
         <ErrorState message={error} onRetry={load} />
-      ) : loading ? (
+      ) : loading || !overview || !stats ? (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {[0, 1, 2, 3].map((i) => (
@@ -196,11 +160,11 @@ export default function AdminDashboardPage() {
               tone="forest"
               label="Appointments today"
               icon={CalendarCheck2}
-              value={stats.todays.length}
+              value={overview.today.length}
               detail={
                 stats.nextUp
                   ? `Next: ${formatTime(stats.nextUp.scheduled_at)} · ${stats.nextUp.customer_name}`
-                  : stats.todays.length
+                  : overview.today.length
                     ? "No more appointments today"
                     : "Nothing booked yet today"
               }
@@ -208,19 +172,19 @@ export default function AdminDashboardPage() {
             <StatCard
               label="Next 7 days"
               icon={CalendarClock}
-              value={stats.upcomingWeek.length}
-              detail={`${stats.upcomingWeek.filter((b) => b.status === "pending").length} still awaiting confirmation`}
+              value={overview.coming}
+              detail={`${overview.coming_pending} still awaiting confirmation`}
             />
             <StatCard
               label="Completed · last 30 days"
               icon={Check}
-              value={stats.completed30.length}
-              detail={`${stats.uniqueClients} different ${stats.uniqueClients === 1 ? "client" : "clients"} booked`}
+              value={overview.statuses_30.completed}
+              detail={`${overview.clients_30} different ${overview.clients_30 === 1 ? "client" : "clients"} booked`}
             />
             <StatCard
               label="Service value · last 30 days"
               icon={Wallet}
-              value={<span className="text-[2rem]">{formatCurrency(stats.value30)}</span>}
+              value={<span className="text-[2rem]">{formatCurrency(overview.value_30)}</span>}
               detail="Completed bookings at the price booked"
             />
           </div>
@@ -245,7 +209,7 @@ export default function AdminDashboardPage() {
                   <div className="p-5 pb-3">
                     <CardHeader
                       title="Today's schedule"
-                      description={stats.todays.length ? `${stats.todays.length} appointments across your team` : undefined}
+                      description={overview.today.length ? `${overview.today.length} appointments across your team` : undefined}
                       action={
                         <Link href="/admin/bookings" className="inline-flex items-center gap-1 text-[13px] font-medium text-accent hover:underline">
                           Calendar <ArrowRight className="h-3.5 w-3.5" aria-hidden />
@@ -253,13 +217,13 @@ export default function AdminDashboardPage() {
                       }
                     />
                   </div>
-                  {stats.todays.length === 0 ? (
+                  {overview.today.length === 0 ? (
                     <div className="px-5 pb-5">
                       <EmptyState icon={Clock3} title="A clear day" description="No appointments are booked for today." compact />
                     </div>
                   ) : (
                     <ol className="relative max-h-[380px] overflow-y-auto px-5 pb-4 scrollbar-thin">
-                      {stats.todays.map((b) => {
+                      {overview.today.map((b) => {
                         const past = new Date(b.scheduled_at).getTime() + b.duration_minutes * 60_000 < now.getTime();
                         return (
                           <li key={b.id} className="relative flex gap-4 pb-1 last:pb-0">
@@ -295,16 +259,16 @@ export default function AdminDashboardPage() {
                   <div className="p-5 pb-3">
                     <CardHeader
                       title="Awaiting confirmation"
-                      description={stats.pending.length ? `${stats.pending.length} upcoming ${stats.pending.length === 1 ? "request" : "requests"}` : undefined}
+                      description={overview.pending_count ? `${overview.pending_count} upcoming ${overview.pending_count === 1 ? "request" : "requests"}` : undefined}
                     />
                   </div>
-                  {stats.pending.length === 0 ? (
+                  {overview.pending_count === 0 ? (
                     <div className="px-5 pb-5">
                       <EmptyState icon={Hourglass} title="All caught up" description="Every upcoming booking has been confirmed." compact />
                     </div>
                   ) : (
                     <ul className="max-h-[380px] divide-y divide-hairline overflow-y-auto border-t border-hairline scrollbar-thin">
-                      {stats.pending.slice(0, 8).map((b) => (
+                      {overview.pending.map((b) => (
                         <li key={b.id} className="flex items-center gap-3 px-5 py-3">
                           <button type="button" onClick={() => setSelected(b)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                             <Avatar name={b.customer_name} size="sm" />
@@ -335,8 +299,8 @@ export default function AdminDashboardPage() {
                   </div>
                 </Card>
                 <Card>
-                  <CardHeader title="Booking outcomes" description={`${stats.recent30.length} bookings in the last 30 days`} />
-                  {stats.recent30.length === 0 ? (
+                  <CardHeader title="Booking outcomes" description={`${stats.recent} bookings in the last 30 days`} />
+                  {stats.recent === 0 ? (
                     <p className="mt-6 text-sm text-taupe">No bookings in the last 30 days.</p>
                   ) : (
                     <>
@@ -358,7 +322,7 @@ export default function AdminDashboardPage() {
                             <span className="flex items-baseline gap-2">
                               <span className="font-mono text-ink">{s.count}</span>
                               <span className="w-10 text-right text-xs text-taupe">
-                                {Math.round((s.count / stats.recent30.length) * 100)}%
+                                {Math.round((s.count / stats.recent) * 100)}%
                               </span>
                             </span>
                           </li>
@@ -382,18 +346,18 @@ export default function AdminDashboardPage() {
                   ) : (
                     <ul className="mt-5 space-y-4">
                       {stats.topServices.map((s) => {
-                        const max = stats.topServices[0].count;
-                        const svc = serviceById.get(s.id);
+                        const max = stats.topServices[0].booked;
+                        const svc = serviceById.get(s.id ?? "");
                         return (
                           <li key={s.id}>
                             <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
                               <span className="truncate font-medium text-ink">{s.name}</span>
                               <span className="shrink-0 text-xs text-taupe">
-                                <span className="font-mono text-ink">{s.count}</span> {s.count === 1 ? "booking" : "bookings"}{svc ? ` · ${formatCurrency(svc.price)}` : ""}
+                                <span className="font-mono text-ink">{s.booked}</span> {s.booked === 1 ? "booking" : "bookings"}{svc ? ` · ${formatCurrency(svc.price)}` : ""}
                               </span>
                             </div>
                             <div className="h-2 overflow-hidden rounded-pill bg-surface">
-                              <div className="h-full rounded-pill bg-accent" style={{ width: `${(s.count / max) * 100}%` }} />
+                              <div className="h-full rounded-pill bg-accent" style={{ width: `${(s.booked / max) * 100}%` }} />
                             </div>
                           </li>
                         );
@@ -457,7 +421,7 @@ export default function AdminDashboardPage() {
       <BookingDetailModal
         booking={selected}
         onClose={() => setSelected(null)}
-        onChanged={applyUpdate}
+        onChanged={refresh}
       />
     </div>
   );

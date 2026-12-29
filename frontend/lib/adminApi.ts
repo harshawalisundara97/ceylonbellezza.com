@@ -15,7 +15,7 @@ export class AdminApiError extends Error {
   }
 }
 
-export async function adminFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function send(path: string, options: RequestInit): Promise<Response> {
   await renewToken();
   const token = getToken();
   const headers = new Headers(options.headers);
@@ -43,12 +43,15 @@ export async function adminFetch<T>(path: string, options: RequestInit = {}): Pr
     throw new AdminApiError(response.status, await apiErrorMessage(response, "Request failed"));
   }
 
-  if (response.status === 204) {
-    return undefined as T;
-  }
-
-  return response.json();
+  return response;
 }
+
+export async function adminFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const response = await send(path, options);
+  return response.status === 204 ? (undefined as T) : response.json();
+}
+
+export const adminFile = (path: string): Promise<Blob> => send(path, {}).then((response) => response.blob());
 
 export async function loginSalonAdmin(email: string, password: string): Promise<SignInResult> {
   const response = await fetch(`${API_URL}/auth/salon-admin/login`, {
