@@ -13,6 +13,7 @@ import {
   UsersRound,
   Contact,
   KeyRound,
+  Package,
   ReceiptText,
   Store,
   UserCog,
@@ -31,6 +32,7 @@ const NAV: NavGroup[] = [
       { href: "/admin/bookings", label: "Bookings", icon: CalendarDays },
       { href: "/admin/clients", label: "Clients", icon: Contact },
       { href: "/admin/sales", label: "Sales", icon: ReceiptText },
+      { href: "/admin/products", label: "Products", icon: Package },
     ],
   },
   {

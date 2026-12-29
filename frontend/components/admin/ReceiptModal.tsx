@@ -22,6 +22,9 @@ export default function ReceiptModal({ sale, onClose, onChanged }: { sale: Sale;
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [reason, setReason] = useState("");
+  const [restock, setRestock] = useState(false);
+  const hasProducts = sale.lines.some((item) => item.kind === "product");
+  const isFullRefund = toCents(amount) === Math.round(left * 100);
   const [busy, setBusy] = useState(false);
 
   async function run(action: () => Promise<void>) {
@@ -40,7 +43,7 @@ export default function ReceiptModal({ sale, onClose, onChanged }: { sale: Sale;
     const cents = toCents(amount);
     if (!cents) return showToast("Enter the amount to refund.", "error");
     run(async () => {
-      onChanged(await refundSale(sale.id, { method, amount: fromCents(cents), reason }));
+      onChanged(await refundSale(sale.id, { method, amount: fromCents(cents), reason, restock: restock && isFullRefund }));
       setRefunding(false);
       showToast("Refund recorded", "success");
     });
@@ -93,6 +96,12 @@ export default function ReceiptModal({ sale, onClose, onChanged }: { sale: Sale;
             <Field label="Reason" htmlFor="refund-reason">
               <Input id="refund-reason" required maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} />
             </Field>
+            {hasProducts && (
+              <label className="flex items-start gap-2.5 text-sm text-ink">
+                <input type="checkbox" className="mt-0.5 h-4 w-4 accent-accent" checked={restock && isFullRefund} disabled={!isFullRefund} onChange={(e) => setRestock(e.target.checked)} />
+                <span>Put the products back in stock{!isFullRefund && <span className="block text-xs text-taupe">Only with a full refund. Otherwise change the stock on the Products page.</span>}</span>
+              </label>
+            )}
           </form>
         ) : (
           <Receipt sale={sale} salon={salon} />

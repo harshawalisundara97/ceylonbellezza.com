@@ -106,4 +106,27 @@ test("an owner opens the salon, a client books, the owner confirms and the clien
     await expect(owner.getByText("Partly refunded")).toBeVisible();
     if (process.env.SHOTS) await owner.screenshot({ path: `${process.env.SHOTS}/sales.png` });
   });
+
+  await test.step("the owner adds a product, sells it and sees that it runs low", async () => {
+    await owner.goto("/admin/products");
+    await owner.getByRole("button", { name: "Add product" }).click();
+    await owner.getByLabel("Name").fill("Argan shampoo");
+    await owner.getByLabel("Price (Rs.)").fill("1250.50");
+    await owner.getByLabel("In stock now").fill("3");
+    await owner.getByLabel("Running low at").fill("1");
+    await owner.getByRole("button", { name: "Save" }).click();
+    await expect(owner.getByText("3 in stock")).toBeVisible();
+
+    await owner.goto("/admin/sales");
+    await owner.getByRole("button", { name: "Sell products" }).click();
+    await owner.getByLabel("Add a product").selectOption({ index: 1 });
+    await owner.getByLabel("How many of Argan shampoo").fill("2");
+    if (process.env.SHOTS) await owner.screenshot({ path: `${process.env.SHOTS}/sell.png`, animations: "disabled" });
+    await owner.getByRole("button", { name: "Record Rs. 2,501" }).click();
+    await expect(owner.getByRole("dialog", { name: "Receipt 2" }).getByText("Argan shampoo × 2")).toBeVisible();
+
+    await owner.goto("/admin/products");
+    await expect(owner.getByText("1 in stock, running low")).toBeVisible();
+    if (process.env.SHOTS) await owner.screenshot({ path: `${process.env.SHOTS}/products.png` });
+  });
 });

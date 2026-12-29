@@ -36,7 +36,11 @@ export interface SalesPeriod {
 }
 
 export interface NewSale {
-  booking_id: string;
+  /** The same one again returns the first receipt instead of selling twice. */
+  request_id: string;
+  booking_id?: string;
+  customer_name?: string;
+  products: { product_id: string; quantity: number }[];
   extras: { name: string; price: string }[];
   discount_amount?: string;
   discount_percent?: number;
@@ -47,11 +51,24 @@ export interface NewSale {
 const post = <T>(path: string, body: unknown = {}) => adminFetch<T>(`/dashboard/sales${path}`, { method: "POST", body: JSON.stringify(body) });
 
 export const recordSale = (sale: NewSale) => post<Sale>("", sale);
-export const refundSale = (id: string, refund: { method: PaymentMethod; amount: string; reason: string }) => post<Sale>(`/${id}/refunds`, refund);
+export const refundSale = (id: string, refund: { method: PaymentMethod; amount: string; reason: string; restock: boolean }) => post<Sale>(`/${id}/refunds`, refund);
 export const emailReceipt = (id: string) => post<{ email_sent: boolean }>(`/${id}/email`);
 export const fetchBookingSales = (bookingId: string) => adminFetch<SalesPeriod>(`/dashboard/sales?booking_id=${bookingId}`).then((p) => p.sales);
 export const fetchSales = (from: Date, to: Date) =>
   adminFetch<SalesPeriod>(`/dashboard/sales?${new URLSearchParams({ from_date: toIsoDate(from), to_date: toIsoDate(to) })}`);
+
+export interface Product {
+  id: string;
+  name: string;
+  price: number;
+  stock: number;
+  /** Running low at this many or fewer. */
+  low_stock_at: number;
+  low: boolean;
+  archived: boolean;
+}
+
+export const fetchProducts = () => adminFetch<Product[]>("/dashboard/products");
 
 /** Whole cents, so sums are exact. Null when it isn't an amount of money. */
 export function toCents(typed: string): number | null {

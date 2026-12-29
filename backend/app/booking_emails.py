@@ -167,7 +167,7 @@ def receipt(db: Session, booking: Booking, sale: Sale) -> bool:
     money = lambda amount: f"Rs. {amount:,.2f}"
     details = {"Receipt": str(sale.number), "Paid on": _when(sale.created_at)}
     # Two lines can have the same name, so they are listed as one row.
-    details["For"] = ", ".join(f"{item.name} {money(item.amount)}" for item in sale.lines)
+    details["For"] = ", ".join(f"{item.name}{f' x {item.quantity}' if item.quantity > 1 else ''} {money(item.amount)}" for item in sale.lines)
     if sale.discount:
         details["Discount"] = money(sale.discount)
     details["Total"] = money(sale.total)

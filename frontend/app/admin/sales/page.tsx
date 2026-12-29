@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ReceiptText } from "lucide-react";
+import { Plus, ReceiptText } from "lucide-react";
 import { formatMoney } from "@/lib/format";
 import { addDays, formatTime, formatWhen, fromIsoDate, startOfDay, toIsoDate } from "@/lib/salonTime";
 import { fetchSales, methodLabel, Sale, SalesPeriod } from "@/lib/sales";
@@ -15,6 +15,7 @@ import { PageHeader } from "@/components/ui/PageHeading";
 import Skeleton from "@/components/ui/Skeleton";
 import StatCard from "@/components/ui/StatCard";
 import ReceiptModal from "@/components/admin/ReceiptModal";
+import TakePaymentModal from "@/components/admin/TakePaymentModal";
 
 const today = () => toIsoDate(startOfDay(new Date()));
 
@@ -23,6 +24,7 @@ export default function SalesPage() {
   const [to, setTo] = useState(today);
   const [period, setPeriod] = useState<SalesPeriod | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [selling, setSelling] = useState(false);
   const [open, setOpen] = useState<Sale | null>(null);
 
   const load = useCallback(async () => {
@@ -45,7 +47,12 @@ export default function SalesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Money" title="Sales" description="What you recorded as paid. To take a payment, open the booking and choose Take payment." />
+      <PageHeader
+        eyebrow="Money"
+        title="Sales"
+        description="What you recorded as paid. To take a payment, open the booking and choose Take payment."
+        actions={<Button onClick={() => setSelling(true)}><Plus className="h-4 w-4" aria-hidden /> Sell products</Button>}
+      />
       <div className="flex flex-wrap items-end gap-3">
         <Field label="From" htmlFor="sales-from"><Input id="sales-from" type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} /></Field>
         <Field label="To" htmlFor="sales-to"><Input id="sales-to" type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} /></Field>
@@ -77,7 +84,7 @@ export default function SalesPage() {
                 <li key={sale.id}>
                   <button type="button" onClick={() => setOpen(sale)} className="flex w-full flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-3.5 text-left text-sm hover:bg-surface/50">
                     <span className="min-w-0">
-                      <span className="block font-semibold text-ink">{sale.customer_name}</span>
+                      <span className="block font-semibold text-ink">{sale.customer_name || "Walk-in"}</span>
                       <span className="block text-taupe">Receipt {sale.number}, {from === to ? formatTime(sale.created_at) : formatWhen(sale.created_at)}, {sale.lines.map((item) => item.name).join(", ")}</span>
                     </span>
                     <span className="flex items-center gap-3">
@@ -91,6 +98,7 @@ export default function SalesPage() {
           )}
         </>
       )}
+      {selling && <TakePaymentModal onClose={() => setSelling(false)} onPaid={(sale) => { setSelling(false); setOpen(sale); load(); }} />}
       {open && <ReceiptModal sale={open} onClose={() => setOpen(null)} onChanged={(sale) => { setOpen(sale); load(); }} />}
     </div>
   );

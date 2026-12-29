@@ -1,10 +1,10 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import type { DashboardBooking } from "@/lib/adminData";
 import { formatMoney } from "@/lib/format";
-import { fromCents, METHODS, PaymentMethod, recordSale, Sale, toCents } from "@/lib/sales";
+import { fetchProducts, fromCents, METHODS, PaymentMethod, Product, recordSale, Sale, toCents } from "@/lib/sales";
 import Button from "@/components/ui/Button";
 import Dropdown from "@/components/ui/Dropdown";
 import Field from "@/components/ui/Field";
@@ -12,12 +12,17 @@ import Input from "@/components/ui/Input";
 import Modal from "@/components/ui/Modal";
 
 interface TakePaymentModalProps {
-  booking: DashboardBooking;
+  /** Left out to sell products only. */
+  booking?: DashboardBooking;
   onClose: () => void;
   onPaid: (sale: Sale) => void;
 }
 
 export default function TakePaymentModal({ booking, onClose, onPaid }: TakePaymentModalProps) {
+  const [requestId] = useState(() => crypto.randomUUID());
+  const [products, setProducts] = useState<Product[]>([]);
+  const [chosen, setChosen] = useState<{ product: Product; quantity: string }[]>([]);
+  const [customer, setCustomer] = useState("");
   const [extras, setExtras] = useState<{ name: string; price: string }[]>([]);
   const [discountKind, setDiscountKind] = useState<"amount" | "percent">("amount");
   const [discount, setDiscount] = useState("");
@@ -28,8 +33,17 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    fetchProducts()
+      .then((all) => setProducts(all.filter((product) => !product.archived)))
+      .catch(() => setError("Your products couldn't be loaded. Close this and try again."));
+  }, []);
+  const quantities = chosen.map((item) => (/^\d{1,4}$/.test(item.quantity) ? Number(item.quantity) : 0));
+  const productCents = chosen.reduce((sum, item, i) => sum + Math.round(item.product.price * 100) * quantities[i], 0);
+  const available = products.filter((product) => product.stock > 0 && !chosen.some((item) => item.product.id === product.id));
+
   const extraCents = extras.map((extra) => toCents(extra.price));
-  const subtotal = Math.round(booking.price * 100) + extraCents.reduce<number>((sum, cents) => sum + (cents ?? 0), 0);
+  const subtotal = Math.round((booking?.price ?? 0) * 100) + productCents + extraCents.reduce<number>((sum, cents) => sum + (cents ?? 0), 0);
   const percent = /^\d{1,3}$/.test(discount.trim()) ? Number(discount) : null;
   // Rounded the way the API does it.
   const discountCents = !discount.trim() ? 0 : discountKind === "amount" ? toCents(discount) : percent === null ? null : Math.round((subtotal * percent) / 100);
@@ -37,6 +51,11 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
   const splitCents = split ? toCents(split.amount) : 0;
 
   function problem(): string | null {
+    if (!booking && chosen.length === 0) return "Choose a product.";
+    for (let i = 0; i < chosen.length; i++) {
+      const { product } = chosen[i];
+      if (quantities[i] < 1 || quantities[i] > product.stock) return `Enter how many of ${product.name}, up to ${product.stock}.`;
+    }
     if (extraCents.some((cents) => cents === null)) return "Enter a price for each extra.";
     if (discountCents === null || total < 0) return "Check the discount.";
     if (split && (!splitCents || splitCents >= total)) return "The second payment must be more than nothing and less than the total.";
@@ -53,7 +72,10 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
     try {
       onPaid(
         await recordSale({
-          booking_id: booking.id,
+          request_id: requestId,
+          booking_id: booking?.id,
+          customer_name: customer,
+          products: chosen.map((item, i) => ({ product_id: item.product.id, quantity: quantities[i] })),
           extras: extras.map((extra, i) => ({ name: extra.name, price: fromCents(extraCents[i] ?? 0) })),
           ...(discountKind === "amount" ? { discount_amount: fromCents(discountCents ?? 0) } : { discount_percent: percent ?? 0 }),
           discount_reason: reason,
@@ -74,8 +96,8 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
     <Modal
       open
       onClose={onClose}
-      title="Take payment"
-      description={`${booking.customer_name}, ${booking.service_name}`}
+      title={booking ? "Take payment" : "Sell products"}
+      description={booking && `${booking.customer_name}, ${booking.service_name}`}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy}>Back</Button>
@@ -86,7 +108,29 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
       <form id="payment-form" className="space-y-5" onSubmit={submit}>
         {error && <p className="rounded-sm border border-danger/20 bg-danger-light px-3.5 py-2.5 text-sm text-danger" role="alert">{error}</p>}
         <div className="space-y-2 text-sm">
-          <p className="flex justify-between gap-4 font-medium text-ink"><span>{booking.service_name}</span><span className="tabular">{formatMoney(booking.price)}</span></p>
+          {booking && <p className="flex justify-between gap-4 font-medium text-ink"><span>{booking.service_name}</span><span className="tabular">{formatMoney(booking.price)}</span></p>}
+          {chosen.map((item, i) => (
+            <div key={item.product.id} className="grid grid-cols-[1fr_7rem_auto] items-center gap-2">
+              <span className="min-w-0 break-words text-ink">{item.product.name} <span className="text-taupe">{formatMoney(item.product.price)} each, {item.product.stock} in stock</span></span>
+              <Input aria-label={`How many of ${item.product.name}`} inputMode="numeric" value={item.quantity} onChange={(e) => setChosen((all) => all.map((other, j) => (j === i ? { ...other, quantity: e.target.value } : other)))} />
+              <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${item.product.name}`} onClick={() => setChosen((all) => all.filter((_, j) => j !== i))}>
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+          ))}
+          {available.length > 0 && (
+            <Dropdown
+              aria-label="Add a product"
+              value=""
+              onChange={(e) => {
+                const product = available.find((p) => p.id === e.target.value);
+                if (product) setChosen((all) => [...all, { product, quantity: "1" }]);
+              }}
+            >
+              <option value="">Add a product</option>
+              {available.map((product) => <option key={product.id} value={product.id}>{product.name}, {formatMoney(product.price)}</option>)}
+            </Dropdown>
+          )}
           {extras.map((extra, i) => (
             <div key={i} className="grid grid-cols-[1fr_7rem_auto] gap-2">
               <Input aria-label={`Extra ${i + 1}`} placeholder="Such as long hair" required maxLength={150} value={extra.name} onChange={(e) => setExtra(i, { name: e.target.value })} />
@@ -96,12 +140,17 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
               </Button>
             </div>
           ))}
-          {extras.length < 20 && (
+          {booking && extras.length < 20 && (
             <Button type="button" variant="ghost" size="sm" onClick={() => setExtras((all) => [...all, { name: "", price: "" }])}>
               <Plus className="h-3.5 w-3.5" aria-hidden /> Add an extra
             </Button>
           )}
         </div>
+        {!booking && (
+          <Field label="Client" htmlFor="sale-client" optional>
+            <Input id="sale-client" maxLength={150} value={customer} onChange={(e) => setCustomer(e.target.value)} />
+          </Field>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Discount" htmlFor="discount" optional>
             <div className="grid grid-cols-[1fr_5rem] gap-2">

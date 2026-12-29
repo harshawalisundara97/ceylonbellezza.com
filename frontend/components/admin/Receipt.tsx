@@ -22,7 +22,7 @@ export default function Receipt({ sale, salon }: { sale: Sale; salon: SalonProfi
           <p className="text-taupe">{salon.address}, {salon.city}{salon.phone && `, ${salon.phone}`}</p>
         </div>
       )}
-      <p className="text-taupe">Receipt {sale.number}, {formatDate(sale.created_at, { day: "numeric", month: "long", year: "numeric" })}, {formatTime(sale.created_at)}<br />{sale.customer_name}</p>
+      <p className="text-taupe">Receipt {sale.number}, {formatDate(sale.created_at, { day: "numeric", month: "long", year: "numeric" })}, {formatTime(sale.created_at)}{sale.customer_name && <br />}{sale.customer_name}</p>
       <div className="space-y-1.5 border-t border-line pt-3">
         {sale.lines.map((item, i) => (
           <Row key={i} label={item.quantity > 1 ? `${item.name} × ${item.quantity}` : item.name} amount={formatMoney(item.amount)} />

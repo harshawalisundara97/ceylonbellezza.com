@@ -19,6 +19,7 @@ class Sale(Base):
     __tablename__ = "sales"
     __table_args__ = (
         UniqueConstraint("salon_id", "number", name="uq_sales_number"),
+        UniqueConstraint("salon_id", "request_id", name="uq_sales_request"),
         CheckConstraint("discount >= 0 AND discount <= subtotal AND total = subtotal - discount", name="ck_sales_balance"),
         Index("ix_sales_salon_created", "salon_id", "created_at"),
     )
@@ -29,7 +30,8 @@ class Sale(Base):
         UUID(as_uuid=True), ForeignKey("bookings.id", ondelete="SET NULL"), index=True
     )
     number: Mapped[int]  # the receipt number, counted for each salon
-    customer_name: Mapped[str] = mapped_column(String(150))
+    request_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # chosen by the browser, so sending twice sells once
+    customer_name: Mapped[str] = mapped_column(String(150))  # empty for someone who walked in
     subtotal: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     discount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     discount_reason: Mapped[str] = mapped_column(String(100), default="")
@@ -53,12 +55,15 @@ class SaleLine(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     sale_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("sales.id", ondelete="CASCADE"), index=True)
     position: Mapped[int]
-    kind: Mapped[str] = mapped_column(String(20))  # service or extra
+    kind: Mapped[str] = mapped_column(String(20))  # service, extra or product
     name: Mapped[str] = mapped_column(String(150))  # copied, so renaming a service leaves receipts alone
     quantity: Mapped[int]
     unit_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     staff_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("staff.id", ondelete="SET NULL"))
+    product_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("products.id", ondelete="SET NULL", name="fk_sale_lines_product_id")
+    )
 
 
 class Payment(Base):

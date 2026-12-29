@@ -7,6 +7,7 @@ from app.models.gallery import GalleryItem
 from app.models.lead import SalonLead
 from app.models.rate_limit import RateLimit
 from app.models.review import Review
+from app.models.product import Product
 from app.models.sale import Payment, Sale, SaleLine
 from app.models.salon import Salon, SalonHours
 from app.models.service import Service
@@ -31,6 +32,7 @@ __all__ = [
     "Review",
     "Client",
     "client_favourites",
+    "Product",
     "Sale",
     "SaleLine",
     "Payment",

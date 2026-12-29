@@ -12,8 +12,8 @@ from app import audit, booking_emails, localtime
 from app.auth.dependencies import get_current_salon_admin
 from app.booking_rules import lock_salon
 from app.database import get_db
-from app.models import Booking, Payment, Sale, SaleLine, Service
-from app.schemas.sale import MethodTotal, ReceiptSent, RefundRequest, SaleCreateRequest, SaleRead, SalesPeriod
+from app.models import Booking, Payment, Product, Sale, SaleLine, Service
+from app.schemas.sale import MethodTotal, ProductLine, ReceiptSent, RefundRequest, SaleCreateRequest, SaleRead, SalesPeriod
 
 router = APIRouter(prefix="/dashboard/sales", tags=["sales"])
 
@@ -44,12 +44,8 @@ def _own_sale(sale_id: uuid.UUID, admin: dict, db: Session) -> Sale:
     return sale
 
 
-@router.post("", response_model=SaleRead, status_code=status.HTTP_201_CREATED)
-def record_sale(payload: SaleCreateRequest, admin: dict = Depends(get_current_salon_admin), db: Session = Depends(get_db)):
-    salon_id = uuid.UUID(admin["salon_id"])
-    # One at a time for each salon: receipt numbers have no gaps, and pressing twice can't charge twice.
-    lock_salon(db, salon_id)
-    booking = db.query(Booking).filter(Booking.id == payload.booking_id, Booking.salon_id == salon_id).populate_existing().first()
+def _booking_to_pay(booking_id: uuid.UUID, salon_id: uuid.UUID, db: Session) -> Booking:
+    booking = db.query(Booking).filter(Booking.id == booking_id, Booking.salon_id == salon_id).populate_existing().first()
     if booking is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking not found")
     if booking.status not in ("confirmed", "completed"):
@@ -57,11 +53,41 @@ def record_sale(payload: SaleCreateRequest, admin: dict = Depends(get_current_sa
     for earlier in db.query(Sale).filter(Sale.booking_id == booking.id):
         if earlier.refunded < earlier.total:
             raise _conflict(f"This booking is already paid: see receipt {earlier.number}.")
+    return booking
 
-    lines = [SaleLine(kind="service", name=db.get(Service, booking.service_id).name, unit_price=booking.price)]
-    lines += [SaleLine(kind="extra", name=extra.name, unit_price=extra.price) for extra in payload.extras]
+
+def _take_from_stock(item: ProductLine, salon_id: uuid.UUID, db: Session) -> SaleLine:
+    """Call with the salon locked."""
+    product = db.query(Product).filter(Product.id == item.product_id, Product.salon_id == salon_id).populate_existing().first()
+    if product is None or product.archived:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found")
+    if product.stock < item.quantity:
+        raise _conflict(f"There are only {product.stock} of {product.name} in stock.")
+    product.stock -= item.quantity
+    return SaleLine(kind="product", name=product.name, quantity=item.quantity, unit_price=product.price, product_id=product.id)
+
+
+@router.post("", response_model=SaleRead, status_code=status.HTTP_201_CREATED)
+def record_sale(payload: SaleCreateRequest, admin: dict = Depends(get_current_salon_admin), db: Session = Depends(get_db)):
+    salon_id = uuid.UUID(admin["salon_id"])
+    # One at a time for each salon: receipt numbers have no gaps, and pressing twice can't charge twice.
+    lock_salon(db, salon_id)
+    if payload.request_id is not None:
+        saved = db.query(Sale).filter(Sale.salon_id == salon_id, Sale.request_id == payload.request_id).first()
+        if saved is not None:
+            return saved
+    booking = _booking_to_pay(payload.booking_id, salon_id, db) if payload.booking_id else None
+    staff_id = booking.staff_id if booking else None
+    lines = []
+    if booking:
+        service = db.get(Service, booking.service_id)
+        lines.append(SaleLine(kind="service", name=service.name, quantity=1, unit_price=booking.price, staff_id=staff_id))
+    lines += [
+        SaleLine(kind="extra", name=extra.name, quantity=1, unit_price=extra.price, staff_id=staff_id) for extra in payload.extras
+    ]
+    lines += [_take_from_stock(item, salon_id, db) for item in payload.products]
     for position, item in enumerate(lines):
-        item.position, item.quantity, item.amount, item.staff_id = position, 1, item.unit_price, booking.staff_id
+        item.position, item.amount = position, item.unit_price * item.quantity
     subtotal = sum(item.amount for item in lines)
     discount = _discount(payload, subtotal)
     total = subtotal - discount
@@ -71,7 +97,8 @@ def record_sale(payload: SaleCreateRequest, admin: dict = Depends(get_current_sa
 
     last = db.query(func.max(Sale.number)).filter(Sale.salon_id == salon_id).scalar() or 0
     sale = Sale(
-        salon_id=salon_id, booking_id=booking.id, number=last + 1, customer_name=booking.customer_name,
+        salon_id=salon_id, booking_id=payload.booking_id, request_id=payload.request_id, number=last + 1,
+        customer_name=booking.customer_name if booking else payload.customer_name,
         subtotal=subtotal, discount=discount, discount_reason=payload.discount_reason if discount else "", total=total,
         lines=lines,
         payments=[Payment(salon_id=salon_id, kind="payment", method=p.method, amount=p.amount) for p in payload.payments],
@@ -134,6 +161,13 @@ def refund_sale(
     left = sale.total - sale.refunded
     if payload.amount > left:
         raise _conflict(f"Only Rs. {left:,.2f} of this sale can still be refunded.")
+    if payload.restock:
+        if payload.amount != left:
+            raise _conflict("Products only go back into stock with a full refund.")
+        for item in sale.lines:
+            if item.product_id:
+                product = db.query(Product).filter(Product.id == item.product_id).populate_existing().one()
+                product.stock += item.quantity
     before = sale.refunded
     sale.payments.append(
         Payment(salon_id=sale.salon_id, kind="refund", method=payload.method, amount=payload.amount, reason=payload.reason)

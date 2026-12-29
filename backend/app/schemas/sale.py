@@ -20,14 +20,24 @@ class ExtraLine(BaseModel):
     price: Price
 
 
+class ProductLine(BaseModel):
+    product_id: uuid.UUID
+    quantity: int = Field(ge=1, le=1000)
+
+
 class PaymentIn(BaseModel):
     method: PaymentMethod
     amount: Paid
 
 
 class SaleCreateRequest(BaseModel):
-    booking_id: uuid.UUID
+    # The same one again returns the first receipt instead of selling twice.
+    request_id: uuid.UUID | None = None
+    # Left out when only products are sold.
+    booking_id: uuid.UUID | None = None
+    customer_name: text(150) = ""
     extras: list[ExtraLine] = Field(default=[], max_length=20)
+    products: list[ProductLine] = Field(default=[], max_length=50)
     discount_amount: Money = Decimal(0)
     discount_percent: int = Field(default=0, ge=0, le=100)
     discount_reason: text(100) = ""
@@ -37,6 +47,11 @@ class SaleCreateRequest(BaseModel):
     def one_discount(self):
         if self.discount_amount and self.discount_percent:
             raise ValueError("Give the discount as an amount or as a percentage, not both")
+        if self.booking_id is None and not self.products:
+            raise ValueError("Choose a booking or a product")
+        ids = [item.product_id for item in self.products]
+        if len(set(ids)) != len(ids):
+            raise ValueError("Give each product once, with its quantity")
         return self
 
 
@@ -44,6 +59,8 @@ class RefundRequest(BaseModel):
     method: PaymentMethod
     amount: Paid
     reason: line(200)
+    # Only with the refund that completes the sale. Otherwise the stock is changed on the product.
+    restock: bool = False
 
 
 class SaleLineRead(BaseModel):
