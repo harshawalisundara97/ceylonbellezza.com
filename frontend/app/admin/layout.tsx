@@ -14,9 +14,11 @@ import {
   Contact,
   KeyRound,
   Package,
+  Percent,
   ReceiptText,
   Store,
   UserCog,
+  Wallet,
 } from "lucide-react";
 import { getToken, clearToken } from "@/lib/adminAuth";
 import AppShell, { NavGroup } from "@/components/admin/AppShell";
@@ -31,8 +33,15 @@ const NAV: NavGroup[] = [
     items: [
       { href: "/admin/bookings", label: "Bookings", icon: CalendarDays },
       { href: "/admin/clients", label: "Clients", icon: Contact },
+    ],
+  },
+  {
+    label: "Money",
+    items: [
       { href: "/admin/sales", label: "Sales", icon: ReceiptText },
       { href: "/admin/products", label: "Products", icon: Package },
+      { href: "/admin/expenses", label: "Expenses", icon: Wallet },
+      { href: "/admin/commission", label: "Commission", icon: Percent },
     ],
   },
   {

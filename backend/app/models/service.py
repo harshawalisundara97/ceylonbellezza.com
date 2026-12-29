@@ -20,3 +20,5 @@ class Service(Base):
     duration_minutes: Mapped[int]
     # Hidden from clients and not bookable, but kept for past bookings.
     archived: Mapped[bool] = mapped_column(default=False, server_default=false())
+    # Used instead of the stylist's own rate. Never public, nor shown to stylists.
+    commission_percent: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))

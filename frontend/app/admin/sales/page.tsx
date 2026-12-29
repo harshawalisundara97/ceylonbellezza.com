@@ -3,25 +3,21 @@
 import { useCallback, useEffect, useState } from "react";
 import { Plus, ReceiptText } from "lucide-react";
 import { formatMoney } from "@/lib/format";
-import { addDays, formatTime, formatWhen, fromIsoDate, startOfDay, toIsoDate } from "@/lib/salonTime";
+import { formatTime, formatWhen } from "@/lib/salonTime";
 import { fetchSales, methodLabel, Sale, SalesPeriod } from "@/lib/sales";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import EmptyState from "@/components/ui/EmptyState";
 import ErrorState from "@/components/ui/ErrorState";
-import Field from "@/components/ui/Field";
-import Input from "@/components/ui/Input";
 import { PageHeader } from "@/components/ui/PageHeading";
 import Skeleton from "@/components/ui/Skeleton";
 import StatCard from "@/components/ui/StatCard";
+import PeriodPicker, { lastDays } from "@/components/admin/PeriodPicker";
 import ReceiptModal from "@/components/admin/ReceiptModal";
 import TakePaymentModal from "@/components/admin/TakePaymentModal";
 
-const today = () => toIsoDate(startOfDay(new Date()));
-
 export default function SalesPage() {
-  const [from, setFrom] = useState(today);
-  const [to, setTo] = useState(today);
+  const [days, setDays] = useState(() => lastDays(1));
   const [period, setPeriod] = useState<SalesPeriod | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selling, setSelling] = useState(false);
@@ -30,20 +26,15 @@ export default function SalesPage() {
   const load = useCallback(async () => {
     setError(null);
     try {
-      setPeriod(await fetchSales(fromIsoDate(from), fromIsoDate(to)));
+      setPeriod(await fetchSales(days));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't load sales. Check your connection and try again.");
     }
-  }, [from, to]);
+  }, [days]);
 
   useEffect(() => {
     load();
   }, [load]);
-
-  const show = (days: number) => {
-    setFrom(toIsoDate(addDays(new Date(), 1 - days)));
-    setTo(today());
-  };
 
   return (
     <div className="space-y-6">
@@ -53,13 +44,7 @@ export default function SalesPage() {
         description="What you recorded as paid. To take a payment, open the booking and choose Take payment."
         actions={<Button onClick={() => setSelling(true)}><Plus className="h-4 w-4" aria-hidden /> Sell products</Button>}
       />
-      <div className="flex flex-wrap items-end gap-3">
-        <Field label="From" htmlFor="sales-from"><Input id="sales-from" type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} /></Field>
-        <Field label="To" htmlFor="sales-to"><Input id="sales-to" type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} /></Field>
-        <Button variant="ghost" onClick={() => show(1)}>Today</Button>
-        <Button variant="ghost" onClick={() => show(7)}>Last 7 days</Button>
-        <Button variant="ghost" onClick={() => show(30)}>Last 30 days</Button>
-      </div>
+      <PeriodPicker value={days} onChange={setDays} />
       {error && <ErrorState message={error} onRetry={load} />}
       {!period && !error && <Skeleton className="h-72 rounded-lg" />}
       {period && !error && (
@@ -85,7 +70,7 @@ export default function SalesPage() {
                   <button type="button" onClick={() => setOpen(sale)} className="flex w-full flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-3.5 text-left text-sm hover:bg-surface/50">
                     <span className="min-w-0">
                       <span className="block font-semibold text-ink">{sale.customer_name || "Walk-in"}</span>
-                      <span className="block text-taupe">Receipt {sale.number}, {from === to ? formatTime(sale.created_at) : formatWhen(sale.created_at)}, {sale.lines.map((item) => item.name).join(", ")}</span>
+                      <span className="block text-taupe">Receipt {sale.number}, {days.from === days.to ? formatTime(sale.created_at) : formatWhen(sale.created_at)}, {sale.lines.map((item) => item.name).join(", ")}</span>
                     </span>
                     <span className="flex items-center gap-3">
                       {sale.refunded > 0 && <Badge variant="neutral">{sale.refunded === sale.total ? "Refunded" : "Partly refunded"}</Badge>}

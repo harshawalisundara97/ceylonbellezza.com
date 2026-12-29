@@ -1,7 +1,8 @@
 import uuid
 from datetime import date
+from decimal import Decimal
 
-from sqlalchemy import Column, ForeignKey, String, Table, false
+from sqlalchemy import Column, ForeignKey, Numeric, String, Table, false
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -27,6 +28,8 @@ class Staff(Base):
     # Hidden from clients and not bookable, but kept for past bookings.
     archived: Mapped[bool] = mapped_column(default=False, server_default=false())
     # The services this person performs. They can only be booked for these.
+    # Never public, nor shown to stylists.
+    commission_percent: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=0, server_default="0")
     services: Mapped[list["Service"]] = relationship(secondary=staff_services, lazy="selectin")
 
     @property

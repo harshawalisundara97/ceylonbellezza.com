@@ -129,4 +129,24 @@ test("an owner opens the salon, a client books, the owner confirms and the clien
     await expect(owner.getByText("1 in stock, running low")).toBeVisible();
     if (process.env.SHOTS) await owner.screenshot({ path: `${process.env.SHOTS}/products.png` });
   });
+
+  await test.step("the owner adds an expense and sets a commission rate", async () => {
+    await owner.goto("/admin/expenses");
+    await owner.getByRole("button", { name: "Add expense" }).click();
+    await owner.getByLabel("Amount (Rs.)").fill("101.45");
+    await owner.getByLabel("Category").selectOption("rent");
+    await owner.getByRole("button", { name: "Save" }).click();
+    // 2,600.45 kept from the booking and 2,501 for the products, less the rent
+    await expect(owner.getByText("Rs. 5,000", { exact: true })).toBeVisible();
+    if (process.env.SHOTS) await owner.screenshot({ path: `${process.env.SHOTS}/expenses.png`, animations: "disabled" });
+
+    await owner.goto("/admin/commission");
+    const stylists = owner.getByRole("region", { name: "Stylists" });
+    await stylists.getByRole("spinbutton").first().fill("12.5");
+    await stylists.getByRole("button", { name: /^Save the rate/ }).first().click();
+    await expect(owner.getByText("It counts for sales from now on.")).toBeVisible();
+    await owner.reload();
+    await expect(stylists.getByRole("spinbutton").first()).toHaveValue("12.5");
+    if (process.env.SHOTS) await owner.screenshot({ path: `${process.env.SHOTS}/commission.png`, animations: "disabled" });
+  });
 });

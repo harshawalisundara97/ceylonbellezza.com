@@ -64,6 +64,8 @@ class SaleLine(Base):
     product_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("products.id", ondelete="SET NULL", name="fk_sale_lines_product_id")
     )
+    # Worked out when sold, so a new rate changes nothing in the past.
+    commission: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0, server_default="0")
 
 
 class Payment(Base):
@@ -82,4 +84,6 @@ class Payment(Base):
     method: Mapped[str] = mapped_column(String(20))
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     reason: Mapped[str] = mapped_column(String(200), default="")
+    # For a refund: the commission taken back with it.
+    commission: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

@@ -1,24 +1,24 @@
 """Money taken at the salon. Nothing is charged here: the salon records what it was paid."""
 
 import uuid
-from datetime import date, timedelta
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app import audit, booking_emails, localtime
+from app import audit, booking_emails, commission
 from app.auth.dependencies import get_current_salon_admin
 from app.booking_rules import lock_salon
 from app.database import get_db
-from app.models import Booking, Payment, Product, Sale, SaleLine, Service
+from app.period import period
+from app.models import Booking, Payment, Product, Sale, SaleLine, Service, Staff
 from app.schemas.sale import MethodTotal, ProductLine, ReceiptSent, RefundRequest, SaleCreateRequest, SaleRead, SalesPeriod
 
 router = APIRouter(prefix="/dashboard/sales", tags=["sales"])
 
 CENT = Decimal("0.01")
-MAX_DAYS = 366
 
 
 def _conflict(detail: str) -> HTTPException:
@@ -103,6 +103,8 @@ def record_sale(payload: SaleCreateRequest, admin: dict = Depends(get_current_sa
         lines=lines,
         payments=[Payment(salon_id=salon_id, kind="payment", method=p.method, amount=p.amount) for p in payload.payments],
     )
+    if booking:
+        commission.give(sale, service, db.get(Staff, staff_id) if staff_id else None)
     db.add(sale)
     changes = {"total": ["", f"{total:.2f}"]}
     if discount:
@@ -128,13 +130,9 @@ def list_sales(
         sales = sales.filter(Sale.booking_id == booking_id)
         money = money.join(Sale, Sale.id == Payment.sale_id).filter(Sale.booking_id == booking_id)
     else:
-        first = from_date or localtime.today()
-        last = to_date or first
-        if not 0 <= (last - first).days < MAX_DAYS:
-            raise _invalid("Choose a period of up to a year.")
-        start, end = localtime.day_start(first), localtime.day_start(last) + timedelta(days=1)
-        sales = sales.filter(Sale.created_at >= start, Sale.created_at < end)
-        money = money.filter(Payment.created_at >= start, Payment.created_at < end)
+        days = period(from_date, to_date)
+        sales = sales.filter(days.includes(Sale.created_at))
+        money = money.filter(days.includes(Payment.created_at))
 
     sums: dict[str, dict[str, Decimal]] = {}
     for method, kind, amount in money.group_by(Payment.method, Payment.kind):
@@ -170,7 +168,10 @@ def refund_sale(
                 product.stock += item.quantity
     before = sale.refunded
     sale.payments.append(
-        Payment(salon_id=sale.salon_id, kind="refund", method=payload.method, amount=payload.amount, reason=payload.reason)
+        Payment(
+            salon_id=sale.salon_id, kind="refund", method=payload.method, amount=payload.amount, reason=payload.reason,
+            commission=commission.taken_back(sale, payload.amount),
+        )
     )
     audit.record(
         db, admin, "sale.refunded", f"Receipt {sale.number}", {"refunded": [f"{before:.2f}", f"{before + payload.amount:.2f}"]}

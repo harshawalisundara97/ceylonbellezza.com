@@ -1,5 +1,5 @@
 import { adminFetch } from "./adminApi";
-import { toIsoDate } from "./salonTime";
+import { Period, periodQuery } from "@/components/admin/PeriodPicker";
 
 export type PaymentMethod = "cash" | "card" | "bank_transfer" | "other";
 
@@ -54,8 +54,7 @@ export const recordSale = (sale: NewSale) => post<Sale>("", sale);
 export const refundSale = (id: string, refund: { method: PaymentMethod; amount: string; reason: string; restock: boolean }) => post<Sale>(`/${id}/refunds`, refund);
 export const emailReceipt = (id: string) => post<{ email_sent: boolean }>(`/${id}/email`);
 export const fetchBookingSales = (bookingId: string) => adminFetch<SalesPeriod>(`/dashboard/sales?booking_id=${bookingId}`).then((p) => p.sales);
-export const fetchSales = (from: Date, to: Date) =>
-  adminFetch<SalesPeriod>(`/dashboard/sales?${new URLSearchParams({ from_date: toIsoDate(from), to_date: toIsoDate(to) })}`);
+export const fetchSales = (days: Period) => adminFetch<SalesPeriod>(`/dashboard/sales?${periodQuery(days)}`);
 
 export interface Product {
   id: string;
