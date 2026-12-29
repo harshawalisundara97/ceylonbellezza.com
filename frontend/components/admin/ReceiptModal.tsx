@@ -1,0 +1,104 @@
+"use client";
+
+import { FormEvent, useState } from "react";
+import { createPortal } from "react-dom";
+import { Mail, Printer, Undo2 } from "lucide-react";
+import { emailReceipt, fromCents, METHODS, PaymentMethod, refundSale, Sale, toCents } from "@/lib/sales";
+import { formatMoney } from "@/lib/format";
+import Button from "@/components/ui/Button";
+import Dropdown from "@/components/ui/Dropdown";
+import Field from "@/components/ui/Field";
+import Input from "@/components/ui/Input";
+import Modal from "@/components/ui/Modal";
+import { useToast } from "@/components/ui/Toast";
+import { useAdminSalon } from "./AdminSalonContext";
+import Receipt from "./Receipt";
+
+export default function ReceiptModal({ sale, onClose, onChanged }: { sale: Sale; onClose: () => void; onChanged: (sale: Sale) => void }) {
+  const { salon } = useAdminSalon();
+  const { showToast } = useToast();
+  const left = sale.total - sale.refunded;
+  const [refunding, setRefunding] = useState(false);
+  const [amount, setAmount] = useState("");
+  const [method, setMethod] = useState<PaymentMethod>("cash");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true);
+    try {
+      await action();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "That didn't work. Try again.", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function refund(event: FormEvent) {
+    event.preventDefault();
+    const cents = toCents(amount);
+    if (!cents) return showToast("Enter the amount to refund.", "error");
+    run(async () => {
+      onChanged(await refundSale(sale.id, { method, amount: fromCents(cents), reason }));
+      setRefunding(false);
+      showToast("Refund recorded", "success");
+    });
+  }
+
+  const sendEmail = () =>
+    run(async () => {
+      const { email_sent } = await emailReceipt(sale.id);
+      showToast(email_sent ? "Receipt sent" : "The email couldn't be sent. You can print the receipt instead.", email_sent ? "success" : "error");
+    });
+
+  const footer = refunding ? (
+    <>
+      <Button variant="ghost" onClick={() => setRefunding(false)} disabled={busy}>Back</Button>
+      <Button type="submit" form="refund-form" loading={busy}>Record refund</Button>
+    </>
+  ) : (
+    <>
+      {left > 0 && (
+        <Button
+          variant="danger-ghost"
+          className="sm:mr-auto"
+          onClick={() => {
+            setAmount(fromCents(Math.round(left * 100)));
+            setRefunding(true);
+          }}
+        >
+          <Undo2 className="h-4 w-4" aria-hidden /> Refund
+        </Button>
+      )}
+      {sale.booking_id && <Button variant="secondary" onClick={sendEmail} loading={busy}><Mail className="h-4 w-4" aria-hidden /> Email</Button>}
+      <Button variant="secondary" onClick={() => window.print()}><Printer className="h-4 w-4" aria-hidden /> Print</Button>
+    </>
+  );
+
+  return (
+    <>
+      <Modal open onClose={onClose} title={refunding ? `Refund receipt ${sale.number}` : `Receipt ${sale.number}`} footer={footer} size="sm">
+        {refunding ? (
+          <form id="refund-form" className="space-y-4" onSubmit={refund}>
+            <p className="text-sm text-taupe">This records money you give back yourself. Nothing is sent to a card or bank from here.</p>
+            <Field label="Amount" htmlFor="refund-amount" hint={`Up to ${formatMoney(left)}`}>
+              <Input id="refund-amount" inputMode="decimal" required value={amount} onChange={(e) => setAmount(e.target.value)} />
+            </Field>
+            <Field label="Given back by" htmlFor="refund-method">
+              <Dropdown id="refund-method" value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
+                {METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+              </Dropdown>
+            </Field>
+            <Field label="Reason" htmlFor="refund-reason">
+              <Input id="refund-reason" required maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} />
+            </Field>
+          </form>
+        ) : (
+          <Receipt sale={sale} salon={salon} />
+        )}
+      </Modal>
+      {createPortal(<div className="print-only"><Receipt sale={sale} salon={salon} /></div>, document.body)}
+    </>
+  );
+}

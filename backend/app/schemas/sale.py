@@ -1,0 +1,101 @@
+import uuid
+from datetime import datetime
+from decimal import Decimal
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, Field, model_validator
+
+from app.schemas.fields import line, text
+
+PaymentMethod = Literal["cash", "card", "bank_transfer", "other"]
+Money = Annotated[Decimal, Field(ge=0, le=100_000_000, decimal_places=2)]
+Paid = Annotated[Decimal, Field(gt=0, le=100_000_000, decimal_places=2)]
+Price = Annotated[Decimal, Field(ge=0, le=1_000_000, decimal_places=2)]
+
+
+class ExtraLine(BaseModel):
+    """Something added on the day, such as more for long hair."""
+
+    name: line(150)
+    price: Price
+
+
+class PaymentIn(BaseModel):
+    method: PaymentMethod
+    amount: Paid
+
+
+class SaleCreateRequest(BaseModel):
+    booking_id: uuid.UUID
+    extras: list[ExtraLine] = Field(default=[], max_length=20)
+    discount_amount: Money = Decimal(0)
+    discount_percent: int = Field(default=0, ge=0, le=100)
+    discount_reason: text(100) = ""
+    payments: list[PaymentIn] = Field(max_length=10)
+
+    @model_validator(mode="after")
+    def one_discount(self):
+        if self.discount_amount and self.discount_percent:
+            raise ValueError("Give the discount as an amount or as a percentage, not both")
+        return self
+
+
+class RefundRequest(BaseModel):
+    method: PaymentMethod
+    amount: Paid
+    reason: line(200)
+
+
+class SaleLineRead(BaseModel):
+    kind: str
+    name: str
+    quantity: int
+    unit_price: float
+    amount: float
+
+    model_config = {"from_attributes": True}
+
+
+class PaymentRead(BaseModel):
+    kind: Literal["payment", "refund"]
+    method: PaymentMethod
+    amount: float
+    reason: str
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class SaleRead(BaseModel):
+    id: uuid.UUID
+    booking_id: uuid.UUID | None
+    number: int
+    customer_name: str
+    subtotal: float
+    discount: float
+    discount_reason: str
+    total: float
+    refunded: float
+    created_at: datetime
+    lines: list[SaleLineRead]
+    payments: list[PaymentRead]
+
+    model_config = {"from_attributes": True}
+
+
+class MethodTotal(BaseModel):
+    method: PaymentMethod
+    taken: float
+    refunded: float
+
+
+class SalesPeriod(BaseModel):
+    sales: list[SaleRead]
+    # By the day money moved, so a refund counts on the day it was given.
+    methods: list[MethodTotal]
+    taken: float
+    refunded: float
+
+
+class ReceiptSent(BaseModel):
+    email_sent: bool

@@ -1,0 +1,62 @@
+import { adminFetch } from "./adminApi";
+import { toIsoDate } from "./salonTime";
+
+export type PaymentMethod = "cash" | "card" | "bank_transfer" | "other";
+
+export const METHODS: { value: PaymentMethod; label: string }[] = [
+  { value: "cash", label: "Cash" },
+  { value: "card", label: "Card" },
+  { value: "bank_transfer", label: "Bank transfer" },
+  { value: "other", label: "Other" },
+];
+
+export const methodLabel = (method: PaymentMethod) => METHODS.find((m) => m.value === method)?.label ?? method;
+
+export interface Sale {
+  id: string;
+  booking_id: string | null;
+  /** The receipt number. */
+  number: number;
+  customer_name: string;
+  subtotal: number;
+  discount: number;
+  discount_reason: string;
+  total: number;
+  refunded: number;
+  created_at: string;
+  lines: { kind: string; name: string; quantity: number; unit_price: number; amount: number }[];
+  payments: { kind: "payment" | "refund"; method: PaymentMethod; amount: number; reason: string; created_at: string }[];
+}
+
+export interface SalesPeriod {
+  sales: Sale[];
+  methods: { method: PaymentMethod; taken: number; refunded: number }[];
+  taken: number;
+  refunded: number;
+}
+
+export interface NewSale {
+  booking_id: string;
+  extras: { name: string; price: string }[];
+  discount_amount?: string;
+  discount_percent?: number;
+  discount_reason: string;
+  payments: { method: PaymentMethod; amount: string }[];
+}
+
+const post = <T>(path: string, body: unknown = {}) => adminFetch<T>(`/dashboard/sales${path}`, { method: "POST", body: JSON.stringify(body) });
+
+export const recordSale = (sale: NewSale) => post<Sale>("", sale);
+export const refundSale = (id: string, refund: { method: PaymentMethod; amount: string; reason: string }) => post<Sale>(`/${id}/refunds`, refund);
+export const emailReceipt = (id: string) => post<{ email_sent: boolean }>(`/${id}/email`);
+export const fetchBookingSales = (bookingId: string) => adminFetch<SalesPeriod>(`/dashboard/sales?booking_id=${bookingId}`).then((p) => p.sales);
+export const fetchSales = (from: Date, to: Date) =>
+  adminFetch<SalesPeriod>(`/dashboard/sales?${new URLSearchParams({ from_date: toIsoDate(from), to_date: toIsoDate(to) })}`);
+
+/** Whole cents, so sums are exact. Null when it isn't an amount of money. */
+export function toCents(typed: string): number | null {
+  const clean = typed.replace(/[\s,]/g, "");
+  return /^\d{1,8}(\.\d{1,2})?$/.test(clean) ? Math.round(Number(clean) * 100) : null;
+}
+
+export const fromCents = (cents: number) => (cents / 100).toFixed(2);

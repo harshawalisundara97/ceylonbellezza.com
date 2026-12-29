@@ -70,4 +70,40 @@ test("an owner opens the salon, a client books, the owner confirms and the clien
     await move.getByRole("button", { name: /^Move to/ }).click();
     await expect(owner.getByText("Booking moved. Please tell the client: no email was sent.")).toBeVisible();
   });
+
+  await test.step("the owner takes a split payment, prints the receipt and refunds a part", async () => {
+    await owner.reload();
+    await owner.getByText("Week list").click();
+    await owner.getByRole("listitem").filter({ hasText: CLIENT }).getByRole("button").first().click();
+    await owner.getByRole("button", { name: "Take payment" }).click();
+    const form = owner.getByRole("dialog", { name: "Take payment" });
+    await form.getByRole("button", { name: "Add an extra" }).click();
+    await form.getByLabel("Extra 1", { exact: true }).fill("Long hair");
+    await form.getByLabel("Price of extra 1").fill("500.50");
+    await form.locator("#discount").fill("10");
+    await form.getByLabel("Discount in").selectOption("percent");
+    await form.getByRole("button", { name: "Paid in two ways" }).click();
+    await form.getByLabel("Amount of the second payment").fill("700");
+    if (process.env.SHOTS) await owner.screenshot({ path: `${process.env.SHOTS}/pay.png` });
+    await form.getByRole("button", { name: /^Record/ }).click();
+
+    const receipt = owner.getByRole("dialog", { name: "Receipt 1" });
+    await expect(receipt.getByText("Long hair")).toBeVisible();
+    await expect(receipt.getByText("Paid by card")).toBeVisible();
+    await owner.emulateMedia({ media: "print" });
+    await expect(owner.locator(".print-only")).toBeVisible();
+    await expect(receipt).toBeHidden();
+    await owner.emulateMedia({ media: "screen" });
+    await receipt.getByRole("button", { name: "Refund" }).click();
+    const refund = owner.getByRole("dialog", { name: "Refund receipt 1" });
+    await refund.getByLabel("Amount").fill("100");
+    await refund.getByLabel("Reason").fill("Goodwill");
+    await refund.getByRole("button", { name: "Record refund" }).click();
+    await expect(receipt.getByText("Refunded by cash: Goodwill")).toBeVisible();
+    if (process.env.SHOTS) await owner.screenshot({ path: `${process.env.SHOTS}/receipt.png` });
+
+    await owner.goto("/admin/sales");
+    await expect(owner.getByText("Partly refunded")).toBeVisible();
+    if (process.env.SHOTS) await owner.screenshot({ path: `${process.env.SHOTS}/sales.png` });
+  });
 });

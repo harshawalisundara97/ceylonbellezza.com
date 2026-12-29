@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { CalendarClock, Check, CheckCheck, Clock3, Hash, Mail, Phone, Scissors, UserRound, UserX, XCircle, RotateCcw } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Banknote, CalendarClock, Check, CheckCheck, Clock3, Hash, Mail, Phone, Scissors, UserRound, UserX, XCircle, RotateCcw } from "lucide-react";
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
 import Avatar from "@/components/ui/Avatar";
@@ -10,10 +10,13 @@ import StatusBadge from "@/components/ui/StatusBadge";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { adminFetch, AdminApiError } from "@/lib/adminApi";
 import { useToast } from "@/components/ui/Toast";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatMoney } from "@/lib/format";
 import { BookingStatus, DashboardBooking, clientKey } from "@/lib/adminData";
 import { formatDate, formatTime } from "@/lib/salonTime";
 import { useAdminSalon } from "@/components/admin/AdminSalonContext";
+import ReceiptModal from "@/components/admin/ReceiptModal";
+import TakePaymentModal from "@/components/admin/TakePaymentModal";
+import { fetchBookingSales, Sale } from "@/lib/sales";
 import MoveBookingModal from "./MoveBookingModal";
 
 interface BookingDetailModalProps {
@@ -54,7 +57,24 @@ export default function BookingDetailModal({ booking, onClose, onChanged }: Book
   const [moving, setMoving] = useState(false);
   const { showToast } = useToast();
   const { salon } = useAdminSalon();
+  const [sales, setSales] = useState<Sale[] | null>(null);
+  const [paying, setPaying] = useState(false);
+  const [receipt, setReceipt] = useState<Sale | null>(null);
   const canMove = salon !== null && salon.your_role !== "stylist";
+
+  const bookingId = booking?.id;
+  useEffect(() => {
+    setSales(null);
+    if (!bookingId || !canMove) return;
+    let current = true;
+    fetchBookingSales(bookingId)
+      .then((found) => current && setSales(found))
+      .catch(() => {}); // without it there is only no payment button
+    return () => {
+      current = false;
+    };
+  }, [bookingId, canMove]);
+  const unpaid = sales !== null && sales.every((sale) => sale.total > 0 && sale.refunded >= sale.total);
 
   async function changeStatus(status: BookingStatus) {
     if (!booking) return;
@@ -97,6 +117,11 @@ export default function BookingDetailModal({ booking, onClose, onChanged }: Book
           )}
         </>
       )}
+      {unpaid && (status === "confirmed" || status === "completed") && (
+        <Button variant={status === "completed" ? "primary" : "secondary"} onClick={() => setPaying(true)} disabled={updating !== null}>
+          <Banknote className="h-4 w-4" aria-hidden /> Take payment
+        </Button>
+      )}
       {status === "cancelled" && change("pending", "Reopen as pending", RotateCcw, "ghost")}
       {(status === "completed" || status === "no_show") && change("confirmed", "Undo", RotateCcw, "ghost")}
       {(isOpen || status === "completed") && hasStarted && change("no_show", "No-show", UserX)}
@@ -107,7 +132,7 @@ export default function BookingDetailModal({ booking, onClose, onChanged }: Book
 
   return (
     <>
-      <Modal open={booking !== null && !confirmCancel && !moving} onClose={onClose} title="Appointment" footer={footer}>
+      <Modal open={booking !== null && !confirmCancel && !moving && !paying && !receipt} onClose={onClose} title="Appointment" footer={footer}>
         {booking && (
           <div>
             <div className="flex items-center gap-4 rounded-md bg-surface/70 p-4">
@@ -138,6 +163,15 @@ export default function BookingDetailModal({ booking, onClose, onChanged }: Book
                   {booking.duration_minutes} min · {formatCurrency(booking.price)}
                 </span>
               </DetailRow>
+              {sales && sales.length > 0 && (
+                <DetailRow icon={Banknote} label="Paid">
+                  {sales.map((sale) => (
+                    <button key={sale.id} type="button" onClick={() => setReceipt(sale)} className="mr-3 text-accent underline underline-offset-4">
+                      {formatMoney(sale.total)}{sale.refunded > 0 && `, ${formatMoney(sale.refunded)} refunded`} (receipt {sale.number})
+                    </button>
+                  ))}
+                </DetailRow>
+              )}
               <DetailRow icon={UserRound} label="With">
                 {booking.staff_name ?? <span className="text-taupe">Any available stylist</span>}
               </DetailRow>
@@ -176,6 +210,28 @@ export default function BookingDetailModal({ booking, onClose, onChanged }: Book
         onConfirm={() => changeStatus("cancelled")}
         onCancel={() => setConfirmCancel(false)}
       />
+      {booking && paying && (
+        <TakePaymentModal
+          booking={booking}
+          onClose={() => setPaying(false)}
+          onPaid={(sale) => {
+            setPaying(false);
+            setSales((all) => [sale, ...(all ?? [])]);
+            setReceipt(sale);
+            showToast("Payment recorded", "success");
+          }}
+        />
+      )}
+      {receipt && (
+        <ReceiptModal
+          sale={receipt}
+          onClose={() => setReceipt(null)}
+          onChanged={(changed) => {
+            setReceipt(changed);
+            setSales((all) => all?.map((sale) => (sale.id === changed.id ? changed : sale)) ?? null);
+          }}
+        />
+      )}
       {booking && moving && (
         <MoveBookingModal
           booking={booking}

@@ -13,6 +13,7 @@ import {
   UsersRound,
   Contact,
   KeyRound,
+  ReceiptText,
   Store,
   UserCog,
 } from "lucide-react";
@@ -29,6 +30,7 @@ const NAV: NavGroup[] = [
     items: [
       { href: "/admin/bookings", label: "Bookings", icon: CalendarDays },
       { href: "/admin/clients", label: "Clients", icon: Contact },
+      { href: "/admin/sales", label: "Sales", icon: ReceiptText },
     ],
   },
   {

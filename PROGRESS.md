@@ -6,13 +6,13 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 |---|---|
 | Status | In development. The live site is a demo, not ready for real clients |
 | Phase | 6. Payments (phases 1 to 5 are done except for tasks that wait on the owner) |
-| Current task | CBZ-053: Record payment at the salon |
-| Last completed task | CBZ-051: Client accounts, history and favourites |
-| Completed | 42 of 69 |
-| Remaining | 27 (12 of them blocked) |
-| Latest tests | 552 backend tests, site lint, types, build and smoke tests pass (29 December 2026) |
+| Current task | None in progress |
+| Last completed task | CBZ-053: Record payment at the salon |
+| Completed | 43 of 69 |
+| Remaining | 26 (12 of them blocked) |
+| Latest tests | 585 backend tests, site lint, types, build and smoke tests pass (29 December 2026) |
 | Latest commit | `git log -1` |
-| Next task | CBZ-053 |
+| Next task | CBZ-055 |
 
 ## How to resume
 
@@ -48,6 +48,8 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 - Opening hours and stylists' hours are read in `backend/app/schedule.py`. No hours means no online booking.
 - Clients reach a booking by a signed private link. An account is optional: an emailed one-time link proves the address,
   and the bookings made with that address are the history.
+- A sale is never edited: a mistake is refunded in full and recorded again. The database refuses one that does not balance.
+  Receipt numbers count per salon, under the same salon lock as bookings. No money is moved by the site.
 - Attempt limits are stored in the database, so all servers share them.
 - Every request checks the account and its `session_version`, so sessions can be ended at once.
 - Changes by owners and operators go through `backend/app/audit.py` in the same commit as the change.

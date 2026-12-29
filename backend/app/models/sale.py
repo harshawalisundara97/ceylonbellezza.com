@@ -1,0 +1,80 @@
+import uuid
+from datetime import datetime, timezone
+from decimal import Decimal
+
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Numeric, String, UniqueConstraint
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.database import Base
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Sale(Base):
+    """What a client was charged. Never changed afterwards: mistakes are refunded and recorded again."""
+
+    __tablename__ = "sales"
+    __table_args__ = (
+        UniqueConstraint("salon_id", "number", name="uq_sales_number"),
+        CheckConstraint("discount >= 0 AND discount <= subtotal AND total = subtotal - discount", name="ck_sales_balance"),
+        Index("ix_sales_salon_created", "salon_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    salon_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("salons.id"))
+    booking_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("bookings.id", ondelete="SET NULL"), index=True
+    )
+    number: Mapped[int]  # the receipt number, counted for each salon
+    customer_name: Mapped[str] = mapped_column(String(150))
+    subtotal: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    discount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    discount_reason: Mapped[str] = mapped_column(String(100), default="")
+    total: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    lines: Mapped[list["SaleLine"]] = relationship(order_by="SaleLine.position", lazy="selectin")
+    payments: Mapped[list["Payment"]] = relationship(order_by="Payment.created_at", lazy="selectin")
+
+    @property
+    def refunded(self) -> Decimal:
+        return sum((p.amount for p in self.payments if p.kind == "refund"), Decimal(0))
+
+
+class SaleLine(Base):
+    __tablename__ = "sale_lines"
+    __table_args__ = (
+        CheckConstraint("quantity > 0 AND unit_price >= 0 AND amount = quantity * unit_price", name="ck_sale_lines_amount"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    sale_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("sales.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int]
+    kind: Mapped[str] = mapped_column(String(20))  # service or extra
+    name: Mapped[str] = mapped_column(String(150))  # copied, so renaming a service leaves receipts alone
+    quantity: Mapped[int]
+    unit_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    staff_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("staff.id", ondelete="SET NULL"))
+
+
+class Payment(Base):
+    """Money in, or back out again as a refund. The amount is always positive."""
+
+    __tablename__ = "payments"
+    __table_args__ = (
+        CheckConstraint("amount > 0 AND kind IN ('payment', 'refund')", name="ck_payments_amount"),
+        Index("ix_payments_salon_created", "salon_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    salon_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("salons.id"))
+    sale_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("sales.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))
+    method: Mapped[str] = mapped_column(String(20))
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    reason: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

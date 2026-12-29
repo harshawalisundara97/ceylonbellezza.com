@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.booking_link import link_for
 from app.email import send, site_link
 from app.localtime import SALON_TZ
-from app.models import Booking, Salon, SalonAdmin, Service, Staff
+from app.models import Booking, Sale, Salon, SalonAdmin, Service, Staff
 
 
 def _when(starts_at: datetime) -> str:
@@ -156,4 +156,31 @@ def visit_completed(db: Session, booking: Booking) -> bool:
         "How was your visit to {salon}?",
         "Thank you for visiting {salon}. A short review helps other people choose. Only your first name is shown with it.",
         "Write a review",
+    )
+
+
+METHOD_NAMES = {"cash": "Cash", "card": "Card", "bank_transfer": "Bank transfer", "other": "Other"}
+
+
+def receipt(db: Session, booking: Booking, sale: Sale) -> bool:
+    salon = db.get(Salon, sale.salon_id)
+    money = lambda amount: f"Rs. {amount:,.2f}"
+    details = {"Receipt": str(sale.number), "Paid on": _when(sale.created_at)}
+    # Two lines can have the same name, so they are listed as one row.
+    details["For"] = ", ".join(f"{item.name} {money(item.amount)}" for item in sale.lines)
+    if sale.discount:
+        details["Discount"] = money(sale.discount)
+    details["Total"] = money(sale.total)
+    paid = [f"{METHOD_NAMES[p.method]} {money(p.amount)}" for p in sale.payments if p.kind == "payment"]
+    if paid:
+        details["Paid by"] = ", ".join(paid)
+    if sale.refunded:
+        details["Refunded"] = money(sale.refunded)
+    details["Salon"] = f"{salon.name}, {salon.address}, {salon.city}"
+    return send(
+        "receipt-client",
+        booking.customer_email,
+        f"Your receipt from {salon.name}",
+        [f"Hello {booking.customer_name},", f"Thank you for visiting {salon.name}. This is your receipt."],
+        details,
     )

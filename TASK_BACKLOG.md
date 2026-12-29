@@ -104,7 +104,7 @@ The gaps in that older numbering (such as CBZ-SEC-003 to 008) come from a list t
 
 | ID | Task | Priority | Category | Depends on | Acceptance criteria | Tests | Status | Commit |
 |---|---|---|---|---|---|---|---|---|
-| CBZ-053 | **Record payment at the salon** and issue receipts | High | POS | CBZ-002 | Amount, method, discount and refund are stored; totals always balance | Rounding, refund | In Progress | |
+| CBZ-053 | **Record payment at the salon** and issue receipts | High | POS | CBZ-002 | Amount, method, discount and refund are stored; totals always balance | Rounding, refund | Completed | see log |
 | CBZ-054 | **Online deposits** | Medium | Payments | CBZ-053 | Signed provider callbacks, no double charge, refunds | Provider sandbox | Blocked: needs a merchant account (e.g. PayHere) | |
 | CBZ-055 | **Product sales and stock** | Low | POS | CBZ-053 | Sales lower stock; low-stock list | Concurrent sale | Pending | |
 
