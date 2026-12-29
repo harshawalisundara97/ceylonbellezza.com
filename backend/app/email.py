@@ -113,3 +113,16 @@ def send_password_reset(to_email: str, token: str) -> bool:
         ],
         button=("Choose a new password", site_link(f"/reset-password#{token}")),
     )
+
+
+def send_client_sign_in(to_email: str, token: str) -> bool:
+    return send(
+        "client-sign-in",
+        to_email,
+        "Your Ceylon Bellezza sign-in link",
+        [
+            "Use this link to see your bookings and favourite salons. It works once, for 30 minutes.",
+            "If you didn't ask for it, you can ignore this email.",
+        ],
+        button=("Sign in", site_link(f"/account#{token}")),
+    )

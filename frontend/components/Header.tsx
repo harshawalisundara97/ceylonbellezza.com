@@ -10,6 +10,7 @@ const NAV_LINKS = [
   { href: "/search", label: "Find a salon" },
   { href: "/search?category=womens", label: "Women's" },
   { href: "/search?category=mens", label: "Men's" },
+  { href: "/account", label: "My bookings" },
   { href: "/join", label: "For business" },
 ];
 
@@ -45,7 +46,7 @@ export default function Header() {
         <Wordmark />
         <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
           {NAV_LINKS.map((link) => {
-            const active = link.href === "/join" ? pathname === "/join" : false;
+            const active = !link.href.startsWith("/search") && pathname === link.href;
             return (
               <Link
                 key={link.label}

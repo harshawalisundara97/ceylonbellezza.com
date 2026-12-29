@@ -1,6 +1,7 @@
 import { MapPin, Scissors, UsersRound } from "lucide-react";
 import { SalonDetail } from "@/lib/types";
 import { categoryLabel, salonCover } from "@/lib/salonMeta";
+import FavouriteButton from "./FavouriteButton";
 import Stars from "@/components/ui/Stars";
 import SmartImage from "@/components/ui/SmartImage";
 
@@ -51,11 +52,14 @@ export default function SalonHero({ salon }: { salon: SalonDetail }) {
             )}
           </p>
         </div>
-        {salon.takes_online_bookings && (
-          <a href="#book" className="inline-flex h-12 items-center justify-center rounded-pill bg-accent px-7 text-[15px] font-semibold text-white shadow-xs transition-colors hover:bg-accent/90">
-            Book an appointment
-          </a>
-        )}
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <FavouriteButton slug={salon.slug} />
+          {salon.takes_online_bookings && (
+            <a href="#book" className="inline-flex h-12 items-center justify-center rounded-pill bg-accent px-7 text-[15px] font-semibold text-white shadow-xs transition-colors hover:bg-accent/90">
+              Book an appointment
+            </a>
+          )}
+        </div>
       </div>
 
       <nav className="sticky top-16 z-30 -mx-5 mt-8 overflow-x-auto border-b border-line/80 bg-bg/90 px-5 backdrop-blur-md no-scrollbar sm:top-[72px] sm:-mx-8 sm:px-8" aria-label="Salon sections">

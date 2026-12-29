@@ -28,6 +28,7 @@ class Booking(Base):
             unique=True,
             postgresql_where=text("status <> 'cancelled'"),
         ),
+        Index("ix_bookings_client_email", text("lower(customer_email)")),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)

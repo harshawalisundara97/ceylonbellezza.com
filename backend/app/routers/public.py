@@ -32,8 +32,8 @@ from app.schedule import Schedule, bookable_days, free_times
 router = APIRouter(prefix="/salons", tags=["public"])
 
 
-@router.get("", response_model=list[PublicSalonSummary])
-def list_active_salons(db: Session = Depends(get_db)):
+def salon_summaries(db: Session, *where) -> list[PublicSalonSummary]:
+    """Active salons, by name."""
     price_subquery = (
         db.query(Service.salon_id, func.min(Service.price).label("starting_price"))
         .filter(~Service.archived)
@@ -43,7 +43,8 @@ def list_active_salons(db: Session = Depends(get_db)):
     rows = (
         db.query(Salon, price_subquery.c.starting_price)
         .outerjoin(price_subquery, Salon.id == price_subquery.c.salon_id)
-        .filter(Salon.status == "active")
+        .filter(Salon.status == "active", *where)
+        .order_by(Salon.name, Salon.id)
         .all()
     )
     return [
@@ -53,6 +54,11 @@ def list_active_salons(db: Session = Depends(get_db)):
         )
         for salon, starting_price in rows
     ]
+
+
+@router.get("", response_model=list[PublicSalonSummary])
+def list_active_salons(db: Session = Depends(get_db)):
+    return salon_summaries(db)
 
 
 @router.get("/{slug}", response_model=PublicSalonDetail)

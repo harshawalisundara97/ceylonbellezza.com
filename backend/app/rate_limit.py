@@ -32,6 +32,8 @@ LOGIN_PER_ACCOUNT = Limit("login-account", 10, timedelta(minutes=15))  # one add
 LOGIN_PER_ADDRESS = Limit("login-address", 60, timedelta(minutes=15))
 RESET_PER_ACCOUNT = Limit("reset-account", 5, timedelta(hours=1))
 RESET_PER_ADDRESS = Limit("reset-address", 20, timedelta(hours=1))
+CLIENT_LINK_PER_EMAIL = Limit("client-link-email", 5, timedelta(hours=1))
+CLIENT_LINK_PER_ADDRESS = Limit("client-link-address", 20, timedelta(hours=1))
 BOOKING = Limit("booking", 20, timedelta(hours=1))
 PARTNER_FORM = Limit("partner-form", 10, timedelta(hours=1))
 SEARCH_BY_DAY = Limit("search-by-day", 120, timedelta(minutes=10))  # looks through many calendars

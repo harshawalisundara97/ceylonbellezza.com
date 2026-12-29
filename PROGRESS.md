@@ -7,12 +7,12 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 | Status | In development. The live site is a demo, not ready for real clients |
 | Phase | 4. Salon owner tools (phases 1 to 3 are done except for tasks that wait on the owner) |
 | Current task | None in progress |
-| Last completed task | CBZ-050: Search engine basics |
-| Completed | 41 of 69 |
-| Remaining | 28 (11 of them blocked) |
-| Latest tests | 541 backend tests, site lint, types, build and smoke tests pass (29 December 2026) |
+| Last completed task | CBZ-051: Client accounts, history and favourites |
+| Completed | 42 of 69 |
+| Remaining | 27 (11 of them blocked) |
+| Latest tests | 552 backend tests, site lint, types, build and smoke tests pass (29 December 2026) |
 | Latest commit | `git log -1` |
-| Next task | CBZ-051 |
+| Next task | CBZ-052 |
 
 ## How to resume
 

@@ -8,6 +8,7 @@ const FOOTER_COLUMNS = [
       { href: "/search?category=womens", label: "Women's salons" },
       { href: "/search?category=mens", label: "Men's barbers & grooming" },
       { href: "/search?category=unisex", label: "Unisex salons" },
+      { href: "/account", label: "My bookings" },
     ],
   },
   {
