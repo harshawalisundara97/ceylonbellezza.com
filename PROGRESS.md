@@ -5,14 +5,14 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 | | |
 |---|---|
 | Status | In development. The live site is a demo, not ready for real clients |
-| Phase | All phases: everything that can be built without the owner is built |
+| Phase | Phases 1 to 10: everything that can be built without the owner is built. Phases 11 to 23 are planned, not started |
 | Current task | None in progress |
 | Last completed task | CBZ-059: Promotions and packages |
-| Completed | 54 of 69 |
-| Remaining | 15 (13 blocked; CBZ-011 waits for CBZ-031, CBZ-066 for CBZ-054 and CBZ-065) |
+| Completed | 54 of 187 (54 of the first 69; CBZ-070 to CBZ-187 were added on 30 December 2026) |
+| Remaining | 133: 23 blocked, 20 waiting for a blocked task, 90 that can be built without the owner |
 | Latest tests | 718 backend tests pass; 17 site and 17 browser tests, lint, types and build passed on commit 4a4a7ff (29 December 2026). All 17 database updates are rehearsed: see RELEASE.md |
 | Latest commit | `git log -1` |
-| Next task | None can start without the owner. First: approve a release (CBZ-033), then CBZ-031 and CBZ-032 |
+| Next task | CBZ-070, the first release: needs the owner. After it: CBZ-032 and CBZ-031 with the owner, and **CBZ-071** (readiness check) is the next to build |
 
 ## How to resume
 
@@ -24,7 +24,9 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 
 | Task | What is needed |
 |---|---|
+| CBZ-070 First release | The live database address set privately on the owner's Mac for the backup, then approval to release |
 | CBZ-033 Automatic deployment | Vercel Git connection and a way to run migrations on the live database |
+| CBZ-075, CBZ-076, CBZ-077 Backups, test copy, monitoring | Database provider's plan, storage, a second database, a monitoring account |
 | CBZ-031 Remove demo salons | Approval to delete them from the live database |
 | CBZ-032 Old demo passwords | Someone with production access to change them |
 | CBZ-019, CBZ-036 Email and web domain | A domain and access to its DNS |
@@ -32,8 +34,21 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 | CBZ-029 Privacy policy and terms | Business name, contact details and approval of the text |
 | CBZ-042 Photo upload | A storage service |
 | CBZ-054, CBZ-065, CBZ-067 | Merchant account, plan pricing, SMS provider |
-| CBZ-064 Sinhala and Tamil | Fluent reviewers |
+| CBZ-120 Who receives online payments | A decision: each salon's own merchant account, or the platform's |
+| CBZ-117, CBZ-118 Delivery results, WhatsApp | The SMS account; a verified WhatsApp business account |
+| CBZ-130, CBZ-153 Tax and payroll | An accountant to check them |
+| CBZ-064, CBZ-180 Sinhala and Tamil | Fluent reviewers |
 | CBZ-052 Accessibility | Someone to try booking with VoiceOver or TalkBack. The rest is built and tested |
+
+## Check of the first 69 tasks (30 December 2026)
+
+All statuses agree with the repository: 54 completed, 13 blocked, 2 pending.
+- Each completed task's commit is on `main` and names the task. All but two came with automated tests; those two are the release
+  guide (CBZ-034, followed on a scratch copy only) and the load test (CBZ-068, a script run by hand).
+- 718 backend tests passed again that day, and the newest commit passed every GitHub check.
+- CBZ-020 and CBZ-052 are built but stay blocked: no real reminder was delivered and nobody has listened with a screen reader.
+- CBZ-011, 019, 029, 031, 032, 036, 042, 054 and 064 to 067 have no finished work in the code. CBZ-033 has only the tested release steps.
+- "Completed" means in the repository. None of it is live yet.
 
 ## Live versions (checked 29 December 2026)
 
