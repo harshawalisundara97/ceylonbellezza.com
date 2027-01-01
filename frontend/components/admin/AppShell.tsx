@@ -15,6 +15,8 @@ export interface NavItem {
   icon: LucideIcon;
   /** Match nested routes as active (default true except for the root item). */
   exact?: boolean;
+  /** Something to do there, e.g. 3 "to answer". */
+  todo?: { count: number; label: string };
 }
 
 export interface NavGroup {
@@ -91,6 +93,12 @@ function SidebarContent({
                       )}
                       <Icon className={cn("h-[18px] w-[18px]", active ? "text-champagne" : "text-white/60 group-hover:text-white/80")} aria-hidden />
                       {item.label}
+                      {item.todo && item.todo.count > 0 && (
+                        <span className="ml-auto rounded-pill bg-champagne px-2 py-0.5 text-xs font-semibold leading-none text-forest">
+                          {item.todo.count}
+                          <span className="sr-only"> {item.todo.label}</span>
+                        </span>
+                      )}
                     </Link>
                   </li>
                 );
@@ -138,7 +146,9 @@ export default function AppShell({ consoleLabel, groups, identity, onLogout, top
     (event.shiftKey ? last : first).focus();
   }
 
-  const current = groups.flatMap((g) => g.items).find((item) => isActive(pathname, item));
+  const items = groups.flatMap((g) => g.items);
+  const current = items.find((item) => isActive(pathname, item));
+  const todo = items.reduce((sum, item) => sum + (item.todo?.count ?? 0), 0);
 
   return (
     <div className="min-h-screen bg-bg">
@@ -202,10 +212,13 @@ export default function AppShell({ consoleLabel, groups, identity, onLogout, top
               ref={menuButton}
               onClick={() => setDrawerOpen(true)}
               aria-expanded={drawerOpen}
-              className="-ml-1.5 rounded-sm p-2 text-ink hover:bg-ink/5 lg:hidden"
-              aria-label="Open menu"
+              className="relative -ml-1.5 rounded-sm p-2 text-ink hover:bg-ink/5 lg:hidden"
+              aria-label={todo > 0 ? `Open menu, ${todo} to answer` : "Open menu"}
             >
               <Menu className="h-5 w-5" />
+              {todo > 0 && (
+                <span className="absolute -right-1 top-0 rounded-pill bg-accent px-1.5 py-0.5 text-2xs font-semibold leading-none text-white" aria-hidden>{todo}</span>
+              )}
             </button>
             <p className="font-serif text-lg font-semibold text-ink lg:hidden">
               Ceylon <span className="italic text-accent">Bellezza</span>

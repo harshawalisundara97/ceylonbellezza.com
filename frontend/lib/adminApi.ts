@@ -51,6 +51,21 @@ export async function adminFetch<T>(path: string, options: RequestInit = {}): Pr
   return response.status === 204 ? (undefined as T) : response.json();
 }
 
+/**
+ * For what the console asks by itself. It never renews the sign-in, or a console left open would stay
+ * signed in, and never leaves the page, where someone may be filling in a form. Null if it failed.
+ */
+export async function quietAdminFetch<T>(path: string): Promise<T | null> {
+  const token = getToken();
+  if (!token) return null;
+  try {
+    const response = await fetch(`${API_URL}${path}`, { headers: { Authorization: `Bearer ${token}` } });
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
+  }
+}
+
 export const adminFile = (path: string): Promise<Blob> => send(path, {}).then((response) => response.blob());
 
 export async function loginSalonAdmin(email: string, password: string): Promise<SignInResult> {

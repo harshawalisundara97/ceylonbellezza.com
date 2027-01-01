@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, CalendarRange, ChevronLeft, ChevronRight, List, CalendarX2, Check, CheckCheck, Plus } from "lucide-react";
 import { adminFetch, AdminApiError } from "@/lib/adminApi";
 import { Availability, DashboardBooking, StaffMember, fetchBookings, sortByTime } from "@/lib/adminData";
 import { addDays, formatDate, formatTime, isSameDay, startOfDay, toIsoDate, fromIsoDate, weekday } from "@/lib/salonTime";
 import { PageHeader } from "@/components/ui/PageHeading";
+import { useNewBookings } from "@/components/admin/NewBookings";
 import Button from "@/components/ui/Button";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import SearchInput from "@/components/ui/SearchInput";
@@ -74,13 +75,16 @@ export default function BookingsPage() {
   const rangeStart = view === "week" ? addDays(selectedDate, -weekday(selectedDate)) : selectedDate;
   const rangeEnd = view === "day" ? selectedDate : addDays(rangeStart, LIST_DAYS - 1);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const load = useCallback(async (quietly = false) => {
+    if (!quietly) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       setBookings(await fetchBookings(rangeStart, rangeEnd));
     } catch (err) {
-      setError(err instanceof AdminApiError ? err.message : "Couldn't load bookings. Check your connection and try again.");
+      // What is on screen is better than an error nobody asked for.
+      if (!quietly) setError(err instanceof AdminApiError ? err.message : "Couldn't load bookings. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -90,6 +94,14 @@ export default function BookingsPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const { arrivals, recount } = useNewBookings();
+  const shownArrivals = useRef(arrivals);
+  useEffect(() => {
+    if (shownArrivals.current === arrivals) return;
+    shownArrivals.current = arrivals;
+    load(true);
+  }, [arrivals, load]);
 
   const searched = useMemo(() => bookings.filter((b) => matchesSearch(b, query)), [bookings, query]);
   const counts = useMemo(() => {
@@ -104,6 +116,7 @@ export default function BookingsPage() {
 
   function applyUpdate(updated: DashboardBooking) {
     setBookings((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+    recount();
   }
 
   async function quickUpdate(booking: DashboardBooking, status: DashboardBooking["status"]) {
@@ -209,7 +222,7 @@ export default function BookingsPage() {
       </div>
 
       {error ? (
-        <ErrorState message={error} onRetry={load} />
+        <ErrorState message={error} onRetry={() => load()} />
       ) : loading ? (
         <div className="space-y-3">
           <Skeleton className="h-[68px] rounded-lg" />

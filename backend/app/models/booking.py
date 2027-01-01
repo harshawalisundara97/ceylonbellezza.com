@@ -55,6 +55,9 @@ class Booking(Base):
     status: Mapped[str] = mapped_column(String(20), default="pending")
     confirmed_automatically: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
 
+    # When the client last chose this time online. None for what the salon entered itself.
+    requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
     # The time a reminder was sent for, so a moved visit gets a new one.
     reminded_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

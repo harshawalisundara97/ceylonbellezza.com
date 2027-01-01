@@ -7,6 +7,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.localtime import today
@@ -74,7 +75,8 @@ def salon_limits(salon: Salon) -> TimeLimits:
 
 
 def set_first_status(booking: Booking, salon: Salon) -> None:
-    """For a time the client has just chosen online: confirmed at once, or waiting for the salon."""
+    """For a time the client has just chosen online: confirmed at once, or waiting for the salon. Call it with the salon locked."""
+    booking.requested_at = func.clock_timestamp()  # with the lock, later bookings always get a later time
     booking.confirmed_automatically = salon.confirms_automatically
     booking.status = "confirmed" if salon.confirms_automatically else "pending"
 

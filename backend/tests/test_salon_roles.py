@@ -11,7 +11,7 @@ from tests.conftest import member_token
 
 # Everything stylists may call. Any other console address must refuse them, new ones included.
 STYLIST = {
-    ("GET", "/dashboard/bookings"), ("PATCH", "/dashboard/bookings/{booking_id}"), ("GET", "/dashboard/services"),
+    ("GET", "/dashboard/bookings"), ("GET", "/dashboard/bookings/new"), ("PATCH", "/dashboard/bookings/{booking_id}"), ("GET", "/dashboard/services"),
     ("GET", "/dashboard/staff"), ("GET", "/dashboard/staff/{staff_id}/availability"), ("GET", "/dashboard/hours"),
     ("GET", "/dashboard/salon"), ("GET", "/dashboard/clients"), ("GET", "/dashboard/clients/{client_id}"),
     ("GET", "/dashboard/clients/{client_id}/bookings"),

@@ -6,7 +6,7 @@ const OWNER = "owner@glamour.lk"; // from scripts/seed_demo_data.py
 const CLIENT = "Test Client";
 
 test("an owner opens the salon, a client books, the owner confirms and the client sees it", async ({ page, browser }) => {
-  test.slow(); // one long journey
+  test.setTimeout(150_000); // one long journey, with a wait for the console to ask for news
   const owner = await (await browser.newContext()).newPage();
 
   await test.step("the owner signs in, sees what is missing and sets opening hours", async () => {
@@ -27,6 +27,7 @@ test("an owner opens the salon, a client books, the owner confirms and the clien
   });
 
   await test.step("the client books a time", async () => {
+    await owner.goto("/admin/services"); // any page of the console
     await page.goto(SALON);
     const form = page.getByRole("region", { name: "Book an appointment" });
     await form.locator("input[name=service]").first().check();
@@ -40,12 +41,20 @@ test("an owner opens the salon, a client books, the owner confirms and the clien
     await expect(page.getByRole("heading", { name: "Request sent" })).toBeVisible();
   });
 
+  await test.step("the owner hears about it without reloading", async () => {
+    const bookings = owner.getByRole("link", { name: "Bookings 1 to answer" });
+    await expect(owner.getByText("A client booked or moved an appointment online")).toBeVisible({ timeout: 45_000 });
+    await expect(bookings).toBeVisible();
+    if (process.env.SHOTS) await owner.screenshot({ path: `${process.env.SHOTS}/news.png` });
+    await bookings.click();
+  });
+
   await test.step("the owner confirms it", async () => {
-    await owner.goto("/admin/bookings");
     await owner.getByText("Week list").click();
     const booking = owner.getByRole("listitem").filter({ hasText: CLIENT });
     await booking.getByRole("button", { name: "Confirm" }).click();
     await expect(booking.getByText("Confirmed", { exact: true })).toBeVisible();
+    await expect(owner.getByRole("link", { name: "Bookings", exact: true })).toBeVisible(); // nothing left to answer
   });
 
   await test.step("the client sees the answer", async () => {

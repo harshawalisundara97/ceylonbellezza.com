@@ -14,10 +14,10 @@ There is no `PROJECT_MAP.md`: the layout is in [README.md](README.md#project-lay
 | Project | Ceylon Bellezza: a salon booking marketplace for Sri Lanka, with a console for salons and one for the operator |
 | Repository | https://github.com/harshawalisundara97/ceylonbellezza.com |
 | Branch | `main`, the only one allowed |
-| Latest code commit | CBZ-085: find it with `git log --grep CBZ-085`, and check its CI run with `gh run list` |
-| Status | 66 of 187 tasks completed. None of the work since 291965f (API) and 492be56 (site) is live, as last checked on 29 December 2026 |
+| Latest code commit | CBZ-086: find it with `git log --grep CBZ-086`, and check its CI run with `gh run list` |
+| Status | 67 of 187 tasks completed. None of the work since 291965f (API) and 492be56 (site) is live, as last checked on 29 December 2026 |
 | In progress | Nothing. No half-finished code |
-| Next task | **CBZ-086**, new booking requests show in the console (below) |
+| Next task | **CBZ-100**, bring clients and services from a spreadsheet (below) |
 
 ## Done in the last session
 
@@ -80,16 +80,21 @@ released first.
 confirmed at once with one email to each side. Bookings already waiting still need an answer. The limits on false bookings count these too, until the
 salon changes their status. New: migration `a1c4e7b20023`, `backend/tests/test_automatic_confirmation.py`.
 
-Tests run on 1 January 2027: 910 backend tests, 17 site tests and 20 browser tests passed; lint had 0 errors and 42 warnings; the build passed.
+**CBZ-086**, new bookings show in the console: while it is on screen, every page asks each 30 seconds. The menu shows how many requests need an
+answer, a notice says when a client booked or moved something, and the bookings page loads it. Bookings now remember when they were made online
+(`requested_at`). New: `GET /dashboard/bookings/new`, migration `a1c4e7b20024`, `backend/tests/test_new_bookings.py`,
+`frontend/components/admin/NewBookings.tsx`.
+
+Tests run on 1 January 2027: 922 backend tests, 17 site tests and 20 browser tests passed; lint had 0 errors and 42 warnings; the build passed.
 Not checked: scanning the picture with a real phone. The codes match the examples of the standard (RFC 6238).
 
-## Next task: CBZ-086, new booking requests show in the console
+## Next task: CBZ-100, bring clients and services from a spreadsheet
 
-The requirement is its row in the backlog. Nothing has been built. A stylist must only see their own (`get_salon_member`, `_get_owned_booking` in
-`backend/app/routers/bookings_dashboard.py`). Salons that confirm automatically have no requests, so new bookings there (`confirmed_automatically`)
-need a notice too. Each server has five database connections, so the count must be one cheap query.
+The requirement is its row in the backlog. Nothing has been built. Clients live in `client_records` (`backend/app/client_records.py` decides which
+bookings belong to one person; imported clients must be matched the same way). Queries stop after 15 seconds and each server has five database
+connections, so 5,000 rows must be saved in batches within one transaction.
 
-After it, in step 2: CBZ-100, CBZ-101.
+After it, in step 2: CBZ-101. Then step 3 in IMPLEMENTATION_PLAN.md.
 
 ## Blocked
 

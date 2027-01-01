@@ -25,6 +25,7 @@ import {
 import { getToken, clearToken } from "@/lib/adminAuth";
 import AppShell, { NavGroup } from "@/components/admin/AppShell";
 import { AdminSalonProvider, useAdminSalon } from "@/components/admin/AdminSalonContext";
+import { NewBookingsProvider, useNewBookings } from "@/components/admin/NewBookings";
 import type { SalonRole } from "@/lib/adminData";
 import { buttonClasses } from "@/components/ui/Button";
 import { LanguageProvider } from "@/lib/i18n/client";
@@ -90,15 +91,21 @@ function PublicPageLink() {
 const STYLIST_PAGES = ["/admin/bookings", "/admin/clients", "/admin/account"];
 
 /** Hides what this person can't use. The API is what enforces it. */
-function navFor(role: SalonRole | undefined): NavGroup[] {
+function navFor(role: SalonRole | undefined, waiting: number): NavGroup[] {
   if (role === undefined) return [];
   const allowed = (href: string) =>
     role === "stylist" ? STYLIST_PAGES.includes(href) : role === "owner" || href !== "/admin/sign-ins";
-  return NAV.map((group) => ({ ...group, items: group.items.filter((item) => allowed(item.href)) })).filter((group) => group.items.length > 0);
+  return NAV.map((group) => ({
+    ...group,
+    items: group.items
+      .filter((item) => allowed(item.href))
+      .map((item) => (item.href === "/admin/bookings" ? { ...item, todo: { count: waiting, label: "to answer" } } : item)),
+  })).filter((group) => group.items.length > 0);
 }
 
 function Console({ children, onLogout }: { children: React.ReactNode; onLogout: () => void }) {
   const { salon } = useAdminSalon();
+  const { waiting } = useNewBookings();
   const pathname = usePathname();
   const router = useRouter();
   const elsewhere = salon?.your_role === "stylist" && !STYLIST_PAGES.includes(pathname);
@@ -108,7 +115,7 @@ function Console({ children, onLogout }: { children: React.ReactNode; onLogout: 
   }, [elsewhere, router]);
 
   return (
-    <AppShell consoleLabel="Salon console" groups={navFor(salon?.your_role)} identity={<SalonIdentity />} onLogout={onLogout} topBarRight={<PublicPageLink />}>
+    <AppShell consoleLabel="Salon console" groups={navFor(salon?.your_role, waiting)} identity={<SalonIdentity />} onLogout={onLogout} topBarRight={<PublicPageLink />}>
       {elsewhere ? null : children}
     </AppShell>
   );
@@ -146,7 +153,9 @@ function AdminPages({ children }: { children: React.ReactNode }) {
 
   return (
     <AdminSalonProvider>
-      <Console onLogout={handleLogout}>{children}</Console>
+      <NewBookingsProvider>
+        <Console onLogout={handleLogout}>{children}</Console>
+      </NewBookingsProvider>
     </AdminSalonProvider>
   );
 }

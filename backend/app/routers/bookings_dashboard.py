@@ -2,6 +2,8 @@ import uuid
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import AwareDatetime
+from sqlalchemy import func, literal, text
 from sqlalchemy.orm import Session
 
 from app import audit, booking_emails, client_records, localtime
@@ -19,6 +21,7 @@ from app.booking_rules import (
 )
 from app.database import get_db
 from app.models import Booking, Salon, Service, Staff
+from app.models.booking import UNSEEN
 from app.schedule import Schedule, bookable_days, free_times
 from app.schemas.booking import (
     AvailabilityResponse,
@@ -26,6 +29,7 @@ from app.schemas.booking import (
     BookingStatus,
     BookingStatusUpdateRequest,
     DashboardBookingRead,
+    NewBookings,
     SalonBookingCreated,
     SalonBookingCreateRequest,
     SalonBookingMoveRequest,
@@ -124,6 +128,31 @@ def _check_time(starts_at: datetime, salon: Salon) -> date:
     except InvalidTime as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
     return starts_at.astimezone(localtime.SALON_TZ).date()
+
+
+LONG_AGO = datetime(2000, 1, 1, tzinfo=timezone.utc)
+
+
+@router.get("/new", response_model=NewBookings)
+def count_new_bookings(
+    since: AwareDatetime | None = None, admin: dict = Depends(get_salon_member), db: Session = Depends(get_db)
+):
+    """Every open console asks this twice a minute, so it is one query."""
+    waiting, arrived, latest = (
+        db.query(
+            func.count().filter(Booking.status == "pending"),
+            func.count().filter(Booking.requested_at > since) if since else literal(0),
+            func.max(Booking.requested_at),
+        )
+        .filter(
+            Booking.salon_id == uuid.UUID(admin["salon_id"]),
+            Booking.scheduled_at > datetime.now(timezone.utc),
+            text(UNSEEN),
+            *([Booking.staff_id == own] if (own := only_own_bookings(admin)) else []),
+        )
+        .one()
+    )
+    return NewBookings(waiting=waiting, arrived=arrived, latest=max(latest or LONG_AGO, since or LONG_AGO))
 
 
 @router.get("/availability", response_model=AvailabilityResponse)

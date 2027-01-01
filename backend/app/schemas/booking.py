@@ -59,6 +59,12 @@ class BookingRead(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class NewBookings(BaseModel):
+    waiting: int  # requests that need an answer
+    arrived: int  # booked or moved online since the time asked about
+    latest: datetime  # to ask about next time
+
+
 class BookingCreated(BookingRead):
     # Opens the client's own booking page. Only the person who made the booking gets it.
     manage_token: str
