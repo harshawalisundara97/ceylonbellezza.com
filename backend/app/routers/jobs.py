@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, status
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from app import booking_emails, localtime, messages
+from app import booking_emails, job_watch, localtime, messages
 from app.config import settings
 from app.database import get_db
 from app.models import Booking, Salon
@@ -30,6 +30,11 @@ router = APIRouter(prefix="/jobs", tags=["jobs"], dependencies=[Depends(_from_th
 @router.get("/reminders")
 def send_reminders(db: Session = Depends(get_db)):
     """Reminds everyone with a confirmed visit tomorrow. Safe to run again: each visit is reminded once."""
+    with job_watch.recorded("reminders"):
+        return _remind(db)
+
+
+def _remind(db: Session) -> dict:
     started = time.monotonic()
     first = localtime.day_start(localtime.today() + timedelta(days=1))
     due = (
@@ -55,8 +60,9 @@ def send_reminders(db: Session = Depends(get_db)):
 @router.get("/messages")
 def send_messages(db: Session = Depends(get_db)):
     """Tries again what could not be sent. Call it every few minutes if the hosting plan allows."""
-    messages.forget_old(db)
-    return _send(db, SECONDS_TO_WORK)
+    with job_watch.recorded("messages"):
+        messages.forget_old(db)
+        return _send(db, SECONDS_TO_WORK)
 
 
 def _send(db: Session, seconds: float) -> dict:

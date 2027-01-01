@@ -39,7 +39,7 @@ test("the salon console has no known accessibility problems", async ({ page }) =
 
 test("the operator console has no known accessibility problems", async ({ page }) => {
   await signInOperator(page);
-  await check(page, ["", "/leads", "/reviews", "/reports", "/activity", "/account"].map((p) => `/platform${p}`));
+  await check(page, ["", "/leads", "/reviews", "/reports", "/activity", "/system", "/account"].map((p) => `/platform${p}`));
 });
 
 test("the skip link and the chat work with the keyboard", async ({ page }) => {

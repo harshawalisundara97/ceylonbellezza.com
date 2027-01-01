@@ -24,8 +24,10 @@ TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_eng
 
 @pytest.fixture(autouse=True)
 def only_the_test_database(monkeypatch):
-    """The queue opens its own connection. Kept apart from `outbox`, which some tests replace."""
+    """The queue and the watch on scheduled work open their own connections. Kept apart from `outbox`, which some tests replace."""
     monkeypatch.setattr("app.messages.SessionLocal", TestSessionLocal)
+    monkeypatch.setattr("app.job_watch.SessionLocal", TestSessionLocal)
+    monkeypatch.setattr("app.job_watch._next_look", float("inf"))  # only where a test asks for it
 
 
 @pytest.fixture(autouse=True)

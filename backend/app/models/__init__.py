@@ -4,6 +4,7 @@ from app.models.booking import Booking
 from app.models.client import Client, client_favourites
 from app.models.content import ContentBlock
 from app.models.gallery import GalleryItem
+from app.models.job_run import JobRun
 from app.models.lead import SalonLead
 from app.models.message import Message
 from app.models.rate_limit import RateLimit
@@ -31,6 +32,7 @@ __all__ = [
     "ContentBlock",
     "SalonLead",
     "Message",
+    "JobRun",
     "RateLimit",
     "AuditEntry",
     "TimeOff",

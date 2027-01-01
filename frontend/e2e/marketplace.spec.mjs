@@ -9,3 +9,11 @@ test("an operator sees how the salons are doing", async ({ page }) => {
   await expect(page.getByText(/\d+ live now, \d+ suspended/)).toBeVisible();
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/marketplace.png`, fullPage: true, animations: "disabled" });
 });
+
+test("an operator sees whether scheduled work is running", async ({ page }) => {
+  await signInOperator(page);
+  await page.getByRole("link", { name: "System" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "Appointment reminders" })).toContainText("Not set up");
+  await expect(page.getByText("0 waiting to be sent or tried again")).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/system.png` });
+});

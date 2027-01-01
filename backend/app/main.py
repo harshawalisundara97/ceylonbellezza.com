@@ -3,11 +3,12 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.admin import register_admin
 from app.config import Settings, settings
+from app.job_watch import WatchJobsMiddleware
 from app.messages import SendMessagesMiddleware
 from app.observability import ObservabilityMiddleware, configure_logging
 from app.routers import (
     audit, auth, bookings_dashboard, chat, client_account, client_booking, clients_dashboard, content, gallery, health, hours, jobs, leads, offers, finance, products, profile, public, reports_dashboard, reports_operator, reviews, sales, salons, search,
-    services, sign_ins, staff, time_off, two_step,
+    services, sign_ins, staff, system, time_off, two_step,
 )
 
 
@@ -20,6 +21,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     configure_logging()
     app.add_middleware(ObservabilityMiddleware)
+    app.add_middleware(WatchJobsMiddleware)
     app.add_middleware(SendMessagesMiddleware)  # outside it, so the time in the log is what the visitor waited
     app.add_middleware(
         CORSMiddleware,
@@ -34,6 +36,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(two_step.router)
     app.include_router(salons.router)
     app.include_router(audit.router)
+    app.include_router(system.router)
     app.include_router(profile.router)
     app.include_router(time_off.router)
     app.include_router(sign_ins.router)

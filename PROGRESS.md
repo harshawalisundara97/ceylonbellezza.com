@@ -8,12 +8,12 @@ New session or account: [HANDOVER.md](HANDOVER.md).
 | Status | In development. The live site is a demo, not ready for real clients |
 | Phase | Phases 1 to 10: everything that can be built without the owner is built. Phase 11 has started; 12 to 23 are planned |
 | Current task | None in progress |
-| Last completed task | CBZ-073: Message queue with retries |
-| Completed | 59 of 187 (54 of the first 69; CBZ-070 to CBZ-187 were added on 30 December 2026) |
-| Remaining | 128: 23 blocked, 20 waiting for a blocked task, 85 that can be built without the owner |
-| Latest tests | 823 backend tests, 17 site tests, 18 browser tests, lint and build passed on 1 January 2027. The first 17 database updates are rehearsed on a copy (see RELEASE.md); the 18th to 20th (CBZ-078, CBZ-082, CBZ-073) only in the tests |
+| Last completed task | CBZ-074: Notice when scheduled work stops |
+| Completed | 60 of 187 (54 of the first 69; CBZ-070 to CBZ-187 were added on 30 December 2026) |
+| Remaining | 127: 23 blocked, 20 waiting for a blocked task, 84 that can be built without the owner |
+| Latest tests | 835 backend tests, 17 site tests, 19 browser tests, lint and build passed on 1 January 2027. The first 17 database updates are rehearsed on a copy (see RELEASE.md); the 18th to 21st (CBZ-078, CBZ-082, CBZ-073, CBZ-074) only in the tests |
 | Latest commit | `git log -1` |
-| Next task | CBZ-070, the first release: needs the owner. After it: CBZ-032 and CBZ-031 with the owner, and **CBZ-074** (notice when scheduled work stops) is the next to build |
+| Next task | CBZ-070, the first release: needs the owner. After it: CBZ-032 and CBZ-031 with the owner, and **CBZ-072** (database connections on short-lived servers) is the next to build |
 
 ## How to resume
 
@@ -96,6 +96,8 @@ All statuses agree with the repository: 54 completed, 13 blocked, 2 pending.
 - Every email but error alerts is saved with the change it is about (`app/messages.py`) and sent after the answer. `email_sent` means "on
   its way". Six tries over about nine hours, never past 23 hours, because Resend ignores a repeated key for 24. Content is encrypted with a
   key made from `JWT_SECRET_KEY` and deleted once sent or given up, so an erased client can still get an email queued in the last day.
+- Scheduled work is listed in `app/job_watch.py` and wrapped in `recorded(...)`. Ordinary requests look for late work every ten minutes, after
+  their answer, and email `ALERT_EMAIL` once. Without any visitors nobody is told; the operator's System page always shows the last runs.
 - Attempt limits are stored in the database, so all servers share them.
 - Every request checks the account and its `session_version`, so sessions can be ended at once.
 - Changes by owners and operators go through `backend/app/audit.py` in the same commit as the change.

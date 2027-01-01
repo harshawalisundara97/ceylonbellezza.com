@@ -14,10 +14,10 @@ There is no `PROJECT_MAP.md`: the layout is in [README.md](README.md#project-lay
 | Project | Ceylon Bellezza: a salon booking marketplace for Sri Lanka, with a console for salons and one for the operator |
 | Repository | https://github.com/harshawalisundara97/ceylonbellezza.com |
 | Branch | `main`, the only one allowed |
-| Latest code commit | CBZ-073: find it with `git log --grep CBZ-073`, and check its CI run with `gh run list` |
-| Status | 59 of 187 tasks completed. None of the work since 291965f (API) and 492be56 (site) is live, as last checked on 29 December 2026 |
+| Latest code commit | CBZ-074: find it with `git log --grep CBZ-074`, and check its CI run with `gh run list` |
+| Status | 60 of 187 tasks completed. None of the work since 291965f (API) and 492be56 (site) is live, as last checked on 29 December 2026 |
 | In progress | Nothing. No half-finished code |
-| Next task | **CBZ-074**, notice when scheduled work stops (below) |
+| Next task | **CBZ-072**, database connections on short-lived servers (below) |
 
 ## Done in the last session
 
@@ -53,23 +53,26 @@ Use `app.messages.queue` before the commit. New: `backend/app/messages.py`, `bac
 migration `a1c4e7b20020`, `backend/tests/test_messages.py`. Not checked: a real delivery, and whether Vercel lets the work after the answer finish
 (see [docs/RELEASE.md](docs/RELEASE.md)).
 
-Tests run on 1 January 2027: 823 backend tests, 17 site tests and 18 browser tests passed; lint had 0 errors and 40 warnings; the build passed.
+**CBZ-074**, notice when scheduled work stops: one email when a job is late, and the operator's System page with the last runs and the
+emails waiting or given up. New: `backend/app/job_watch.py`, `backend/app/models/job_run.py`, `backend/app/routers/system.py`, migration
+`a1c4e7b20021`, `backend/tests/test_job_watch.py`, `frontend/app/platform/system/page.tsx`.
+
+Tests run on 1 January 2027: 835 backend tests, 17 site tests and 19 browser tests passed; lint had 0 errors and 41 warnings; the build passed.
 Not checked: scanning the picture with a real phone. The codes match the examples of the standard (RFC 6238).
 
-## Next task: CBZ-074, notice when scheduled work stops
+## Next task: CBZ-072, database connections on short-lived servers
 
 The requirement is its row in the backlog. Nothing has been built. How it works today:
 
 | Where | What |
 |---|---|
-| `backend/app/routers/jobs.py` | `/jobs/reminders` (twice a day, `backend/vercel.json`) and `/jobs/messages` (only if something calls it). Neither records that it ran |
-| `backend/app/messages.py` | Emails given up have the status `failed`; only the log says so |
-| `backend/app/observability.py` | `_alert` emails `ALERT_EMAIL`, without the database |
-| `frontend/app/platform/` | The operator's pages, where the last runs should show |
+| `backend/app/database.py` | `create_engine(settings.database_url)` with default settings: up to 15 connections per server, no check for dropped ones, no time limits |
+| `backend/app/observability.py` | Any database error becomes a plain 500; a time limit should give a clear 503 |
+| `backend/app/messages.py`, `backend/app/job_watch.py`, `backend/app/admin.py` | Open their own sessions beside the request's |
 
-Keep in mind: a schedule that has stopped cannot report itself, so the check must run somewhere else, such as with ordinary requests.
+Keep in mind: migrations and the load test must not be cut off by the limits, and the live provider and its connection limit are not known here.
 
-After it: CBZ-072, CBZ-081 (step 1 in the plan), then step 2. CBZ-011 waits for the owner (CBZ-031).
+After it: CBZ-081 (step 1 in the plan), then step 2. CBZ-011 waits for the owner (CBZ-031).
 
 ## Blocked
 
