@@ -91,6 +91,8 @@ export interface BookingRules {
   days_ahead: number;
   /** How long before it they can still cancel or move it. */
   change_notice_hours: number;
+  /** An online booking is confirmed at once, without an answer from the salon. */
+  confirms_automatically: boolean;
 }
 
 export interface FreeTimes {
@@ -147,6 +149,8 @@ export interface ClientBooking {
   price: number;
   /** Waiting or confirmed, and not started yet. */
   upcoming: boolean;
+  /** A new time is confirmed at once. */
+  confirms_automatically: boolean;
   /** The last moment to cancel or move it online. */
   change_until: string;
   can_cancel: boolean;

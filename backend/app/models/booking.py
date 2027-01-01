@@ -18,6 +18,8 @@ def new_reference() -> str:
 
 # The last nine digits, however the number was written. Matches app/booking_limits.py.
 PHONE_DIGITS = "right(regexp_replace(customer_phone, '[^0-9]', '', 'g'), 9)"
+# Online bookings the salon hasn't looked at: waiting for an answer, or confirmed without one.
+UNSEEN = "(status = 'pending' OR (status = 'confirmed' AND confirmed_automatically))"
 
 
 class Booking(Base):
@@ -33,7 +35,7 @@ class Booking(Base):
         ),
         Index("ix_bookings_salon_scheduled", "salon_id", "scheduled_at"),  # calendars, free times and reports
         Index("ix_bookings_client_email", text("lower(customer_email)")),
-        Index("ix_bookings_waiting_phone", text(PHONE_DIGITS), postgresql_where=text("status = 'pending'")),
+        Index("ix_bookings_unseen_phone", text(PHONE_DIGITS), postgresql_where=text(UNSEEN)),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -51,6 +53,7 @@ class Booking(Base):
     # For people to quote. It is not a secret and must never grant access on its own.
     reference: Mapped[str] = mapped_column(String(20), unique=True, index=True, default=new_reference)
     status: Mapped[str] = mapped_column(String(20), default="pending")
+    confirmed_automatically: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
 
     # The time a reminder was sent for, so a moved visit gets a new one.
     reminded_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

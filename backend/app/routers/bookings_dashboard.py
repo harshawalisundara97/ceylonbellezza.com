@@ -254,6 +254,7 @@ def update_booking_status(
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     booking.status = payload.status
     if booking.status != previous:
+        booking.confirmed_automatically = False  # the salon has dealt with it
         audit.record(db, admin, "booking.status", booking.reference, {"status": [previous, booking.status]})
 
     # Only a real change is news, and only while the appointment is still ahead.

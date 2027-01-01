@@ -46,7 +46,7 @@ export default function BookingRulesForm() {
   if (!rules) return <Skeleton className="h-64 max-w-2xl rounded-lg" />;
 
   const nothingLeft = rules.days_ahead * 24 - rules.notice_hours < 24;
-  const select = (key: keyof BookingRules) => ({
+  const select = (key: "notice_hours" | "days_ahead" | "change_notice_hours") => ({
     id: `rule-${key}`,
     className: cn(controlClasses, "h-10"),
     value: rules[key],
@@ -87,6 +87,19 @@ export default function BookingRulesForm() {
           {choices(HOURS, rules.change_notice_hours).map((hours) => <option key={hours} value={hours}>{before(hours, "The appointment starts")}</option>)}
         </select>
       </Field>
+      <label className="flex items-start gap-2.5 text-sm text-ink">
+        <input
+          type="checkbox"
+          className="mt-0.5 h-4 w-4 shrink-0 accent-accent"
+          aria-describedby="rule-automatic-hint"
+          checked={rules.confirms_automatically}
+          onChange={(e) => setRules({ ...rules, confirms_automatically: e.target.checked })}
+        />
+        Confirm online bookings automatically
+      </label>
+      <p id="rule-automatic-hint" className="-mt-2 pl-[26px] text-xs text-taupe">
+        You still get an email for each one, and can cancel it. Requests already waiting still need your answer.
+      </p>
       <Button type="submit" loading={saving} disabled={nothingLeft}>Save rules</Button>
     </form>
   );

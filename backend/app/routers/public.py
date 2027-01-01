@@ -14,6 +14,7 @@ from app.booking_rules import (
     client_limits,
     ensure_allowed_time,
     lock_salon,
+    set_first_status,
 )
 from app.database import get_db
 from app.models import Booking, ContentBlock, GalleryItem, Salon, SalonHours, Service, Staff
@@ -175,12 +176,12 @@ def create_booking(slug: str, payload: BookingCreateRequest, request: Request, d
         scheduled_at=payload.scheduled_at,
         ends_at=payload.scheduled_at + timedelta(minutes=service.duration_minutes),
         price=service.price,
-        status="pending",
     )
+    set_first_status(booking, salon)
     client_records.attach(db, booking)
     db.add(booking)
     db.flush()
-    email_sent = booking_emails.booking_requested(db, booking)
+    email_sent = booking_emails.booking_received(db, booking)
     db.commit()
     db.refresh(booking)
     created = BookingCreated(**BookingRead.model_validate(booking).model_dump(), manage_token=token_for(booking.id))

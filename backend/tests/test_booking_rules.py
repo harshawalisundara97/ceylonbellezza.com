@@ -9,7 +9,7 @@ from app.booking_link import token_for
 from app.models import AuditEntry, Booking, Salon, Service
 from tests.conftest import member_token, open_every_day, owner_token
 
-DEFAULTS = {"notice_hours": 0, "days_ahead": 90, "change_notice_hours": 0}
+DEFAULTS = {"notice_hours": 0, "days_ahead": 90, "change_notice_hours": 0, "confirms_automatically": False}
 
 
 @pytest.fixture()

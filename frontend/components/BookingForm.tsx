@@ -117,7 +117,7 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
       });
       setConfirmed(booking);
       setForm(EMPTY_FORM);
-      showToast(t("Booking request sent"), "success");
+      showToast(booking.status === "confirmed" ? t("Booking confirmed") : t("Booking request sent"), "success");
       document.getElementById("book")?.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) {
       const message = err instanceof Error ? err.message : msg("Booking failed");
@@ -152,9 +152,9 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
               <CalendarCheck2 className="h-5 w-5" aria-hidden />
             </span>
             <div>
-              <h2 className="font-serif text-3xl font-semibold leading-tight text-ink">{t("Request sent")}</h2>
+              <h2 className="font-serif text-3xl font-semibold leading-tight text-ink">{confirmed.status === "confirmed" ? t("You're booked") : t("Request sent")}</h2>
               <p className="mt-1 text-sm text-taupe">
-                {t.rich("{salon} still has to confirm it. Your reference is {reference}.", {
+                {t.rich(confirmed.status === "confirmed" ? "{salon} is expecting you. Your reference is {reference}." : "{salon} still has to confirm it. Your reference is {reference}.", {
                   salon: salon.name,
                   reference: <strong className="whitespace-nowrap font-mono text-ink">{confirmed.reference}</strong>,
                 })}{" "}
@@ -325,9 +325,9 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
           </div>
           {error && <p className="mt-4 rounded-sm border border-danger/20 bg-danger-light px-3.5 py-2.5 text-sm text-danger" role="alert">{t(error)}</p>}
           <div className="mt-5 flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-taupe">{t("This is a request until the salon confirms it. No payment is taken online.")}</p>
+            <p className="text-xs text-taupe">{rules.confirms_automatically ? t("Your booking is confirmed at once. No payment is taken online.") : t("This is a request until the salon confirms it. No payment is taken online.")}</p>
             <Button type="submit" size="lg" loading={submitting}>
-              {submitting ? t("Sending request…") : t("Request booking")}
+              {rules.confirms_automatically ? (submitting ? t("Booking…") : t("Book now")) : submitting ? t("Sending request…") : t("Request booking")}
             </Button>
           </div>
         </div>

@@ -182,7 +182,7 @@ export default function ClientBookingPanel() {
           <div className="border-t border-line/80 p-5 sm:p-7">
             <h2 className="font-serif text-2xl font-semibold text-ink">{t("Pick a new time")}</h2>
             <TimePicker key={reloadTimes} loadTimes={loadTimes} value={newTime} onChange={setNewTime} />
-            <p className="mt-4 text-sm text-taupe">{t("You keep your current time until you press the button below. The salon then has to confirm the new one.")}</p>
+            <p className="mt-4 text-sm text-taupe">{booking.confirms_automatically ? t("You keep your current time until you press the button below. The new one is confirmed at once.") : t("You keep your current time until you press the button below. The salon then has to confirm the new one.")}</p>
             <div className="mt-4 flex flex-wrap gap-3">
               <Button
                 loading={busy}

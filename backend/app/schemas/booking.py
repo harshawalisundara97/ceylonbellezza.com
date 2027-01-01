@@ -79,6 +79,7 @@ class ClientBookingRead(BaseModel):
     duration_minutes: int
     price: float
     upcoming: bool
+    confirms_automatically: bool
     change_until: datetime  # the last moment to cancel or move it online
     can_cancel: bool
     can_move: bool

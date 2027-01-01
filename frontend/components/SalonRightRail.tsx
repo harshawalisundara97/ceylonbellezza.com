@@ -35,7 +35,7 @@ export default async function SalonRightRail({ salon }: { salon: SalonDetail }) 
             <a href="#book" className="mt-6 flex h-12 items-center justify-center rounded-pill bg-champagne text-[15px] font-semibold text-forest transition-colors hover:bg-champagne/90">
               {t("Book an appointment")}
             </a>
-            <p className="mt-3 text-center text-xs text-white/60">{t("Pay at the salon. The salon confirms your time.")}</p>
+            <p className="mt-3 text-center text-xs text-white/60">{salon.booking_rules.confirms_automatically ? t("Pay at the salon. Your time is confirmed at once.") : t("Pay at the salon. The salon confirms your time.")}</p>
           </>
         ) : (
           <p className="mt-6 text-sm text-white/70">{t("Contact the salon to make an appointment.")}</p>

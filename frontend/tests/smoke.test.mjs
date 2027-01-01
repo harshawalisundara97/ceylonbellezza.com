@@ -26,7 +26,7 @@ const SALON = {
   gallery: [],
   content: {},
   takes_online_bookings: true,
-  booking_rules: { notice_hours: 4, days_ahead: 30, change_notice_hours: 24 },
+  booking_rules: { notice_hours: 4, days_ahead: 30, change_notice_hours: 24, confirms_automatically: false },
   promotions: [{ name: "New Year", percent: 20, amount: null, service_name: null, last_day: "2027-01-31", once_per_client: false }],
   packages: [{ name: "Five cuts", service_name: "Haircut", visits: 5, price: 8000, valid_days: 180 }],
   opening_hours: [{ day_of_week: 0, start_time: "09:00", end_time: "18:00" }],

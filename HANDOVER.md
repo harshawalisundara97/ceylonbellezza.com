@@ -14,10 +14,10 @@ There is no `PROJECT_MAP.md`: the layout is in [README.md](README.md#project-lay
 | Project | Ceylon Bellezza: a salon booking marketplace for Sri Lanka, with a console for salons and one for the operator |
 | Repository | https://github.com/harshawalisundara97/ceylonbellezza.com |
 | Branch | `main`, the only one allowed |
-| Latest code commit | CBZ-084: find it with `git log --grep CBZ-084`, and check its CI run with `gh run list` |
-| Status | 65 of 187 tasks completed. None of the work since 291965f (API) and 492be56 (site) is live, as last checked on 29 December 2026 |
+| Latest code commit | CBZ-085: find it with `git log --grep CBZ-085`, and check its CI run with `gh run list` |
+| Status | 66 of 187 tasks completed. None of the work since 291965f (API) and 492be56 (site) is live, as last checked on 29 December 2026 |
 | In progress | Nothing. No half-finished code |
-| Next task | **CBZ-085**, automatic confirmation (below) |
+| Next task | **CBZ-086**, new booking requests show in the console (below) |
 
 ## Done in the last session
 
@@ -76,18 +76,20 @@ profile page. The defaults are what was fixed before. New: `backend/app/routers/
 `a1c4e7b20022`, `backend/tests/test_booking_rules.py`, `frontend/components/admin/BookingRulesForm.tsx`. The site needs the new API, so the API is
 released first.
 
-Tests run on 1 January 2027: 901 backend tests, 17 site tests and 20 browser tests passed; lint had 0 errors and 42 warnings; the build passed.
+**CBZ-085**, automatic confirmation: a choice under the booking rules, off by default. An online booking, or a new time the client chooses, is
+confirmed at once with one email to each side. Bookings already waiting still need an answer. The limits on false bookings count these too, until the
+salon changes their status. New: migration `a1c4e7b20023`, `backend/tests/test_automatic_confirmation.py`.
+
+Tests run on 1 January 2027: 910 backend tests, 17 site tests and 20 browser tests passed; lint had 0 errors and 42 warnings; the build passed.
 Not checked: scanning the picture with a real phone. The codes match the examples of the standard (RFC 6238).
 
-## Next task: CBZ-085, automatic confirmation
+## Next task: CBZ-086, new booking requests show in the console
 
-The requirement is its row in the backlog. Nothing has been built. `Schedule` in `backend/app/schedule.py` must stay the only place that decides
-whether a time is free, and `TimeLimits` in `backend/app/booking_rules.py` when it may start.
+The requirement is its row in the backlog. Nothing has been built. A stylist must only see their own (`get_salon_member`, `_get_owned_booking` in
+`backend/app/routers/bookings_dashboard.py`). Salons that confirm automatically have no requests, so new bookings there (`confirmed_automatically`)
+need a notice too. Each server has five database connections, so the count must be one cheap query.
 
-Watch out: `backend/app/booking_limits.py` (CBZ-082) counts only bookings with the status `pending`. With automatic confirmation there are none, so
-the limits on false bookings must also count online bookings that were confirmed automatically, and its partial index covers only `pending`.
-
-After it, in step 2: CBZ-086, CBZ-100, CBZ-101.
+After it, in step 2: CBZ-100, CBZ-101.
 
 ## Blocked
 

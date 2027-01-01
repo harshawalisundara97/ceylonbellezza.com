@@ -172,4 +172,32 @@ test("an owner opens the salon, a client books, the owner confirms and the clien
     await owner.locator('xpath=//*[text()="Kavindi Silva"]/following::button[contains(., "View profile")][1]').click();
     await expect(owner.getByRole("dialog")).toContainText(CLIENT);
   });
+
+  await test.step("with automatic confirmation a client is booked at once", async () => {
+    await owner.goto("/admin/profile");
+    await owner.getByLabel("Confirm online bookings automatically").check();
+    await owner.getByRole("button", { name: "Save rules" }).click();
+    await expect(owner.getByText("Booking rules saved")).toBeVisible();
+
+    await page.goto(SALON);
+    const form = page.getByRole("region", { name: "Book an appointment" });
+    await expect(form).toContainText("Your booking is confirmed at once.");
+    await form.locator("input[name=service]").first().check();
+    await form.locator("label:has(input[name=booking-day]:enabled)").nth(2).click();
+    await form.locator("label:has(input[name=booking-time]:enabled)").first().click();
+    await form.getByLabel("Full name").fill("Second Client");
+    await form.getByLabel("Phone").fill("0712345678");
+    await form.getByLabel("Email").fill("second@example.com");
+    await form.locator("label:has(input[name=gender]:enabled)").first().click();
+    await form.getByRole("button", { name: "Book now" }).click();
+    await expect(page.getByRole("heading", { name: "You're booked" })).toBeVisible();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/booked.png` });
+    await page.locator("a[href^='/booking#']").click();
+    await expect(page.getByText("Confirmed", { exact: true })).toBeVisible();
+
+    // The other tests book here too.
+    await owner.getByLabel("Confirm online bookings automatically").uncheck();
+    await owner.getByRole("button", { name: "Save rules" }).click();
+    await expect.poll(async () => (await page.request.get(SALON)).text()).toContain("This is a request until the salon confirms it.");
+  });
 });

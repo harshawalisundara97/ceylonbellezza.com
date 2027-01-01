@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, DateTime, ForeignKey, String, UniqueConstraint
+from sqlalchemy import JSON, DateTime, ForeignKey, String, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -31,6 +31,7 @@ class Salon(Base):
     booking_notice_hours: Mapped[int] = mapped_column(default=0, server_default="0")
     booking_days_ahead: Mapped[int] = mapped_column(default=90, server_default="90")
     change_notice_hours: Mapped[int] = mapped_column(default=0, server_default="0")
+    confirms_automatically: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
     def has_module(self, name: str) -> bool:

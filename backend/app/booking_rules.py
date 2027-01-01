@@ -73,6 +73,12 @@ def salon_limits(salon: Salon) -> TimeLimits:
     return TimeLimits(-WALK_IN_GRACE, max(BOOKING_HORIZON_DAYS, salon.booking_days_ahead))
 
 
+def set_first_status(booking: Booking, salon: Salon) -> None:
+    """For a time the client has just chosen online: confirmed at once, or waiting for the salon."""
+    booking.confirmed_automatically = salon.confirms_automatically
+    booking.status = "confirmed" if salon.confirms_automatically else "pending"
+
+
 def change_until(booking: Booking, salon: Salon) -> datetime:
     """Until when the client can cancel or move it online."""
     return booking.scheduled_at - timedelta(hours=salon.change_notice_hours)

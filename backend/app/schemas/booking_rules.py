@@ -14,6 +14,7 @@ class BookingRules(BaseModel):
     notice_hours: int = Field(ge=0, le=WEEK)
     days_ahead: int = Field(ge=7, le=MOST_DAYS_AHEAD)
     change_notice_hours: int = Field(ge=0, le=WEEK)
+    confirms_automatically: bool = False
 
     @model_validator(mode="after")
     def leaves_time_to_book(self) -> Self:
@@ -24,5 +25,8 @@ class BookingRules(BaseModel):
     @classmethod
     def of(cls, salon: Salon) -> Self:
         return cls(
-            notice_hours=salon.booking_notice_hours, days_ahead=salon.booking_days_ahead, change_notice_hours=salon.change_notice_hours
+            notice_hours=salon.booking_notice_hours,
+            days_ahead=salon.booking_days_ahead,
+            change_notice_hours=salon.change_notice_hours,
+            confirms_automatically=salon.confirms_automatically,
         )

@@ -171,7 +171,7 @@ def test_booking_emails_reach_the_right_people(owner, db_session, salon, amal, o
     for email, role, staff_id in (("m@example.com", "manager", None), ("a@example.com", "stylist", amal.id), ("n@example.com", "stylist", other.id)):
         _add(owner, email, role, **({"staff_id": str(staff_id)} if staff_id else {}))
     outbox.clear()  # the invitations
-    booking_emails.booking_requested(db_session, db_session.get(Booking, bookings["mine"]))
+    booking_emails.booking_received(db_session, db_session.get(Booking, bookings["mine"]))
     db_session.commit()
     messages.send_due()
 

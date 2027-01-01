@@ -67,7 +67,20 @@ def _to_salon(db: Session, booking: Booking, kind: str, subject: str, text: str)
     queue(db, kind, owners, subject, [text], details, ("Open your bookings", site_link("/admin/bookings")))
 
 
-def booking_requested(db: Session, booking: Booking) -> bool:
+def booking_received(db: Session, booking: Booking) -> bool:
+    """A client booked online. One email to each side, whether or not it still needs an answer."""
+    if booking.status == "confirmed":
+        _to_salon(
+            db, booking, "booked-salon", "New booking", "You have a new booking. It was confirmed automatically, so you don't need to answer it."
+        )
+        return _to_client(
+            db,
+            booking,
+            "booked-client",
+            "Confirmed: your appointment at {salon}",
+            "Your appointment at {salon} is confirmed.",
+            "View, move or cancel",
+        )
     _to_salon(
         db, booking, "requested-salon", "New booking request", "You have a new booking request. Please confirm or decline it."
     )
@@ -137,19 +150,23 @@ def booking_cancelled_by_client(db: Session, booking: Booking) -> bool:
 
 
 def booking_moved_by_client(db: Session, booking: Booking, previous_start: datetime) -> bool:
+    confirmed = booking.status == "confirmed"
     _to_salon(
         db,
         booking,
         "moved-salon",
         "Booking moved by the client",
-        f"The client moved this booking from {_when(previous_start)}. Please confirm or decline the new time.",
+        f"The client moved this booking from {_when(previous_start)}. "
+        + ("The new time was confirmed automatically." if confirmed else "Please confirm or decline the new time."),
     )
     return _to_client(
         db,
         booking,
         "moved-client",
         "Your new time at {salon}",
-        "We've passed your new time to {salon}. It isn't confirmed yet: you'll get another email when the salon answers.",
+        "Your new time at {salon} is confirmed."
+        if confirmed
+        else "We've passed your new time to {salon}. It isn't confirmed yet: you'll get another email when the salon answers.",
         "View, move or cancel",
     )
 

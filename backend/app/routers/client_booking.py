@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app import booking_emails, localtime
 from app.booking_link import booking_id_from
-from app.booking_rules import InvalidTime, SlotUnavailable, change_until, client_limits, ensure_allowed_time, lock_salon
+from app.booking_rules import InvalidTime, SlotUnavailable, change_until, client_limits, ensure_allowed_time, lock_salon, set_first_status
 from app.database import get_db
 from app.models import Booking, Review, Salon, Service, Staff
 from app.rate_limit import BOOKING, client_address, enforce
@@ -54,6 +54,7 @@ def _read(db: Session, booking: Booking) -> ClientBookingRead:
         duration_minutes=booking.duration_minutes,
         price=booking.price,
         upcoming=booking.status in ("pending", "confirmed") and booking.scheduled_at > datetime.now(timezone.utc),
+        confirms_automatically=salon.confirms_automatically,
         change_until=change_until(booking, salon),
         can_cancel=_can_cancel(booking, salon),
         can_move=_can_move(booking, salon),
@@ -148,7 +149,7 @@ def move_booking(
     booking.staff_id = staff_id
     booking.scheduled_at = payload.scheduled_at
     booking.ends_at = payload.scheduled_at + schedule.length
-    booking.status = "pending"  # the salon agreed to the old time, not this one
+    set_first_status(booking, salon)  # the salon agreed to the old time, not this one
     booking_emails.booking_moved_by_client(db, booking, previous_start)
     db.commit()
     db.refresh(booking)

@@ -24,6 +24,7 @@ def save_rules(payload: BookingRules, admin: dict = Depends(get_current_salon_ad
     salon.booking_notice_hours = payload.notice_hours
     salon.booking_days_ahead = payload.days_ahead
     salon.change_notice_hours = payload.change_notice_hours
+    salon.confirms_automatically = payload.confirms_automatically
     changes = audit.changed_fields(salon)
     if changes:
         audit.record(db, admin, "booking_rules.changed", salon.name, changes)
