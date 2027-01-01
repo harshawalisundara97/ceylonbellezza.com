@@ -15,6 +15,8 @@ export interface ReportRow {
 
 export interface Report {
   statuses: Record<BookingStatus, number>;
+  /** Of the completed ones: paid services without a booking. */
+  walk_ins: number;
   value: number;
   taken: number;
   refunded: number;

@@ -8,7 +8,7 @@ from app import audit
 from app.auth.dependencies import get_current_salon_admin, get_salon_member
 from app.booking_rules import lock_salon
 from app.database import get_db
-from app.models import Booking, Service, Staff, StaffAvailability
+from app.models import Booking, SaleLine, Service, Staff, StaffAvailability
 from app.schemas.archive import ArchiveRequest
 from app.schemas.staff import StaffCreateRequest, StaffRead, StaffUpdateRequest
 from app.schemas.staff_availability import AvailabilityCreateRequest, AvailabilityRead, AvailabilityUpdateRequest
@@ -113,10 +113,11 @@ def delete_staff(
     db: Session = Depends(get_db),
 ):
     staff = _get_owned_staff(staff_id, admin, db)
-    if db.query(Booking.id).filter(Booking.staff_id == staff.id).first() is not None:
+    used = (db.query(Booking.id).filter(Booking.staff_id == staff.id), db.query(SaleLine.id).filter(SaleLine.staff_id == staff.id))
+    if any(found.first() is not None for found in used):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="This staff member has bookings and can't be deleted. You can archive them instead.",
+            detail="This staff member has bookings or sales and can't be deleted. You can archive them instead.",
         )
     db.query(StaffAvailability).filter(StaffAvailability.staff_id == staff.id).delete()
     audit.record(db, admin, "staff.deleted", staff.name)

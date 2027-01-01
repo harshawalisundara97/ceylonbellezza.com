@@ -10,10 +10,11 @@ from sqlalchemy.orm import Session
 
 from app import audit, booking_emails, commission, offers, receipts
 from app.auth.dependencies import get_current_salon_admin
+from app.booking_choice import check_choice
 from app.booking_rules import lock_salon
 from app.database import get_db
 from app.period import period
-from app.models import Booking, ClientPackage, Payment, Product, Promotion, Sale, SaleLine, Service, Staff
+from app.models import Booking, ClientPackage, Payment, Product, Promotion, Sale, SaleLine, Salon, Service, Staff
 from app.schemas.offer import BookingOffers
 from app.schemas.sale import CancelRequest, MethodTotal, ProductLine, ReceiptSent, RefundRequest, SaleCreateRequest, SaleRead, SalesPeriod
 
@@ -93,13 +94,21 @@ def record_sale(payload: SaleCreateRequest, admin: dict = Depends(get_current_sa
         return saved
     booking = _booking_to_pay(payload.booking_id, salon_id, db) if payload.booking_id else None
     staff_id = booking.staff_id if booking else None
-    lines = []
+    lines, earning = [], []  # earning: each line with the service whose rate counts
     if booking:
         service = db.get(Service, booking.service_id)
         lines.append(SaleLine(kind="service", name=service.name, quantity=1, unit_price=booking.price, staff_id=staff_id))
     lines += [
         SaleLine(kind="extra", name=extra.name, quantity=1, unit_price=extra.price, staff_id=staff_id) for extra in payload.extras
     ]
+    if booking:
+        earning = [(item, service) for item in lines]
+    for chosen in payload.services:
+        service = check_choice(db.get(Salon, salon_id), chosen.service_id, chosen.staff_id, db)
+        done = [SaleLine(kind="service", name=service.name, quantity=1, unit_price=service.price, staff_id=chosen.staff_id, service_id=service.id)]
+        done += [SaleLine(kind="extra", name=e.name, quantity=1, unit_price=e.price, staff_id=chosen.staff_id) for e in chosen.extras]
+        lines += done
+        earning += [(item, service) for item in done]
     lines += [_take_from_stock(item, salon_id, db) for item in payload.products]
     for position, item in enumerate(lines):
         item.position, item.amount = position, item.unit_price * item.quantity
@@ -120,8 +129,8 @@ def record_sale(payload: SaleCreateRequest, admin: dict = Depends(get_current_sa
         promotion_id=payload.promotion_id, used_package_id=payload.used_package_id, lines=lines,
         payments=[Payment(salon_id=salon_id, kind="payment", method=p.method, amount=p.amount) for p in payload.payments],
     )
-    if booking:
-        commission.give(sale, service, db.get(Staff, staff_id) if staff_id else None, off_service)
+    for item, service in earning:
+        commission.give(sale, item, service, db.get(Staff, item.staff_id) if item.staff_id else None, off_service)
     return receipts.save(db, admin, sale)
 
 
@@ -216,10 +225,11 @@ def refund_sale(
         _put_back(sale, db)
     sale.cancelled = payload.amount == left
     before = sale.refunded
+    back = commission.taken_back(sale, payload.amount)
     sale.payments.append(
         Payment(
             salon_id=sale.salon_id, kind="refund", method=payload.method, amount=payload.amount, reason=payload.reason,
-            commission=commission.taken_back(sale, payload.amount),
+            commission=sum((part.amount for part in back), Decimal(0)), commissions=back,
         )
     )
     audit.record(

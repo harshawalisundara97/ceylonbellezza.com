@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app import audit
 from app.auth.dependencies import get_current_salon_admin
 from app.database import get_db
-from app.models import Expense, Payment, Sale, SaleLine, Service, Staff
+from app.models import Expense, Payment, RefundCommission, Sale, SaleLine, Service, Staff
 from app.period import Period, period
 from app.schemas.finance import (
     CashFlow, CategoryTotal, CommissionRates, ExpenseRead, ExpenseRequest, ServiceRate, ServiceRateRequest, StaffCommission,
@@ -127,12 +127,11 @@ def read_commission(days: Period = Depends(period), admin: dict = Depends(get_cu
         .filter(Sale.salon_id == salon_id, days.includes(Sale.created_at), SaleLine.staff_id.is_not(None))
         .group_by(SaleLine.staff_id)
     }
-    # The first line of a paid booking is its service, and names the stylist.
     back = dict(
-        db.query(SaleLine.staff_id, func.sum(Payment.commission))
-        .join(Payment, (Payment.sale_id == SaleLine.sale_id) & (SaleLine.position == 0))
-        .filter(Payment.salon_id == salon_id, Payment.kind == "refund", days.includes(Payment.created_at), SaleLine.staff_id.is_not(None))
-        .group_by(SaleLine.staff_id).all()
+        db.query(RefundCommission.staff_id, func.sum(RefundCommission.amount))
+        .join(Payment, Payment.id == RefundCommission.payment_id)
+        .filter(Payment.salon_id == salon_id, days.includes(Payment.created_at))
+        .group_by(RefundCommission.staff_id).all()
     )
     team = db.query(Staff).filter(Staff.id.in_(earned.keys() | back.keys())).order_by(Staff.name)
     rows = []

@@ -134,7 +134,7 @@ test("an owner opens the salon, a client books, the owner confirms and the clien
     await expect(owner.getByText("3 in stock")).toBeVisible();
 
     await owner.goto("/admin/sales");
-    await owner.getByRole("button", { name: "Sell products" }).click();
+    await owner.getByRole("button", { name: "New sale" }).click();
     await owner.getByLabel("Add a product").selectOption({ index: 1 });
     await owner.getByLabel("How many of Argan shampoo").fill("2");
     if (process.env.SHOTS) await owner.screenshot({ path: `${process.env.SHOTS}/sell.png`, animations: "disabled" });
@@ -180,6 +180,27 @@ test("an owner opens the salon, a client books, the owner confirms and the clien
     await owner.goto("/admin/staff");
     await owner.locator('xpath=//*[text()="Kavindi Silva"]/following::button[contains(., "View profile")][1]').click();
     await expect(owner.getByRole("dialog")).toContainText(CLIENT);
+  });
+
+  await test.step("someone without a booking pays for two services with two stylists", async () => {
+    await owner.goto("/admin/sales");
+    await owner.getByRole("button", { name: "New sale" }).click();
+    const sale = owner.getByRole("dialog", { name: "New sale" });
+    for (const service of [1, 2]) await sale.getByLabel("Add a service").selectOption({ index: service });
+    await expect(sale.getByLabel(/^Who did/)).toHaveCount(2);
+    for (const line of [0, 1]) {
+      const who = sale.getByLabel(/^Who did/).nth(line);
+      await who.selectOption({ index: (await who.locator("option").count()) - 1 - (line && (await who.locator("option").count()) > 2 ? 1 : 0) });
+    }
+    await sale.getByRole("button", { name: "Add an extra" }).first().click();
+    await sale.getByLabel(/^Extra 1 for/).fill("Long hair");
+    await sale.getByLabel(/^Price of extra 1 for/).fill("500");
+    if (process.env.SHOTS) await owner.screenshot({ path: `${process.env.SHOTS}/walk-in.png`, animations: "disabled" });
+    await sale.getByRole("button", { name: /^Record Rs/ }).click();
+    await expect(owner.getByRole("dialog", { name: "Receipt 3" })).toContainText("Long hair");
+
+    await owner.goto("/admin/reports");
+    await expect(owner.getByText(/, 1 without a booking/)).toBeVisible();
   });
 
   await test.step("with automatic confirmation a client is booked at once", async () => {

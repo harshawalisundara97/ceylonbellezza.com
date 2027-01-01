@@ -8,12 +8,12 @@ New session or account: [HANDOVER.md](HANDOVER.md).
 | Status | In development. The live site is a demo, not ready for real clients |
 | Phase | Phases 1 to 10: everything that can be built without the owner is built. Phase 11 has started; 12 to 23 are planned |
 | Current task | None in progress |
-| Last completed task | CBZ-101: Booking link kit |
-| Completed | 69 of 187 (54 of the first 69; CBZ-070 to CBZ-187 were added on 30 December 2026) |
-| Remaining | 118: 23 blocked, 20 waiting for a blocked task, 75 that can be built without the owner |
-| Latest tests | 960 backend tests, 17 site tests, 22 browser tests, lint and build passed on 1 January 2027. The first 17 database updates are rehearsed on a copy (see RELEASE.md); the 18th to 25th (CBZ-078, CBZ-082, CBZ-073, CBZ-074, CBZ-084, CBZ-085, CBZ-086, CBZ-101) only in the tests |
+| Last completed task | CBZ-126: Sell a service without a booking |
+| Completed | 70 of 187 (54 of the first 69; CBZ-070 to CBZ-187 were added on 30 December 2026) |
+| Remaining | 117: 23 blocked, 20 waiting for a blocked task, 74 that can be built without the owner |
+| Latest tests | 976 backend tests, 17 site tests, 22 browser tests, lint and build passed on 1 January 2027. The first 17 database updates are rehearsed on a copy (see RELEASE.md); the 18th to 26th (CBZ-078, CBZ-082, CBZ-073, CBZ-074, CBZ-084, CBZ-085, CBZ-086, CBZ-101, CBZ-126) only in the tests |
 | Latest commit | `git log -1` |
-| Next task | CBZ-070, the first release: needs the owner. After it: CBZ-032 and CBZ-031 with the owner, and **CBZ-126** (sell a service without a booking) is the next to build |
+| Next task | CBZ-070, the first release: needs the owner. After it: CBZ-032 and CBZ-031 with the owner, and **CBZ-128** (open and close the cash drawer) is the next to build |
 
 ## How to resume
 

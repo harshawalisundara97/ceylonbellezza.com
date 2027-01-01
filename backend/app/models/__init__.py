@@ -14,7 +14,7 @@ from app.models.client_record import ClientRecord, ClientRecordKey
 from app.models.expense import Expense
 from app.models.offer import ClientPackage, Package, Promotion
 from app.models.product import Product
-from app.models.sale import Payment, Sale, SaleLine
+from app.models.sale import Payment, RefundCommission, Sale, SaleLine
 from app.models.salon import Salon, SalonHours
 from app.models.service import Service
 from app.models.staff import Staff, StaffAvailability, staff_services, TimeOff
@@ -30,6 +30,7 @@ __all__ = [
     "staff_services",
     "GalleryItem",
     "LinkOpens",
+    "RefundCommission",
     "Booking",
     "ContentBlock",
     "SalonLead",

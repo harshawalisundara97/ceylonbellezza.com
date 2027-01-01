@@ -20,6 +20,14 @@ class ExtraLine(BaseModel):
     price: Price
 
 
+class ServiceLine(BaseModel):
+    """A service for someone without a booking, and who did it."""
+
+    service_id: uuid.UUID
+    staff_id: uuid.UUID | None = None
+    extras: list[ExtraLine] = Field(default=[], max_length=10)
+
+
 class ProductLine(BaseModel):
     product_id: uuid.UUID
     quantity: int = Field(ge=1, le=1000)
@@ -33,9 +41,10 @@ class PaymentIn(BaseModel):
 class SaleCreateRequest(BaseModel):
     # The same one again returns the first receipt instead of selling twice.
     request_id: uuid.UUID | None = None
-    # Left out when only products are sold.
+    # Left out for someone who walked in.
     booking_id: uuid.UUID | None = None
     customer_name: text(150) = ""
+    services: list[ServiceLine] = Field(default=[], max_length=20)
     extras: list[ExtraLine] = Field(default=[], max_length=20)
     products: list[ProductLine] = Field(default=[], max_length=50)
     discount_amount: Money = Decimal(0)
@@ -55,8 +64,10 @@ class SaleCreateRequest(BaseModel):
             raise ValueError("Choose a discount, a promotion or a package, not several")
         if any(offers) and self.booking_id is None:
             raise ValueError("Promotions and packages are for bookings")
-        if self.booking_id is None and not self.products:
-            raise ValueError("Choose a booking or a product")
+        if self.booking_id is not None and self.services:
+            raise ValueError("A booking has its own service. Add anything else as an extra")
+        if self.booking_id is None and not self.products and not self.services:
+            raise ValueError("Choose a service or a product")
         ids = [item.product_id for item in self.products]
         if len(set(ids)) != len(ids):
             raise ValueError("Give each product once, with its quantity")

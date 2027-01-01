@@ -41,8 +41,8 @@ export default function SalesPage() {
       <PageHeader
         eyebrow="Money"
         title="Sales"
-        description="What you recorded as paid. To take a payment, open the booking and choose Take payment."
-        actions={<Button onClick={() => setSelling(true)}><Plus className="h-4 w-4" aria-hidden /> Sell products</Button>}
+        description="What you recorded as paid. To take a payment for a booking, open it and choose Take payment."
+        actions={<Button onClick={() => setSelling(true)}><Plus className="h-4 w-4" aria-hidden /> New sale</Button>}
       />
       <PeriodPicker value={days} onChange={setDays} />
       {error && <ErrorState message={error} onRetry={load} />}

@@ -105,9 +105,9 @@ export default function ReportsPage() {
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard tone="forest" label="Money kept" value={<span className="text-[2rem]">{formatMoney(report.taken - report.refunded)}</span>} detail={report.refunded > 0 ? `${formatMoney(report.refunded)} refunded` : "Payments you recorded"} />
-            <StatCard label="Completed bookings" value={report.statuses.completed} detail={`Worth ${formatMoney(report.value)} at the prices booked`} />
+            <StatCard label="Completed visits" value={report.statuses.completed} detail={`Worth ${formatMoney(report.value)} before discounts${report.walk_ins > 0 ? `, ${report.walk_ins} without a booking` : ""}`} />
             <StatCard label="Clients who came" value={report.clients} detail={`${report.new_clients} for the first time`} />
-            <StatCard label="No-shows" value={percent(report.statuses.no_show, report.statuses.no_show + report.statuses.completed)} detail={`${report.statuses.no_show} did not come`} />
+            <StatCard label="No-shows" value={percent(report.statuses.no_show, report.statuses.no_show + report.statuses.completed - report.walk_ins)} detail={`${report.statuses.no_show} did not come`} />
           </div>
           {total === 0 ? (
             <EmptyState icon={ChartColumn} title="No bookings in these days" description="Choose other days to see how they went." />

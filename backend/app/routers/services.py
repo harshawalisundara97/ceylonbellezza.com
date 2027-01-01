@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app import audit
 from app.auth.dependencies import get_current_salon_admin, get_salon_member
 from app.database import get_db
-from app.models import Booking, Service, Staff, staff_services
+from app.models import Booking, SaleLine, Service, Staff, staff_services
 from app.schemas.archive import ArchiveRequest
 from app.schemas.service import ServiceCreateRequest, ServiceRead, ServiceUpdateRequest
 
@@ -83,10 +83,11 @@ def delete_service(
     db: Session = Depends(get_db),
 ):
     service = _get_owned_service(service_id, admin, db)
-    if db.query(Booking.id).filter(Booking.service_id == service.id).first() is not None:
+    used = (db.query(Booking.id).filter(Booking.service_id == service.id), db.query(SaleLine.id).filter(SaleLine.service_id == service.id))
+    if any(found.first() is not None for found in used):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="This service has bookings and can't be deleted. You can archive it instead.",
+            detail="This service has bookings or sales and can't be deleted. You can archive it instead.",
         )
     db.execute(staff_services.delete().where(staff_services.c.service_id == service.id))
     db.delete(service)

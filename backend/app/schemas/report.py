@@ -7,7 +7,7 @@ from app.schemas.booking import BookingStatus, DashboardBookingRead
 
 
 class ReportRow(BaseModel):
-    """One service or one stylist."""
+    """One service or one stylist. A walk-in counts as booked and completed."""
 
     id: uuid.UUID | None  # None for bookings without a stylist
     name: str
@@ -25,6 +25,7 @@ class ReportDay(BaseModel):
 
 class Report(BaseModel):
     statuses: dict[BookingStatus, int]
+    walk_ins: int  # of the completed ones: paid services without a booking
     value: float
     taken: float  # payments recorded on these days
     refunded: float

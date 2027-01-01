@@ -111,3 +111,29 @@ def test_downgrade_when_a_cancelled_time_was_booked_again(alembic_config, old_da
 
     rows = {row["customer_name"]: row["staff_id"] is not None for row in _run("SELECT customer_name, staff_id FROM bookings")}
     assert rows == {"A": True, "first": False, "second": False, "alone": True}
+
+
+def test_commission_already_taken_back_stays_with_its_stylist(alembic_config, old_data):
+    command.upgrade(alembic_config, "a1c4e7b20025")
+    salon, sale, payment, stylist = (f"00000000-0000-0000-0000-00000000000{n}" for n in (1, 6, 7, 3))
+    _run(
+        "INSERT INTO sales (id, salon_id, number, customer_name, subtotal, discount, discount_reason, total, created_at) "
+        "VALUES (CAST(:sale AS uuid), CAST(:salon AS uuid), 1, 'A', 1500, 0, '', 1500, now())", sale=sale, salon=salon,
+    )
+    for position, line, kind in ((0, "a", "service"), (1, "b", "extra")):
+        _run(
+            "INSERT INTO sale_lines (id, sale_id, position, kind, name, quantity, unit_price, amount, staff_id, commission) VALUES "
+            "(CAST(:id AS uuid), CAST(:sale AS uuid), :position, :kind, 'x', 1, 750, 750, CAST(:stylist AS uuid), 75)",
+            id=f"00000000-0000-0000-0000-00000000000{line}", sale=sale, position=position, kind=kind, stylist=stylist,
+        )
+    _run(
+        "INSERT INTO payments (id, salon_id, sale_id, kind, method, amount, reason, commission, created_at) VALUES "
+        "(CAST(:id AS uuid), CAST(:salon AS uuid), CAST(:sale AS uuid), 'refund', 'cash', 500, 'x', 50, now())",
+        id=payment, salon=salon, sale=sale,
+    )
+
+    command.upgrade(alembic_config, "head")
+
+    assert [(str(r["payment_id"]), str(r["staff_id"]), r["amount"]) for r in _run("SELECT * FROM refund_commissions")] == [(payment, stylist, 50)]
+    command.downgrade(alembic_config, "a1c4e7b20025")
+    assert _run("SELECT commission FROM payments")[0]["commission"] == 50

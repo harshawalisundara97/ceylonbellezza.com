@@ -2,7 +2,8 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import type { DashboardBooking } from "@/lib/adminData";
+import { adminFetch } from "@/lib/adminApi";
+import type { AdminService, DashboardBooking, StaffMember } from "@/lib/adminData";
 import { formatMoney } from "@/lib/format";
 import { BookingOffers, fetchBookingOffers, longDay } from "@/lib/offers";
 import { fetchProducts, fromCents, METHODS, PaymentMethod, Product, recordSale, Sale, toCents } from "@/lib/sales";
@@ -12,8 +13,15 @@ import Field from "@/components/ui/Field";
 import Input from "@/components/ui/Input";
 import Modal from "@/components/ui/Modal";
 
+interface ChosenService {
+  key: number;
+  service: AdminService;
+  staffId: string;
+  extras: { name: string; price: string }[];
+}
+
 interface TakePaymentModalProps {
-  /** Left out to sell products only. */
+  /** Left out for someone who walked in. */
   booking?: DashboardBooking;
   onClose: () => void;
   onPaid: (sale: Sale) => void;
@@ -23,6 +31,9 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
   const [requestId] = useState(() => crypto.randomUUID());
   const [products, setProducts] = useState<Product[]>([]);
   const [chosen, setChosen] = useState<{ product: Product; quantity: string }[]>([]);
+  const [menu, setMenu] = useState<AdminService[]>([]);
+  const [team, setTeam] = useState<StaffMember[]>([]);
+  const [done, setDone] = useState<ChosenService[]>([]);
   const [customer, setCustomer] = useState("");
   const [extras, setExtras] = useState<{ name: string; price: string }[]>([]);
   const [discountKind, setDiscountKind] = useState<"amount" | "percent">("amount");
@@ -43,6 +54,15 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
   }, []);
   const bookingId = booking?.id;
   useEffect(() => {
+    if (bookingId) return;
+    Promise.all([adminFetch<AdminService[]>("/dashboard/services"), adminFetch<StaffMember[]>("/dashboard/staff")])
+      .then(([services, staff]) => {
+        setMenu(services.filter((service) => !service.archived).sort((a, b) => a.name.localeCompare(b.name)));
+        setTeam(staff.filter((member) => !member.archived));
+      })
+      .catch(() => setError("Your services couldn't be loaded. Close this and try again."));
+  }, [bookingId]);
+  useEffect(() => {
     if (!bookingId) return;
     fetchBookingOffers(bookingId)
       .then(setOffers)
@@ -54,8 +74,10 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
   const productCents = chosen.reduce((sum, item, i) => sum + Math.round(item.product.price * 100) * quantities[i], 0);
   const available = products.filter((product) => product.stock > 0 && !chosen.some((item) => item.product.id === product.id));
 
+  const whoDoes = (service: AdminService) => team.filter((member) => member.service_ids.includes(service.id));
+  const serviceCents = done.reduce((sum, item) => sum + Math.round(item.service.price * 100) + item.extras.reduce((all, extra) => all + (toCents(extra.price) ?? 0), 0), 0);
   const extraCents = extras.map((extra) => toCents(extra.price));
-  const subtotal = Math.round((booking?.price ?? 0) * 100) + productCents + extraCents.reduce<number>((sum, cents) => sum + (cents ?? 0), 0);
+  const subtotal = Math.round((booking?.price ?? 0) * 100) + serviceCents + productCents + extraCents.reduce<number>((sum, cents) => sum + (cents ?? 0), 0);
   const percent = /^\d{1,3}$/.test(discount.trim()) ? Number(discount) : null;
   // Rounded the way the API does it.
   const offCents = promotion ? Math.round(promotion.discount * 100) : usedPackage ? Math.round((booking?.price ?? 0) * 100) : null;
@@ -64,7 +86,11 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
   const splitCents = split ? toCents(split.amount) : 0;
 
   function problem(): string | null {
-    if (!booking && chosen.length === 0) return "Choose a product.";
+    if (!booking && chosen.length === 0 && done.length === 0) return "Choose a service or a product.";
+    for (const item of done) {
+      if (!item.staffId && whoDoes(item.service).length > 0) return `Choose who did ${item.service.name}.`;
+      if (item.extras.some((extra) => toCents(extra.price) === null)) return "Enter a price for each extra.";
+    }
     for (let i = 0; i < chosen.length; i++) {
       const { product } = chosen[i];
       if (quantities[i] < 1 || quantities[i] > product.stock) return `Enter how many of ${product.name}, up to ${product.stock}.`;
@@ -88,6 +114,11 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
           request_id: requestId,
           booking_id: booking?.id,
           customer_name: customer,
+          services: done.map((item) => ({
+            service_id: item.service.id,
+            staff_id: item.staffId || null,
+            extras: item.extras.map((extra) => ({ name: extra.name, price: fromCents(toCents(extra.price) ?? 0) })),
+          })),
           products: chosen.map((item, i) => ({ product_id: item.product.id, quantity: quantities[i] })),
           extras: extras.map((extra, i) => ({ name: extra.name, price: fromCents(extraCents[i] ?? 0) })),
           ...(offCents !== null ? { promotion_id: promotion?.id, used_package_id: usedPackage?.id } : discountKind === "amount" ? { discount_amount: fromCents(discountCents ?? 0) } : { discount_percent: percent ?? 0 }),
@@ -103,13 +134,21 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
 
   const setExtra = (index: number, change: Partial<{ name: string; price: string }>) =>
     setExtras((all) => all.map((extra, i) => (i === index ? { ...extra, ...change } : extra)));
+  const setService = (key: number, change: Partial<ChosenService>) =>
+    setDone((all) => all.map((item) => (item.key === key ? { ...item, ...change } : item)));
+  function addService(id: string) {
+    const service = menu.find((s) => s.id === id);
+    if (!service) return;
+    const able = whoDoes(service);
+    setDone((all) => [...all, { key: Math.max(0, ...all.map((item) => item.key)) + 1, service, staffId: able.length === 1 ? able[0].id : "", extras: [] }]);
+  }
   const methodOptions = METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>);
 
   return (
     <Modal
       open
       onClose={onClose}
-      title={booking ? "Take payment" : "Sell products"}
+      title={booking ? "Take payment" : "New sale"}
       description={booking && `${booking.customer_name}, ${booking.service_name}`}
       footer={
         <>
@@ -122,6 +161,49 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
         {error && <p className="rounded-sm border border-danger/20 bg-danger-light px-3.5 py-2.5 text-sm text-danger" role="alert">{error}</p>}
         <div className="space-y-2 text-sm">
           {booking && <p className="flex justify-between gap-4 font-medium text-ink"><span>{booking.service_name}</span><span className="tabular">{formatMoney(booking.price)}</span></p>}
+          {done.map((item, n) => {
+            const label = `${item.service.name}${done.filter((other) => other.service.id === item.service.id).length > 1 ? ` (${n + 1})` : ""}`;
+            return (
+              <div key={item.key} role="group" aria-label={label} className="space-y-2 rounded-sm border border-line/80 p-3">
+                <div className="grid grid-cols-[1fr_auto_auto] items-center gap-2">
+                  <span className="min-w-0 break-words font-medium text-ink">{item.service.name}</span>
+                  <span className="tabular">{formatMoney(item.service.price)}</span>
+                  <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${label}`} onClick={() => setDone((all) => all.filter((other) => other.key !== item.key))}>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+                {whoDoes(item.service).length > 0 && (
+                  <Dropdown aria-label={`Who did ${label}`} value={item.staffId} onChange={(e) => setService(item.key, { staffId: e.target.value })}>
+                    <option value="">Who did it?</option>
+                    {whoDoes(item.service).map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
+                  </Dropdown>
+                )}
+                {item.extras.map((extra, i) => {
+                  const change = (part: Partial<typeof extra>) => setService(item.key, { extras: item.extras.map((other, j) => (j === i ? { ...other, ...part } : other)) });
+                  return (
+                    <div key={i} className="grid grid-cols-[1fr_7rem_auto] gap-2">
+                      <Input aria-label={`Extra ${i + 1} for ${label}`} placeholder="Such as long hair" required maxLength={150} value={extra.name} onChange={(e) => change({ name: e.target.value })} />
+                      <Input aria-label={`Price of extra ${i + 1} for ${label}`} placeholder="Rs." inputMode="decimal" required value={extra.price} onChange={(e) => change({ price: e.target.value })} />
+                      <Button type="button" variant="ghost" size="icon" aria-label={`Remove extra ${i + 1} for ${label}`} onClick={() => setService(item.key, { extras: item.extras.filter((_, j) => j !== i) })}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  );
+                })}
+                {item.extras.length < 10 && (
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setService(item.key, { extras: [...item.extras, { name: "", price: "" }] })}>
+                    <Plus className="h-3.5 w-3.5" aria-hidden /> Add an extra
+                  </Button>
+                )}
+              </div>
+            );
+          })}
+          {!booking && menu.length > 0 && done.length < 20 && (
+            <Dropdown aria-label="Add a service" value="" onChange={(e) => addService(e.target.value)}>
+              <option value="">Add a service</option>
+              {menu.map((service) => <option key={service.id} value={service.id}>{service.name}, {formatMoney(service.price)}</option>)}
+            </Dropdown>
+          )}
           {chosen.map((item, i) => (
             <div key={item.product.id} className="grid grid-cols-[1fr_7rem_auto] items-center gap-2">
               <span className="min-w-0 break-words text-ink">{item.product.name} <span className="text-taupe">{formatMoney(item.product.price)} each, {item.product.stock} in stock</span></span>

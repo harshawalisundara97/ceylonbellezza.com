@@ -75,6 +75,10 @@ class SaleLine(Base):
     product_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("products.id", ondelete="SET NULL", name="fk_sale_lines_product_id")
     )
+    # Only for what was sold without a booking: otherwise the booking says it.
+    service_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("services.id", ondelete="SET NULL", name="fk_sale_lines_service_id")
+    )
     # Worked out when sold, so a new rate changes nothing in the past.
     commission: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0, server_default="0")
 
@@ -95,6 +99,18 @@ class Payment(Base):
     method: Mapped[str] = mapped_column(String(20))
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     reason: Mapped[str] = mapped_column(String(200), default="")
-    # For a refund: the commission taken back with it.
+    # For a refund: the commission taken back with it, from everyone together.
     commission: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    commissions: Mapped[list["RefundCommission"]] = relationship()
+
+
+class RefundCommission(Base):
+    """What one stylist gave back with a refund."""
+
+    __tablename__ = "refund_commissions"
+
+    payment_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("payments.id", ondelete="CASCADE"), primary_key=True)
+    staff_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("staff.id", ondelete="CASCADE"), primary_key=True)
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))

@@ -14,10 +14,10 @@ There is no `PROJECT_MAP.md`: the layout is in [README.md](README.md#project-lay
 | Project | Ceylon Bellezza: a salon booking marketplace for Sri Lanka, with a console for salons and one for the operator |
 | Repository | https://github.com/harshawalisundara97/ceylonbellezza.com |
 | Branch | `main`, the only one allowed |
-| Latest code commit | CBZ-101: find it with `git log --grep CBZ-101`, and check its CI run with `gh run list` |
-| Status | 69 of 187 tasks completed. None of the work since 291965f (API) and 492be56 (site) is live, as last checked on 29 December 2026 |
+| Latest code commit | CBZ-126: find it with `git log --grep CBZ-126`, and check its CI run with `gh run list` |
+| Status | 70 of 187 tasks completed. None of the work since 291965f (API) and 492be56 (site) is live, as last checked on 29 December 2026 |
 | In progress | Nothing. No half-finished code |
-| Next task | **CBZ-126**, sell a service without a booking (below) |
+| Next task | **CBZ-128**, open and close the cash drawer (below) |
 
 ## Done in the last session
 
@@ -96,12 +96,20 @@ print. Openings are counted by day and source, and nothing about the visitor is 
 `backend/tests/test_booking_link.py`, `frontend/app/admin/booking-link/`, `frontend/components/admin/Poster.tsx`,
 `frontend/components/CountOpening.tsx`, `frontend/e2e/booking-link.spec.mjs`; the short addresses are in `frontend/next.config.mjs`.
 
-Tests run on 1 January 2027: 960 backend tests, 17 site tests and 22 browser tests passed; lint had 0 errors and 43 warnings; the build passed.
+**CBZ-126**, sell a service without a booking: "New sale" on the sales page takes services, each with its stylist and extras, and products.
+- Reports count a walk-in as one completed visit at the price before discounts, like a booking; a full refund removes it. It is left out of the no-show rate
+  and of the client counts, because a walk-in has no client record.
+- A refund now takes commission back from each stylist by their own share (`refund_commissions`). Migration `a1c4e7b20026` moves earlier refunds there.
+- A service or stylist with sales can't be deleted any more, only archived.
+- New: `backend/tests/test_walk_in_sales.py`. Changed most: `backend/app/commission.py`, `backend/app/reports.py`, `backend/app/routers/sales.py`,
+  `frontend/components/admin/TakePaymentModal.tsx`.
+
+Tests run on 1 January 2027: 976 backend tests, 17 site tests and 22 browser tests passed; lint had 0 errors and 43 warnings; the build passed.
 Not checked: scanning the picture with a real phone. The codes match the examples of the standard (RFC 6238).
 
-## Next task: CBZ-126, sell a service without a booking
+## Next task: CBZ-128, open and close the cash drawer
 
-The requirement is its row in the backlog. Nothing has been built. It opens step 3, a whole day at the counter. The order after it is in
+The requirement is its row in the backlog. Nothing has been built. The order after it is in
 IMPLEMENTATION_PLAN.md. Payments and receipts are in `backend/app/receipts.py` and `backend/app/routers/sales.py`; read those first.
 
 ## Blocked

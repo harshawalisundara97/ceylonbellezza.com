@@ -25,6 +25,7 @@ def read_report(days: Period = Depends(period), admin: dict = Depends(get_curren
     taken, refunded = reports.money(db, salon_id, days)
     came, new = reports.clients(db, salon_id, days)
     return Report(
+        walk_ins=reports.walk_ins(db, salon_id, days)[0],
         statuses=reports.statuses(db, salon_id, days), value=reports.value(db, salon_id, days), taken=taken, refunded=refunded,
         clients=came, new_clients=new, services=reports.by_service(db, salon_id, days), staff=reports.by_staff(db, salon_id, days),
         days=reports.by_day(db, salon_id, days),

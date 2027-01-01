@@ -42,6 +42,8 @@ export interface NewSale {
   request_id: string;
   booking_id?: string;
   customer_name?: string;
+  /** For someone without a booking. */
+  services?: { service_id: string; staff_id: string | null; extras: { name: string; price: string }[] }[];
   products: { product_id: string; quantity: number }[];
   extras: { name: string; price: string }[];
   discount_amount?: string;
