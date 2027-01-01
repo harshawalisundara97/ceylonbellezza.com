@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app import booking_emails, localtime
 from app.booking_link import booking_id_from
-from app.booking_rules import InvalidTime, SlotUnavailable, ensure_sensible_time, lock_salon
+from app.booking_rules import InvalidTime, SlotUnavailable, change_until, client_limits, ensure_allowed_time, lock_salon
 from app.database import get_db
 from app.models import Booking, Review, Salon, Service, Staff
 from app.rate_limit import BOOKING, client_address, enforce
@@ -30,12 +30,12 @@ def get_booking(x_booking_token: str = Header(default="", max_length=200), db: S
     return booking
 
 
-def _can_cancel(booking: Booking) -> bool:
-    return booking.status in ("pending", "confirmed") and booking.scheduled_at > datetime.now(timezone.utc)
+def _can_cancel(booking: Booking, salon: Salon) -> bool:
+    return booking.status in ("pending", "confirmed") and change_until(booking, salon) > datetime.now(timezone.utc)
 
 
 def _can_move(booking: Booking, salon: Salon) -> bool:
-    return _can_cancel(booking) and salon.status == "active" and salon.has_module("booking")
+    return _can_cancel(booking, salon) and salon.status == "active" and salon.has_module("booking")
 
 
 def _read(db: Session, booking: Booking) -> ClientBookingRead:
@@ -53,7 +53,9 @@ def _read(db: Session, booking: Booking) -> ClientBookingRead:
         scheduled_at=booking.scheduled_at,
         duration_minutes=booking.duration_minutes,
         price=booking.price,
-        can_cancel=_can_cancel(booking),
+        upcoming=booking.status in ("pending", "confirmed") and booking.scheduled_at > datetime.now(timezone.utc),
+        change_until=change_until(booking, salon),
+        can_cancel=_can_cancel(booking, salon),
         can_move=_can_move(booking, salon),
         can_review=review is None and booking.status == "completed",
         review=OwnReviewRead.model_validate(review) if review else None,
@@ -87,10 +89,10 @@ def read_booking(booking: Booking = Depends(get_booking), db: Session = Depends(
 
 @router.post("/cancel", response_model=ClientBookingRead)
 def cancel_booking(booking: Booking = Depends(get_booking), db: Session = Depends(get_db)):
-    _lock_for_change(db, booking)
+    salon = _lock_for_change(db, booking)
     if booking.status == "cancelled":
         return _read(db, booking)  # pressed twice, or the salon was first
-    if not _can_cancel(booking):
+    if not _can_cancel(booking, salon):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="This appointment can't be cancelled any more. Please call the salon."
         )
@@ -114,9 +116,9 @@ def list_new_times(
     salon = db.get(Salon, booking.salon_id)
     if not _can_move(booking, salon):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=CANNOT_MOVE)
-    first, last = bookable_days(from_date, days)
+    first, last = bookable_days(from_date, days, client_limits(salon))
     schedule = _schedule(db, booking, salon, first, last)
-    return free_times(schedule, first, last, _same_stylist(schedule, booking), leave_out=booking.scheduled_at)
+    return free_times(schedule, first, last, _same_stylist(schedule, booking), client_limits(salon), leave_out=booking.scheduled_at)
 
 
 @router.post("/reschedule", response_model=ClientBookingRead)
@@ -125,7 +127,7 @@ def move_booking(
 ):
     enforce(db, BOOKING, client_address(request), message="Too many changes. Please wait a while or call the salon.")
     try:
-        ensure_sensible_time(payload.scheduled_at)
+        ensure_allowed_time(payload.scheduled_at, client_limits(db.get(Salon, booking.salon_id)))
     except InvalidTime as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
 

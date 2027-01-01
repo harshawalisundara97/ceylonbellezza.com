@@ -11,7 +11,8 @@ from app.booking_link import token_for
 from app.booking_rules import (
     InvalidTime,
     SlotUnavailable,
-    ensure_sensible_time,
+    client_limits,
+    ensure_allowed_time,
     lock_salon,
 )
 from app.database import get_db
@@ -26,6 +27,7 @@ from app.schemas.public import (
     PublicStaffRead,
 )
 from app.schemas.booking import AvailabilityResponse, BookingCreated, BookingCreateRequest, BookingRead
+from app.schemas.booking_rules import BookingRules
 from app.schemas.hours import DayHours
 from app.schedule import Schedule, bookable_days, free_times
 
@@ -96,6 +98,7 @@ def get_salon_by_slug(slug: str, db: Session = Depends(get_db)):
         gallery=[PublicGalleryItemRead.model_validate(g) for g in gallery],
         opening_hours=[DayHours.model_validate(h) for h in hours],
         takes_online_bookings=salon.has_module("booking"),
+        booking_rules=BookingRules.of(salon),
         content={
             block.key: block.value
             for block in content_blocks
@@ -135,8 +138,8 @@ def list_free_times(
     salon = _bookable_salon(slug, db)
     service = check_choice(salon, service_id, staff_id, db)
 
-    first, last = bookable_days(from_date, days)
-    return free_times(Schedule(db, salon, service, first, last), first, last, staff_id)
+    first, last = bookable_days(from_date, days, client_limits(salon))
+    return free_times(Schedule(db, salon, service, first, last), first, last, staff_id, client_limits(salon))
 
 
 @router.post("/{slug}/bookings", response_model=BookingCreated, status_code=status.HTTP_201_CREATED)
@@ -148,7 +151,7 @@ def create_booking(slug: str, payload: BookingCreateRequest, request: Request, d
     service = check_choice(salon, payload.service_id, payload.staff_id, db)
 
     try:
-        ensure_sensible_time(payload.scheduled_at)
+        ensure_allowed_time(payload.scheduled_at, client_limits(salon))
     except InvalidTime as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
 

@@ -25,7 +25,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.booking_rules import BOOKING_HORIZON_DAYS, SlotUnavailable
+from app.booking_rules import SlotUnavailable, TimeLimits
 from app.localtime import SALON_TZ, day_start, today
 from app.models import Booking, Salon, SalonHours, Service, Staff, StaffAvailability, TimeOff
 from app.schemas.booking import AvailabilityResponse, DayAvailability
@@ -216,36 +216,30 @@ class Schedule:
             return staff_id
         return min(self.free_staff(start), key=lambda member: len(self._booked[member.id, start.astimezone(SALON_TZ).date()])).id
 
-    def times(self, day: date, staff_id: uuid.UUID | None, after: datetime, until: datetime) -> Iterator[datetime]:
-        """Start times on this day, on the quarter hour, later than `after` and no later than `until`."""
+    def times(self, day: date, staff_id: uuid.UUID | None, limits: TimeLimits) -> Iterator[datetime]:
+        """Start times on this day, on the quarter hour, within the limits."""
+        now = datetime.now(timezone.utc)
         start = datetime.combine(day, time.min, SALON_TZ)
         members = [None] if not self.team else [m for m in self.qualified if staff_id in (None, m.id)]
         windows = [window for member in members for window in self._windows(member, day)]
         while start.date() == day:
-            if after < start <= until and any(a <= start and start + self.length <= b for a, b in windows):
+            if limits.allow(start, now) and any(a <= start and start + self.length <= b for a, b in windows):
                 if self.is_possible(start, staff_id):
                     yield start
             start += SLOT_STEP
 
 
-def _last_bookable_day() -> date:
-    return today() + timedelta(days=BOOKING_HORIZON_DAYS)
-
-
-def bookable_days(from_date: date | None, days: int) -> tuple[date, date]:
+def bookable_days(from_date: date | None, days: int, limits: TimeLimits) -> tuple[date, date]:
     """The asked-for days, cut to those that can be booked. Empty (last before first) if none can."""
     first = max(from_date or today(), today())
-    last_bookable = _last_bookable_day()
-    return first, min(min(first, last_bookable) + timedelta(days=days - 1), last_bookable)
+    return first, min(min(first, limits.last_day) + timedelta(days=days - 1), limits.last_day)
 
 
-def has_free_time(schedule: Schedule, services: list[Service], day: date) -> bool:
+def has_free_time(schedule: Schedule, services: list[Service], day: date, limits: TimeLimits) -> bool:
     """Whether a client could book any of these services on this day."""
-    now = datetime.now(timezone.utc)
-    latest = now + timedelta(days=BOOKING_HORIZON_DAYS)
     for service in sorted(services, key=lambda s: s.duration_minutes):  # short ones are likelier to fit
         schedule.choose(service)
-        if schedule.takes_bookings and any(True for _ in schedule.times(day, None, now, latest)):
+        if schedule.takes_bookings and any(True for _ in schedule.times(day, None, limits)):
             return True
     return False
 
@@ -255,17 +249,12 @@ def free_times(
     first: date,
     last: date,
     staff_id: uuid.UUID | None,
+    limits: TimeLimits,
     leave_out: datetime | None = None,
-    grace: timedelta = timedelta(),
 ) -> AvailabilityResponse:
-    now = datetime.now(timezone.utc)
-    latest = now + timedelta(days=BOOKING_HORIZON_DAYS)
     calendar = [first + timedelta(days=n) for n in range((last - first).days + 1)]
     return AvailabilityResponse(
         takes_bookings=schedule.takes_bookings,
-        last_date=_last_bookable_day(),
-        days=[
-            DayAvailability(date=day, times=[t for t in schedule.times(day, staff_id, now - grace, latest) if t != leave_out])
-            for day in calendar
-        ],
+        last_date=limits.last_day,
+        days=[DayAvailability(date=day, times=[t for t in schedule.times(day, staff_id, limits) if t != leave_out]) for day in calendar],
     )

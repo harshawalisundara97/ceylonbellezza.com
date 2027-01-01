@@ -78,6 +78,8 @@ class ClientBookingRead(BaseModel):
     scheduled_at: datetime
     duration_minutes: int
     price: float
+    upcoming: bool
+    change_until: datetime  # the last moment to cancel or move it online
     can_cancel: bool
     can_move: bool
     can_review: bool

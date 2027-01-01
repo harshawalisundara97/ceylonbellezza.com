@@ -8,11 +8,11 @@ from app import audit, booking_emails, client_records, localtime
 from app.auth.dependencies import get_current_salon_admin, get_salon_member, only_own_bookings
 from app.booking_choice import check_choice
 from app.booking_rules import (
-    WALK_IN_GRACE,
     InvalidTime,
     SlotUnavailable,
     StatusChangeRefused,
-    ensure_sensible_time,
+    ensure_allowed_time,
+    salon_limits,
     ensure_staff_free,
     ensure_status_change,
     lock_salon,
@@ -117,10 +117,10 @@ def _assign(schedule: Schedule, starts_at: datetime, staff_id: uuid.UUID | None)
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
 
 
-def _check_time(starts_at: datetime) -> date:
+def _check_time(starts_at: datetime, salon: Salon) -> date:
     """The appointment's day in Sri Lanka."""
     try:
-        ensure_sensible_time(starts_at, grace=WALK_IN_GRACE)
+        ensure_allowed_time(starts_at, salon_limits(salon))
     except InvalidTime as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
     return starts_at.astimezone(localtime.SALON_TZ).date()
@@ -142,13 +142,13 @@ def list_free_times(
     service = check_choice(
         salon, service_id, staff_id, db, allow_archived_service=booking is not None and booking.service_id == service_id
     )
-    first, last = bookable_days(from_date, days)
+    first, last = bookable_days(from_date, days, salon_limits(salon))
     schedule = Schedule(
         db, salon, service, first, last,
         ignore_booking_id=booking.id if booking else None,
         length=booking.ends_at - booking.scheduled_at if booking else None,
     )
-    return free_times(schedule, first, last, staff_id, grace=WALK_IN_GRACE)
+    return free_times(schedule, first, last, staff_id, salon_limits(salon))
 
 
 @router.post("", response_model=SalonBookingCreated, status_code=status.HTTP_201_CREATED)
@@ -159,7 +159,7 @@ def create_booking(
 ):
     salon = db.get(Salon, uuid.UUID(admin["salon_id"]))
     service = check_choice(salon, payload.service_id, payload.staff_id, db)
-    day = _check_time(payload.scheduled_at)
+    day = _check_time(payload.scheduled_at, salon)
 
     lock_salon(db, salon.id)
     staff_id = _assign(Schedule(db, salon, service, day, day), payload.scheduled_at, payload.staff_id)
@@ -197,7 +197,7 @@ def move_booking(
     booking = _get_owned_booking(booking_id, admin, db)
     salon = db.get(Salon, booking.salon_id)
     service = check_choice(salon, booking.service_id, payload.staff_id, db, allow_archived_service=True)
-    day = _check_time(payload.scheduled_at)
+    day = _check_time(payload.scheduled_at, salon)
 
     lock_salon(db, salon.id)
     db.refresh(booking)

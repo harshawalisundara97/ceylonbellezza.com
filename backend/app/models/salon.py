@@ -27,6 +27,10 @@ class Salon(Base):
     status: Mapped[str] = mapped_column(String(20), default="active")  # "active" | "suspended"
     enabled_modules: Mapped[dict] = mapped_column(JSON, default=lambda: {"gallery": True, "booking": True, "contact_form": True})
     template_settings: Mapped[dict] = mapped_column(JSON, default=dict)
+    # What clients can do online. See app/booking_rules.py.
+    booking_notice_hours: Mapped[int] = mapped_column(default=0, server_default="0")
+    booking_days_ahead: Mapped[int] = mapped_column(default=90, server_default="90")
+    change_notice_hours: Mapped[int] = mapped_column(default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
     def has_module(self, name: str) -> bool:

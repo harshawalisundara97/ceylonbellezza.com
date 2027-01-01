@@ -81,6 +81,16 @@ export interface SalonDetail {
   packages: { name: string; service_name: string; visits: number; price: number; valid_days: number }[];
   opening_hours: DayHours[];
   takes_online_bookings: boolean;
+  booking_rules: BookingRules;
+}
+
+/** What clients can do online. */
+export interface BookingRules {
+  /** How long before the appointment they can still book it. */
+  notice_hours: number;
+  days_ahead: number;
+  /** How long before it they can still cancel or move it. */
+  change_notice_hours: number;
 }
 
 export interface FreeTimes {
@@ -135,6 +145,10 @@ export interface ClientBooking {
   scheduled_at: string;
   duration_minutes: number;
   price: number;
+  /** Waiting or confirmed, and not started yet. */
+  upcoming: boolean;
+  /** The last moment to cancel or move it online. */
+  change_until: string;
   can_cancel: boolean;
   can_move: boolean;
   can_review: boolean;

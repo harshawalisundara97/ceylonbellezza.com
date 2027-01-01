@@ -25,11 +25,11 @@ function explain(booking: ClientBooking, t: Translate): string {
   const values = { salon: booking.salon_name };
   switch (booking.status) {
     case "pending":
-      return booking.can_cancel
+      return booking.upcoming
         ? t("{salon} still has to confirm this time.", values)
         : t("{salon} never confirmed this time, and it has now passed.", values);
     case "confirmed":
-      return booking.can_cancel ? t("{salon} is expecting you.", values) : t("This appointment has started or is over.");
+      return booking.upcoming ? t("{salon} is expecting you.", values) : t("This appointment has started or is over.");
     case "completed":
       return t("This visit is complete.");
     case "no_show":
@@ -160,6 +160,13 @@ export default function ClientBookingPanel() {
         <StatusBadge status={booking.status} />
         <p className="text-sm text-taupe">{explain(booking, t)}</p>
       </div>
+      {booking.upcoming && (
+        <p className="mt-3 text-sm text-taupe">
+          {booking.can_cancel
+            ? t("You can change this booking online until {when}.", { when: t.when(booking.change_until) })
+            : t("It is too late to change this booking online. Please call the salon.")}
+        </p>
+      )}
 
       <div className="mt-6 overflow-hidden rounded-xl border border-line/80 bg-card shadow-sm">
         <dl className="divide-y divide-hairline">
@@ -189,11 +196,11 @@ export default function ClientBookingPanel() {
           </div>
         )}
 
-        {!moving && (booking.can_cancel || booking.salon_slug) && (
+        {!moving && (booking.can_cancel || (!booking.upcoming && booking.salon_slug)) && (
           <div className="flex flex-wrap gap-3 border-t border-line/80 bg-surface/60 p-5 sm:px-7">
             {booking.can_move && <Button onClick={() => setMoving(true)}>{t("Move to another time")}</Button>}
             {booking.can_cancel && <Button variant="danger-ghost" onClick={() => setConfirmingCancel(true)}>{t("Cancel booking")}</Button>}
-            {!booking.can_cancel && booking.salon_slug && (
+            {!booking.upcoming && booking.salon_slug && (
               <Link href={`/salons/${booking.salon_slug}#book`} className="inline-flex h-10 items-center text-sm font-medium text-accent underline underline-offset-4">
                 {t("Book again")}
               </Link>

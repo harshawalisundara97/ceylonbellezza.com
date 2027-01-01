@@ -8,12 +8,12 @@ New session or account: [HANDOVER.md](HANDOVER.md).
 | Status | In development. The live site is a demo, not ready for real clients |
 | Phase | Phases 1 to 10: everything that can be built without the owner is built. Phase 11 has started; 12 to 23 are planned |
 | Current task | None in progress |
-| Last completed task | CBZ-097: Tell the operator about a new partner request |
-| Completed | 64 of 187 (54 of the first 69; CBZ-070 to CBZ-187 were added on 30 December 2026) |
-| Remaining | 123: 23 blocked, 20 waiting for a blocked task, 80 that can be built without the owner |
-| Latest tests | 879 backend tests, 17 site tests, 20 browser tests, lint and build passed on 1 January 2027. The first 17 database updates are rehearsed on a copy (see RELEASE.md); the 18th to 21st (CBZ-078, CBZ-082, CBZ-073, CBZ-074) only in the tests |
+| Last completed task | CBZ-084: Booking rules per salon |
+| Completed | 65 of 187 (54 of the first 69; CBZ-070 to CBZ-187 were added on 30 December 2026) |
+| Remaining | 122: 23 blocked, 20 waiting for a blocked task, 79 that can be built without the owner |
+| Latest tests | 901 backend tests, 17 site tests, 20 browser tests, lint and build passed on 1 January 2027. The first 17 database updates are rehearsed on a copy (see RELEASE.md); the 18th to 22nd (CBZ-078, CBZ-082, CBZ-073, CBZ-074, CBZ-084) only in the tests |
 | Latest commit | `git log -1` |
-| Next task | CBZ-070, the first release: needs the owner. After it: CBZ-032 and CBZ-031 with the owner, and **CBZ-084** (booking rules per salon) is the next to build |
+| Next task | CBZ-070, the first release: needs the owner. After it: CBZ-032 and CBZ-031 with the owner, and **CBZ-085** (automatic confirmation) is the next to build |
 
 ## How to resume
 
@@ -107,6 +107,8 @@ All statuses agree with the repository: 54 completed, 13 blocked, 2 pending.
 - Give the database connection back (`db.rollback()` or a commit) before waiting for another service: each server has only 5.
 - The setup checklist (`app/setup.py`) asks `Schedule` whether a service fits an ordinary week. Nothing about it is stored.
 - Public forms let anyone type any address, so an email to that address must not repeat what was typed (`app/lead_emails.py`).
+- When an appointment may start is decided by `TimeLimits` in `app/booking_rules.py`: `client_limits(salon)` for clients, `salon_limits(salon)` for
+  what the salon enters itself. Offered and accepted times both use it. Clients change a booking online until `change_until(...)`.
 - Attempt limits are stored in the database, so all servers share them.
 - Every request checks the account and its `session_version`, so sessions can be ended at once.
 - Changes by owners and operators go through `backend/app/audit.py` in the same commit as the change.

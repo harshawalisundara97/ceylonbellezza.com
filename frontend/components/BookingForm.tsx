@@ -87,6 +87,7 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [salon]);
 
+  const rules = salon.booking_rules;
   const service = salon.services.find((s) => s.id === form.service_id) ?? null;
   const staff = salon.staff.find((s) => s.id === form.staff_id) ?? null;
   const team = service ? salon.staff.filter((s) => s.service_ids.includes(service.id)) : [];
@@ -263,6 +264,13 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
           <fieldset>
             <legend className="sr-only">{t("Date and time")}</legend>
             <StepTitle n={team.length > 0 ? 3 : 2} title={t("Pick a time")} done={step3} />
+            <p className="mt-3 text-sm text-taupe">
+              {t("Book up to {days} days ahead.", { days: rules.days_ahead })}{" "}
+              {rules.notice_hours > 0 && `${t("Book at least {hours} h before the appointment.", { hours: rules.notice_hours })} `}
+              {rules.change_notice_hours > 0
+                ? t("You can cancel or move your booking online until {hours} h before it starts.", { hours: rules.change_notice_hours })
+                : t("You can cancel or move your booking online until it starts.")}
+            </p>
             {service ? (
               <TimePicker
                 key={`${form.service_id}|${form.staff_id}|${reload}`}

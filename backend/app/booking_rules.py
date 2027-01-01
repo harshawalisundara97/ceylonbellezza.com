@@ -4,15 +4,19 @@ Every route that creates, moves or reopens a booking goes through here.
 """
 
 import uuid
-from datetime import datetime, timedelta, timezone
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
+from app.localtime import today
 from app.models import Booking, Salon
 
 
-# How far ahead clients can book.
+# How far ahead a salon can book for its clients, or further if they can themselves.
 BOOKING_HORIZON_DAYS = 90
+# The most a salon can choose.
+MOST_DAYS_AHEAD = 365
 # How long ago an appointment may have started when the salon enters it, for people who walk in.
 WALK_IN_GRACE = timedelta(hours=1)
 
@@ -45,12 +49,44 @@ def ensure_status_change(current: str, new: str, starts_at: datetime) -> None:
         raise StatusChangeRefused("This appointment hasn't started yet.")
 
 
-def ensure_sensible_time(starts_at: datetime, now: datetime | None = None, grace: timedelta = timedelta()) -> None:
-    now = now or datetime.now(timezone.utc)
-    if starts_at <= now - grace:
+@dataclass(frozen=True)
+class TimeLimits:
+    """When an appointment may start, seen from now. Offered times and accepted times both come from here."""
+
+    notice: timedelta
+    days_ahead: int
+
+    def allow(self, starts_at: datetime, now: datetime) -> bool:
+        return now + self.notice < starts_at <= now + timedelta(days=self.days_ahead)
+
+    @property
+    def last_day(self) -> date:
+        return today() + timedelta(days=self.days_ahead)
+
+
+def client_limits(salon: Salon) -> TimeLimits:
+    return TimeLimits(timedelta(hours=salon.booking_notice_hours), salon.booking_days_ahead)
+
+
+def salon_limits(salon: Salon) -> TimeLimits:
+    """For bookings the salon enters itself. Someone may have walked in a while ago."""
+    return TimeLimits(-WALK_IN_GRACE, max(BOOKING_HORIZON_DAYS, salon.booking_days_ahead))
+
+
+def change_until(booking: Booking, salon: Salon) -> datetime:
+    """Until when the client can cancel or move it online."""
+    return booking.scheduled_at - timedelta(hours=salon.change_notice_hours)
+
+
+def ensure_allowed_time(starts_at: datetime, limits: TimeLimits) -> None:
+    now = datetime.now(timezone.utc)
+    if starts_at <= now + min(limits.notice, timedelta()):
         raise InvalidTime("That time has already passed. Please choose a later one.")
-    if starts_at > now + timedelta(days=BOOKING_HORIZON_DAYS):
-        raise InvalidTime(f"You can book up to {BOOKING_HORIZON_DAYS} days ahead.")
+    if starts_at <= now + limits.notice:
+        hours = round(limits.notice / timedelta(hours=1))
+        raise InvalidTime(f"Please book at least {hours} {'hour' if hours == 1 else 'hours'} before the appointment.")
+    if not limits.allow(starts_at, now):
+        raise InvalidTime(f"You can book up to {limits.days_ahead} days ahead.")
     if starts_at.second or starts_at.microsecond:
         raise InvalidTime("Appointments start on a whole minute.")
 

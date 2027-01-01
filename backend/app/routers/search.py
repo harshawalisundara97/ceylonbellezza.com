@@ -1,7 +1,7 @@
 """Finding salons by words, place, price and free day."""
 
 from collections import defaultdict
-from datetime import date
+from datetime import date, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -12,7 +12,9 @@ from app.database import get_db
 from app.models import Salon, Service
 from app.ratings import ratings, rounded
 from app.rate_limit import SEARCH_BY_DAY, client_address, enforce
-from app.schedule import Calendars, Schedule, bookable_days, has_free_time
+from app.booking_rules import MOST_DAYS_AHEAD, client_limits
+from app.localtime import today
+from app.schedule import Calendars, Schedule, has_free_time
 from app.schemas.public import CityCount, PublicSalonSummary, SearchedSalon, SearchedService, SearchResponse
 
 router = APIRouter(prefix="/search", tags=["public"])
@@ -41,8 +43,7 @@ def _distance(latitude: float, longitude: float):
 
 
 def _free_that_day(rows: list, day: date, words: list[str], db: Session) -> list:
-    first, last = bookable_days(day, 1)
-    if first != day or last != day:  # past, or too far ahead
+    if not today() <= day <= today() + timedelta(days=MOST_DAYS_AHEAD):
         return []
     services = defaultdict(list)
     query = db.query(Service).filter(Service.salon_id.in_([row.Salon.id for row in rows]), ~Service.archived)
@@ -59,7 +60,7 @@ def _free_that_day(rows: list, day: date, words: list[str], db: Session) -> list
         salon = row.Salon
         matching = services.get((salon.id, "matching"))
         offered = [s for s in services[salon.id] if matching is None or s.id in matching]
-        if offered and salon.has_module("booking") and has_free_time(Schedule(db, salon, offered[0], day, day, calendars=calendars), offered, day):
+        if offered and salon.has_module("booking") and has_free_time(Schedule(db, salon, offered[0], day, day, calendars=calendars), offered, day, client_limits(salon)):
             found.append(row)
     return found
 

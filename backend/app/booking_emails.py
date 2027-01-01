@@ -10,6 +10,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.booking_link import link_for
+from app.booking_rules import change_until
 from app.email import site_link
 from app.localtime import SALON_TZ
 from app.messages import LONGEST, queue
@@ -154,13 +155,16 @@ def booking_moved_by_client(db: Session, booking: Booking, previous_start: datet
 
 
 def visit_tomorrow(db: Session, booking: Booking) -> bool:
+    can_change = change_until(booking, db.get(Salon, booking.salon_id)) > datetime.now(timezone.utc)
+    instead = "cancel or move it" if can_change else "tell the salon"
     return _to_client(
         db,
         booking,
         "reminder-client",
         "Tomorrow: your appointment at {salon}",
-        "This is a reminder of your appointment at {salon} tomorrow. If you can't come, please cancel or move it so someone else can have the time.",
-        "View, move or cancel",
+        "This is a reminder of your appointment at {salon} tomorrow. If you can't come, please "
+        + instead + " so someone else can have the time.",
+        "View, move or cancel" if can_change else "View your booking",
         useful_for=booking.scheduled_at - datetime.now(timezone.utc),
     )
 

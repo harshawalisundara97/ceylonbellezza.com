@@ -18,6 +18,21 @@ test("an owner changes the profile, adds a holiday and archives a service", asyn
     await expect(visitor.getByRole("link", { name: "081 234 5678" })).toHaveAttribute("href", "tel:0812345678");
   });
 
+  await test.step("clients see the salon's own booking rules", async () => {
+    await page.goto("/admin/profile");
+    await page.getByLabel("Clients can book until").selectOption("4 hours before");
+    await page.getByLabel("How far ahead they can book").selectOption("30 days");
+    await page.getByLabel("They can cancel or move online until").selectOption("24 hours before");
+    await page.getByRole("button", { name: "Save rules" }).click();
+    await expect(page.getByText("Booking rules saved")).toBeVisible();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/rules.png`, fullPage: true });
+    await visitor.reload();
+    const form = visitor.getByRole("region", { name: "Book an appointment" });
+    await expect(form).toContainText("Book up to 30 days ahead. Book at least 4 h before the appointment.");
+    await expect(form).toContainText("online until 24 h before it starts.");
+    if (process.env.SHOTS) await form.screenshot({ path: `${process.env.SHOTS}/rules-client.png` });
+  });
+
   await test.step("a holiday can be added and removed", async () => {
     await page.goto("/admin/staff");
     await page.getByText("Time off", { exact: true }).click();
