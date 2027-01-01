@@ -8,12 +8,12 @@ New session or account: [HANDOVER.md](HANDOVER.md).
 | Status | In development. The live site is a demo, not ready for real clients |
 | Phase | Phases 1 to 10: everything that can be built without the owner is built. Phase 11 has started; 12 to 23 are planned |
 | Current task | None in progress |
-| Last completed task | CBZ-080: Invitation links instead of emailed passwords |
-| Completed | 57 of 187 (54 of the first 69; CBZ-070 to CBZ-187 were added on 30 December 2026) |
-| Remaining | 130: 23 blocked, 20 waiting for a blocked task, 87 that can be built without the owner |
-| Latest tests | 795 backend tests, 17 site tests, 18 browser tests, lint and build passed on 1 January 2027. The first 17 database updates are rehearsed on a copy (see RELEASE.md); the 18th (CBZ-078) only in the tests |
+| Last completed task | CBZ-082: Stop false bookings |
+| Completed | 58 of 187 (54 of the first 69; CBZ-070 to CBZ-187 were added on 30 December 2026) |
+| Remaining | 129: 23 blocked, 20 waiting for a blocked task, 86 that can be built without the owner |
+| Latest tests | 808 backend tests, 17 site tests, 18 browser tests, lint and build passed on 1 January 2027. The first 17 database updates are rehearsed on a copy (see RELEASE.md); the 18th and 19th (CBZ-078, CBZ-082) only in the tests |
 | Latest commit | `git log -1` |
-| Next task | CBZ-070, the first release: needs the owner. After it: CBZ-032 and CBZ-031 with the owner, and **CBZ-082** (stop false bookings) is the next to build |
+| Next task | CBZ-070, the first release: needs the owner. After it: CBZ-032 and CBZ-031 with the owner, and **CBZ-073** (message queue with retries) is the next to build |
 
 ## How to resume
 
@@ -91,6 +91,8 @@ All statuses agree with the repository: 54 completed, 13 blocked, 2 pending.
 - Nobody types or is sent a first password. An invited account has an empty `password_hash`, so it cannot be signed in to; the link
   (`app/invitations.py`, 7 days) is used through `/auth/reset-password`. Links are never stored or logged, only shown to whoever invites.
 - `/health/ready` compares the database with `DATABASE_REVISION` in `app/routers/health.py`. Every new migration changes it; a test fails otherwise.
+- One phone number or email can have 3 online bookings waiting for an answer at a salon and 6 in all (`app/booking_limits.py`). The
+  numbers are an assumption, not agreed with the owner. What a salon enters itself is confirmed at once, so it is never counted.
 - Attempt limits are stored in the database, so all servers share them.
 - Every request checks the account and its `session_version`, so sessions can be ended at once.
 - Changes by owners and operators go through `backend/app/audit.py` in the same commit as the change.

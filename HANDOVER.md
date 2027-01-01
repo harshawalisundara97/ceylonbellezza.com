@@ -14,10 +14,10 @@ There is no `PROJECT_MAP.md`: the layout is in [README.md](README.md#project-lay
 | Project | Ceylon Bellezza: a salon booking marketplace for Sri Lanka, with a console for salons and one for the operator |
 | Repository | https://github.com/harshawalisundara97/ceylonbellezza.com |
 | Branch | `main`, the only one allowed |
-| Latest code commit | CBZ-080: find it with `git log --grep CBZ-080`, and check its CI run with `gh run list` |
-| Status | 57 of 187 tasks completed. None of the work since 291965f (API) and 492be56 (site) is live, as last checked on 29 December 2026 |
+| Latest code commit | CBZ-082: find it with `git log --grep CBZ-082`, and check its CI run with `gh run list` |
+| Status | 58 of 187 tasks completed. None of the work since 291965f (API) and 492be56 (site) is live, as last checked on 29 December 2026 |
 | In progress | Nothing. No half-finished code |
-| Next task | **CBZ-082**, stop false bookings (below) |
+| Next task | **CBZ-073**, message queue with retries (below) |
 
 ## Done in the last session
 
@@ -44,21 +44,27 @@ Not checked: whether Vercel shares the commit with the API. If not, `/health/rea
 - Also fixed: a wrong password took longer to refuse than an unknown email, which told who has an account (`verify_password`).
 - New files: `backend/app/invitations.py`, `backend/tests/test_invitations.py`, `frontend/components/admin/InvitationModal.tsx`.
 
-Tests run on 1 January 2027: 795 backend tests, 17 site tests and 18 browser tests passed; lint had 0 errors and 40 warnings; the build passed.
+**CBZ-082**, stop false bookings: 3 unanswered online bookings at a salon and 6 in all for one phone number or email, however the
+number is written. New: `backend/app/booking_limits.py`, migration `a1c4e7b20019`, `backend/tests/test_false_bookings.py`. Someone who uses
+a new number and email each time is only held back by the 20 an hour for each network address. CBZ-067 (SMS) would allow checking numbers.
+
+Tests run on 1 January 2027: 808 backend tests, 17 site tests and 18 browser tests passed; lint had 0 errors and 40 warnings; the build passed.
 Not checked: scanning the picture with a real phone. The codes match the examples of the standard (RFC 6238).
 
-## Next task: CBZ-082, stop false bookings
+## Next task: CBZ-073, message queue with retries
 
 The requirement is its row in the backlog. Nothing has been built. How it works today:
 
 | Where | What |
 |---|---|
-| `backend/app/routers/public.py` | The public booking form. Its only limit is `BOOKING`, 20 an hour for each network address |
-| `backend/app/routers/bookings_dashboard.py` | The salon's own entries, which must stay unlimited |
-| `backend/app/client_records.py` | `phone_key` turns different ways of writing a phone number into one |
-| `backend/app/models/booking.py` | A new online booking is `pending` until the salon answers |
+| `backend/app/email.py` | `send` calls Resend once, during the request, for at most 5 seconds, and returns whether it worked |
+| `backend/app/booking_emails.py`, `backend/app/invitations.py`, `backend/app/routers/auth.py` | The callers. Several answer with `email_sent`, which pages show, so decide what they say when sending happens later |
+| `backend/vercel.json`, `backend/app/models/booking.py` | Reminders already run on a schedule (`CRON_SECRET`) and use `reminded_for` so each is sent once |
 
-After it: CBZ-073, CBZ-074, CBZ-072, CBZ-081 (step 1 in the plan).
+Keep in mind: the API runs as short-lived servers, so nothing can keep running after an answer; invitation and reset links are
+secrets, so stored content must be deleted after sending and never logged.
+
+After it: CBZ-074, CBZ-072, CBZ-081 (step 1 in the plan). CBZ-011 waits for the owner (CBZ-031).
 
 ## Blocked
 

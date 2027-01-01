@@ -1,6 +1,7 @@
 """CBZ-002: a booking keeps the price, length and reference it was made with."""
 
 from datetime import datetime, timedelta, timezone
+from itertools import count
 
 from app.models import Salon, Service
 from tests.conftest import open_every_day, owner_token
@@ -20,15 +21,19 @@ def _setup(db_session):
     return salon, service, {"Authorization": f"Bearer {token}"}
 
 
+PEOPLE = count()  # one person can't have many bookings waiting: see test_false_bookings.py
+
+
 def _book(client, salon, service, when=START):
+    person = next(PEOPLE)
     response = client.post(
         f"/salons/{salon.slug}/bookings",
         json={
             "service_id": str(service.id),
             "scheduled_at": when.isoformat(),
             "customer_name": "Jane Doe",
-            "customer_phone": "0771234567",
-            "customer_email": "jane@example.com",
+            "customer_phone": f"077{person:07}",
+            "customer_email": f"jane{person}@example.com",
             "gender": "female",
         },
     )

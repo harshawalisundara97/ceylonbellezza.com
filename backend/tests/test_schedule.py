@@ -1,6 +1,7 @@
 """CBZ-006 and CBZ-007: which times are free, and that booking agrees with the lookup."""
 
 from datetime import datetime, time, timedelta
+from itertools import count
 
 import pytest
 
@@ -8,6 +9,8 @@ from app import localtime
 from app.booking_rules import BOOKING_HORIZON_DAYS
 from app.localtime import SALON_TZ
 from app.models import Booking, Salon, SalonHours, Service, Staff, StaffAvailability
+
+PEOPLE = count()  # one person can't have many bookings waiting: see test_false_bookings.py
 
 # A Wednesday between 7 and 13 days ahead, so no test depends on today's weekday.
 DAY = localtime.today() + timedelta(days=7 + (2 - localtime.today().weekday()) % 7)
@@ -56,13 +59,14 @@ class World:
         return [datetime.fromisoformat(t).astimezone(SALON_TZ).strftime("%H:%M") for t in found]
 
     def book(self, clock, staff=None, service=None, day=DAY):
+        person = next(PEOPLE)
         return self.client.post(
             "/salons/salon-1/bookings",
             json={
                 "service_id": str((service or self.service).id),
                 "staff_id": str(staff.id) if staff else None,
                 "scheduled_at": at(clock, day).isoformat(),
-                "customer_name": "Jane", "customer_phone": "0771234567", "customer_email": "jane@example.com",
+                "customer_name": "Jane", "customer_phone": f"077{person:07}", "customer_email": f"jane{person}@example.com",
                 "gender": "female",
             },
         )

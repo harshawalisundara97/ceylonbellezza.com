@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app import client_records, booking_emails, localtime, offers
+from app import booking_limits, client_records, booking_emails, localtime, offers
 from app.booking_choice import check_choice
 from app.booking_link import token_for
 from app.booking_rules import (
@@ -152,7 +152,9 @@ def create_booking(slug: str, payload: BookingCreateRequest, request: Request, d
     except InvalidTime as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
 
+    booking_limits.hold(db, payload.customer_phone, payload.customer_email)
     lock_salon(db, salon.id)
+    booking_limits.ensure_room(db, salon, payload.customer_phone, payload.customer_email)
     day = payload.scheduled_at.astimezone(localtime.SALON_TZ).date()
     try:
         staff_id = Schedule(db, salon, service, day, day).assign(payload.scheduled_at, payload.staff_id)

@@ -16,6 +16,9 @@ REFERENCE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ"
 def new_reference() -> str:
     return "CB-" + "".join(secrets.choice(REFERENCE_ALPHABET) for _ in range(8))
 
+# The last nine digits, however the number was written. Matches app/booking_limits.py.
+PHONE_DIGITS = "right(regexp_replace(customer_phone, '[^0-9]', '', 'g'), 9)"
+
 
 class Booking(Base):
     __tablename__ = "bookings"
@@ -30,6 +33,7 @@ class Booking(Base):
         ),
         Index("ix_bookings_salon_scheduled", "salon_id", "scheduled_at"),  # calendars, free times and reports
         Index("ix_bookings_client_email", text("lower(customer_email)")),
+        Index("ix_bookings_waiting_phone", text(PHONE_DIGITS), postgresql_where=text("status = 'pending'")),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)

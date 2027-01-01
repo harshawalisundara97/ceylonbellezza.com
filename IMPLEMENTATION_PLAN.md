@@ -50,7 +50,7 @@ work without help, record a whole salon day, then charge for it. After the list,
 | 8 | Deposits | CBZ-120, CBZ-054, CBZ-122, CBZ-121, CBZ-123 |
 | 9 | Insight and growth | CBZ-169, CBZ-170, CBZ-181, CBZ-182 |
 
-- Now: step 0 waits for the owner. In step 1, CBZ-071, CBZ-078 and CBZ-080 are done and CBZ-082 is next; how to start it is in [HANDOVER.md](HANDOVER.md).
+- Now: step 0 waits for the owner. In step 1, CBZ-071, CBZ-078, CBZ-080 and CBZ-082 are done and CBZ-073 is next; how to start it is in [HANDOVER.md](HANDOVER.md).
 - A task waiting for the owner is skipped, with those that depend on it, and taken as soon as it is unblocked. So are blocked tasks not listed here (CBZ-042, CBZ-052, CBZ-064 and others).
 - Before real clients are invited, CBZ-029 (privacy and terms), CBZ-019 and CBZ-036 (domain), and CBZ-075 (backups) must be done.
 - Tax, payroll and message rules in Sri Lanka change. Rates are dated settings, never fixed in the code, and an accountant or
