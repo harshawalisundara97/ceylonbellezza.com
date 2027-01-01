@@ -124,6 +124,10 @@
   }
 }
 
+@page poster {
+  size: A4 portrait;
+  margin: 0;
+}
 /* A receipt is drawn twice: once on screen, and once here for the printer. */
 .print-only {
   display: none;
@@ -135,5 +139,12 @@
   .print-only {
     display: block;
     max-width: 80mm;
+  }
+  .print-poster {
+    page: poster;
+    max-width: none;
+    width: 210mm;
+    height: 296mm; /* a full 297 can spill onto a second page */
+    overflow: hidden;
   }
 }

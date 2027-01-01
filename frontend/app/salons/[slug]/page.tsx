@@ -11,6 +11,7 @@ import StaffList from "@/components/StaffList";
 import GalleryGrid from "@/components/GalleryGrid";
 import ReviewList from "@/components/ReviewList";
 import AboutContact from "@/components/AboutContact";
+import CountOpening from "@/components/CountOpening";
 import BookingForm from "@/components/BookingForm";
 import SalonRightRail from "@/components/SalonRightRail";
 import Reveal from "@/components/ui/Reveal";
@@ -51,6 +52,7 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
   return (
     <SiteFrame>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: salonStructuredData(salon) }} />
+      <CountOpening slug={salon.slug} />
       <SalonHero salon={salon} />
       <div className="mx-auto max-w-6xl px-5 pb-16 sm:px-8">
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1fr_330px] lg:gap-14">

@@ -6,6 +6,7 @@ from app.models.content import ContentBlock
 from app.models.gallery import GalleryItem
 from app.models.job_run import JobRun
 from app.models.lead import SalonLead
+from app.models.link_opens import LinkOpens
 from app.models.message import Message
 from app.models.rate_limit import RateLimit
 from app.models.review import Review
@@ -28,6 +29,7 @@ __all__ = [
     "StaffAvailability",
     "staff_services",
     "GalleryItem",
+    "LinkOpens",
     "Booking",
     "ContentBlock",
     "SalonLead",

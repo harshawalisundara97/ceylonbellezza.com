@@ -23,6 +23,10 @@ const nextConfig = {
   agentRules: false,
   experimental: { agentUpgrade: false },
   poweredByHeader: false,
+  /** Short links for a salon's poster and its pages elsewhere. The sources are also in backend/app/schemas/booking_link.py. */
+  async redirects() {
+    return [{ source: "/b/:slug/:from(poster|facebook|instagram|whatsapp)", destination: "/salons/:slug?from=:from#book", permanent: false }];
+  },
   async headers() {
     return [
       {
