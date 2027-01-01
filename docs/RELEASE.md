@@ -6,6 +6,31 @@ Pushing to `main` does not deploy them (CBZ-033). What is live now is in [PROGRE
 You need the live `DATABASE_URL` (the direct address, not a pooled one, if the provider offers both) in your
 shell. Never write it to a file in the repository. The PostgreSQL tools must be at least the server's version.
 
+## The pipeline
+
+`.github/workflows/ci.yml` runs on every push to `main`. It can also be started by hand in the Actions tab. A newer push stops an older run.
+
+| Job | Checks |
+|---|---|
+| Task queue | `TASK.md`: unique IDs, statuses, dependencies, one task in progress |
+| Backend | Mistakes found by reading the code (ruff), then all tests on PostgreSQL |
+| Frontend | The lockfile matches, lint, build with type checks, tests |
+| Known problems in dependencies | `pip-audit` and `npm audit`. Also every Monday, because problems are published without a push |
+| Booking in a real browser | Migrations, demo data, build, Playwright. When it fails, its traces are kept for 7 days |
+
+CI has read access only and uses no stored secrets. Actions are pinned to exact commits: to update one, change the commit and the version beside it.
+
+### What automatic deployment still needs (CBZ-033)
+
+There is no deployment workflow yet, because it could not be tested. It needs, from the owner:
+
+- The first release done by hand (CBZ-070), and a backup that can be restored (CBZ-075).
+- A GitHub environment `production` with the owner as required reviewer, holding the secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID`,
+  `VERCEL_API_PROJECT_ID`, `VERCEL_SITE_PROJECT_ID` and `PRODUCTION_DATABASE_URL` (the direct address). Never as plain variables or in files.
+- Vercel's own Git deployment left off, so nothing goes live before CI passes and the database is updated.
+
+Then the workflow follows the steps below after a green run on `main`: approval, backup, migration, API, site, `scripts/check_release.py`.
+
 ## Release
 
 Choose a quiet hour. Bookings cannot be saved between steps 3 and 4.

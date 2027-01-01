@@ -3,5 +3,6 @@
 # OS
 .DS_Store
 
-# Claude Code local state
-.claude/
+# Claude Code local state. The shared commands are kept
+.claude/*
+!.claude/commands/

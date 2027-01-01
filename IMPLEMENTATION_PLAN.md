@@ -1,7 +1,7 @@
 # Implementation plan
 
 Goal: a secure, reliable booking and salon management service that real salons in Sri Lanka can use.
-Task details live only in [TASK_BACKLOG.md](TASK_BACKLOG.md); current state only in [PROGRESS.md](PROGRESS.md).
+Task details live only in [TASK.md](TASK.md); current state only in [PROGRESS.md](PROGRESS.md).
 
 | Phase | Tasks | Done when |
 |---|---|---|
@@ -50,7 +50,7 @@ work without help, record a whole salon day, then charge for it. After the list,
 | 8 | Deposits | CBZ-120, CBZ-054, CBZ-122, CBZ-121, CBZ-123 |
 | 9 | Insight and growth | CBZ-169, CBZ-170, CBZ-181, CBZ-182 |
 
-- Now: step 0 waits for the owner. Step 1 is done except CBZ-011, which waits for the owner (CBZ-031). Step 2 is done. In step 3, CBZ-126, CBZ-128 and CBZ-127 are done and CBZ-129 is next; how to start it is in [HANDOVER.md](HANDOVER.md).
+- Now: step 0 waits for the owner. Step 1 is done except CBZ-011, which waits for the owner (CBZ-031). Step 2 is done. In step 3, CBZ-126, CBZ-128 and CBZ-127 are done and CBZ-129 is next; how to start it is in [PROGRESS.md](PROGRESS.md#resume-here).
 - A task waiting for the owner is skipped, with those that depend on it, and taken as soon as it is unblocked. So are blocked tasks not listed here (CBZ-042, CBZ-052, CBZ-064 and others).
 - Before real clients are invited, CBZ-029 (privacy and terms), CBZ-019 and CBZ-036 (domain), and CBZ-075 (backups) must be done.
 - Tax, payroll and message rules in Sri Lanka change. Rates are dated settings, never fixed in the code, and an accountant or
@@ -61,7 +61,7 @@ work without help, record a whole salon day, then charge for it. After the list,
 
 `docs/superpowers/plans/` holds the older feature roadmaps. Their unbuilt ideas are covered here. Research files named
 in the project brief (`COMPETITOR_RESEARCH.md`, `FEATURE_GAP_ANALYSIS.md`) are not in this repository or its
-history; if they turn up, merge new items into the backlog.
+history; if they turn up, merge new items into TASK.md.
 
 ## Release order
 

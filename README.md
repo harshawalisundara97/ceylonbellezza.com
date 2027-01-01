@@ -23,12 +23,11 @@ Payment is taken at the salon; the app does not process payments.
   Google Maps geocoding, Anthropic API for the chat assistant
 - **Frontend:** Next.js 16 (App Router), React 19, Tailwind CSS 3, framer-motion,
   lucide-react icons; Cormorant Garamond, DM Sans and DM Mono via `next/font`
-- **CI:** GitHub Actions (`.github/workflows/ci.yml`) runs the backend and site checks, a
-  booking in a real browser, and a check for known problems in dependencies
+- **CI:** GitHub Actions, described in [docs/RELEASE.md](docs/RELEASE.md#the-pipeline)
 
 ## Running locally
 
-Requirements: Python 3.11, Node 20.9 or newer, PostgreSQL.
+Requirements: Python 3.12 (3.11 also works), Node 20.9 or newer, PostgreSQL.
 
 ```bash
 cd backend
@@ -196,6 +195,7 @@ frontend/
 portfolio-showcase/  screenshots and project overview
 ```
 
-## Git workflow
+## Working on the project
 
-Development happens on `main` only; see `CLAUDE.md`.
+Development happens on `main` only. The rules are in [CLAUDE.md](CLAUDE.md), the tasks in [TASK.md](TASK.md).
+In Claude Code, `/continue` picks up the work and `/idea` adds an idea to the queue.
