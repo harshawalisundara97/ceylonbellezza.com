@@ -3,7 +3,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
-from app import audit, invitations
+from app import audit, invitations, lead_emails
 from app.auth.dependencies import get_current_platform_admin
 from app.database import get_db
 from app.models import SalonLead
@@ -20,6 +20,9 @@ def create_lead(payload: LeadCreateRequest, request: Request, db: Session = Depe
     enforce(db, PARTNER_FORM, client_address(request))
     lead = SalonLead(**payload.model_dump())
     db.add(lead)
+    db.flush()
+    lead_emails.tell_operator(db, lead)
+    lead_emails.acknowledge(db, lead)
     db.commit()
     db.refresh(lead)
     return lead

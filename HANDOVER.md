@@ -14,10 +14,10 @@ There is no `PROJECT_MAP.md`: the layout is in [README.md](README.md#project-lay
 | Project | Ceylon Bellezza: a salon booking marketplace for Sri Lanka, with a console for salons and one for the operator |
 | Repository | https://github.com/harshawalisundara97/ceylonbellezza.com |
 | Branch | `main`, the only one allowed |
-| Latest code commit | CBZ-098: find it with `git log --grep CBZ-098`, and check its CI run with `gh run list` |
-| Status | 63 of 187 tasks completed. None of the work since 291965f (API) and 492be56 (site) is live, as last checked on 29 December 2026 |
+| Latest code commit | CBZ-097: find it with `git log --grep CBZ-097`, and check its CI run with `gh run list` |
+| Status | 64 of 187 tasks completed. None of the work since 291965f (API) and 492be56 (site) is live, as last checked on 29 December 2026 |
 | In progress | Nothing. No half-finished code |
-| Next task | **CBZ-097**, tell the operator about a new partner request (below) |
+| Next task | **CBZ-084**, booking rules per salon (below) |
 
 ## Done in the last session
 
@@ -68,15 +68,20 @@ Tested with a stand-in for the model: no real answer has been asked for.
 booked and why. New: `backend/app/setup.py`, `backend/app/routers/setup.py`, `backend/app/schemas/setup.py`, `backend/tests/test_setup.py`,
 `frontend/components/admin/SetupChecklist.tsx`.
 
-Tests run on 1 January 2027: 871 backend tests, 17 site tests and 20 browser tests passed; lint had 0 errors and 42 warnings; the build passed.
+**CBZ-097**, partner requests: one email to the operator for each, and an acknowledgement to the applicant, once a day at most for an address.
+New: `backend/app/lead_emails.py`, `backend/tests/test_lead_emails.py`.
+
+Tests run on 1 January 2027: 879 backend tests, 17 site tests and 20 browser tests passed; lint had 0 errors and 42 warnings; the build passed.
 Not checked: scanning the picture with a real phone. The codes match the examples of the standard (RFC 6238).
 
-## Next task: CBZ-097, tell the operator about a new partner request
+## Next task: CBZ-084, booking rules per salon
 
-The requirement is its row in the backlog. Nothing has been built. Requests are saved in `backend/app/routers/leads.py`. Queue both emails with
-`app.messages.queue` before the commit, as the other callers do. `ALERT_EMAIL` is the only address for the operator today, and it is optional.
+The requirement is its row in the backlog. Nothing has been built. Today everyone has the same rules:
+90 days ahead (`BOOKING_HORIZON_DAYS` in `backend/app/booking_rules.py`), no shortest notice, and cancelling or moving until the start
+(`backend/app/routers/client_booking.py`). These stay the defaults. `Schedule` must stay the only place that decides, so that every offered
+time can be booked. It needs a migration, and with it `DATABASE_REVISION` in `backend/app/routers/health.py`.
 
-After it, in step 2: CBZ-084, CBZ-085, CBZ-086, CBZ-100, CBZ-101.
+After it, in step 2: CBZ-085, CBZ-086, CBZ-100, CBZ-101.
 
 ## Blocked
 

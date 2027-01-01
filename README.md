@@ -53,7 +53,8 @@ owners' invitations; without it nothing is emailed, and whoever invites passes o
 the link shown in the console), `EMAIL_FROM` (the sender; the default only delivers to the
 Resend account's own address, so set one on a verified domain for real use),
 `ALERT_EMAIL` (where to report server errors, at most hourly for each kind, and
-scheduled work that stopped),
+scheduled work that stopped and new partner requests; without it the requests go to
+every operator account),
 `CRON_SECRET` (lets the schedule send reminders the day before a visit),
 `ANTHROPIC_API_KEY` (chat assistant), `CHAT_MESSAGES_PER_DAY` (how many answers it
 gives a day for the whole site, 500 by default, because each one costs money).
