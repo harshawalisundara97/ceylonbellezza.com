@@ -7,8 +7,11 @@ the session version. Never log a link: whoever has it can choose the password.
 
 from datetime import timedelta
 
+from sqlalchemy.orm import Session
+
+from app.account_emails import send_invitation
 from app.auth.security import create_access_token
-from app.email import send_invitation, site_link
+from app.email import site_link
 from app.models import SalonAdmin
 
 LIFETIME = timedelta(days=7)
@@ -22,8 +25,8 @@ def start_over(account: SalonAdmin) -> None:
     account.end_sessions()
 
 
-def deliver(account: SalonAdmin, salon_name: str) -> dict:
-    """Call it after the account is saved. The link is returned too, for whoever invites to pass on if the email doesn't arrive."""
+def deliver(db: Session, account: SalonAdmin, salon_name: str) -> dict:
+    """Call it after a flush and before the commit. The link is returned too, for whoever invites to pass on if the email doesn't arrive."""
     claims = {"sub": str(account.id), "sv": account.session_version, "use": USE, "account": "salon"}
     link = site_link(f"/reset-password#{create_access_token(claims, lifetime=LIFETIME)}")
-    return {"invitation_link": link, "email_sent": send_invitation(account.email, link, salon_name)}
+    return {"invitation_link": link, "email_sent": send_invitation(db, account.email, link, salon_name)}

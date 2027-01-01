@@ -60,7 +60,7 @@ export default function ReceiptModal({ sale, onClose, onChanged }: { sale: Sale;
   const sendEmail = () =>
     run(async () => {
       const { email_sent } = await emailReceipt(sale.id);
-      showToast(email_sent ? "Receipt sent" : "The email couldn't be sent. You can print the receipt instead.", email_sent ? "success" : "error");
+      showToast(email_sent ? "The receipt is on its way" : "Email isn't set up. You can print the receipt instead.", email_sent ? "success" : "error");
     });
 
   const footer = refunding ? (

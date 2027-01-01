@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 
 # The newest migration in alembic/versions. Change it with every migration: a test compares them.
 # Written here so that the API does not need the migration files on the server.
-DATABASE_REVISION = "a1c4e7b20019"
+DATABASE_REVISION = "a1c4e7b20020"
 
 router = APIRouter(prefix="/health", tags=["health"])
 

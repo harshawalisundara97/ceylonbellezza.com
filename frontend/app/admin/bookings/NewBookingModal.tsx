@@ -50,7 +50,7 @@ export default function NewBookingModal({ staff, onClose, onCreated }: NewBookin
     setSaving(true);
     try {
       const booking = await createSalonBooking({ ...form, staff_id: staffId || null });
-      showToast(booking.email_sent ? "Booking added. We've emailed the client." : "Booking added", "success");
+      showToast(booking.email_sent ? "Booking added. We're emailing the client." : "Booking added", "success");
       onCreated(booking);
     } catch (err) {
       showToast(err instanceof AdminApiError ? err.message : "Couldn't add the booking. Try again.", "error");

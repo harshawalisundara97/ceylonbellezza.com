@@ -176,8 +176,10 @@ def create_booking(slug: str, payload: BookingCreateRequest, request: Request, d
     )
     client_records.attach(db, booking)
     db.add(booking)
+    db.flush()
+    email_sent = booking_emails.booking_requested(db, booking)
     db.commit()
     db.refresh(booking)
     created = BookingCreated(**BookingRead.model_validate(booking).model_dump(), manage_token=token_for(booking.id))
-    created.email_sent = booking_emails.booking_requested(db, booking)
+    created.email_sent = email_sent
     return created

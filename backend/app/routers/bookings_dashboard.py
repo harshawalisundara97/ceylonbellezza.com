@@ -180,12 +180,11 @@ def create_booking(
     db.add(booking)
     db.flush()
     audit.record(db, admin, "booking.created", booking.reference)
+    ahead = booking.scheduled_at > datetime.now(timezone.utc)
+    email_sent = ahead and booking_emails.booking_made_by_salon(db, booking)
     db.commit()
     db.refresh(booking)
-    created = SalonBookingCreated(**_read(db, booking))
-    if booking.scheduled_at > datetime.now(timezone.utc):
-        created.email_sent = booking_emails.booking_made_by_salon(db, booking)
-    return created
+    return SalonBookingCreated(**_read(db, booking), email_sent=email_sent)
 
 
 @router.post("/{booking_id}/move", response_model=SalonBookingCreated)
@@ -223,12 +222,11 @@ def move_booking(
     if staff_id != previous_staff_id:
         changes["stylist"] = [names.get(previous_staff_id, ""), names.get(staff_id, "")]
     audit.record(db, admin, "booking.moved", booking.reference, changes)
+    ahead = booking.scheduled_at > datetime.now(timezone.utc)
+    email_sent = ahead and booking_emails.booking_changed_by_salon(db, booking, previous_start)
     db.commit()
     db.refresh(booking)
-    moved = SalonBookingCreated(**_read(db, booking))
-    if booking.scheduled_at > datetime.now(timezone.utc):
-        moved.email_sent = booking_emails.booking_changed_by_salon(db, booking, previous_start)
-    return moved
+    return SalonBookingCreated(**_read(db, booking), email_sent=email_sent)
 
 
 @router.patch("/{booking_id}", response_model=BookingRead)
@@ -257,8 +255,6 @@ def update_booking_status(
     booking.status = payload.status
     if booking.status != previous:
         audit.record(db, admin, "booking.status", booking.reference, {"status": [previous, booking.status]})
-    db.commit()
-    db.refresh(booking)
 
     # Only a real change is news, and only while the appointment is still ahead.
     if booking.status != previous and booking.scheduled_at > datetime.now(timezone.utc):
@@ -268,4 +264,6 @@ def update_booking_status(
             booking_emails.booking_cancelled_by_salon(db, booking)
     if booking.status == "completed" and previous in ("pending", "confirmed") and _is_recent(booking):
         booking_emails.visit_completed(db, booking)
+    db.commit()
+    db.refresh(booking)
     return booking

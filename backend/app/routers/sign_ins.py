@@ -38,9 +38,11 @@ def _limit_invitations(admin: dict, db: Session) -> None:
     enforce(db, INVITATION, admin["salon_id"], message="Too many invitations. Please wait an hour and try again.")
 
 
-def _invited(account: SalonAdmin, db: Session) -> Invited:
-    salon = db.get(Salon, account.salon_id)
-    return Invited(**SignInRead.model_validate(account).model_dump(), **invitations.deliver(account, salon.name))
+def _save_and_invite(account: SalonAdmin, db: Session) -> Invited:
+    db.flush()
+    invitation = invitations.deliver(db, account, db.get(Salon, account.salon_id).name)
+    db.commit()
+    return Invited(**SignInRead.model_validate(account).model_dump(), **invitation)
 
 
 @router.post("", response_model=Invited, status_code=status.HTTP_201_CREATED)
@@ -62,11 +64,10 @@ def add_sign_in(payload: SignInCreateRequest, admin: dict = Depends(get_salon_ow
     db.add(account)
     audit.record(db, admin, "sign_in.added", email, {"role": ["", payload.role]})
     try:
-        db.commit()
+        return _save_and_invite(account, db)
     except IntegrityError:  # added at the same moment
         db.rollback()
         raise taken
-    return _invited(account, db)
 
 
 def _someone_else(account_id: uuid.UUID, admin: dict, db: Session) -> SalonAdmin:
@@ -105,8 +106,7 @@ def invite_again(account_id: uuid.UUID, admin: dict = Depends(get_salon_owner), 
     account = _someone_else(account_id, admin, db)
     invitations.start_over(account)
     audit.record(db, admin, "sign_in.invited", account.email)
-    db.commit()
-    return _invited(account, db)
+    return _save_and_invite(account, db)
 
 
 @router.delete("/{account_id}", status_code=status.HTTP_204_NO_CONTENT)

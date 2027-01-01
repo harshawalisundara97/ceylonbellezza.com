@@ -1,17 +1,18 @@
 """Emails about bookings.
 
-Call these after the booking is saved. They return whether the client's email
-was accepted and never raise, so a mail problem cannot undo a booking.
+Call these in the same transaction as the change, after a flush and before the
+commit. They return whether the client gets an email.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.booking_link import link_for
-from app.email import send, site_link
+from app.email import site_link
 from app.localtime import SALON_TZ
+from app.messages import LONGEST, queue
 from app.models import Booking, Sale, Salon, SalonAdmin, Service, Staff
 
 
@@ -33,17 +34,21 @@ def _details(db: Session, booking: Booking, salon: Salon) -> dict[str, str]:
     return details
 
 
-def _to_client(db: Session, booking: Booking, kind: str, subject: str, text: str, button: str) -> bool:
+def _to_client(
+    db: Session, booking: Booking, kind: str, subject: str, text: str, button: str, useful_for: timedelta = LONGEST
+) -> bool:
     salon = db.get(Salon, booking.salon_id)
     details = _details(db, booking, salon)
     details["Address"] = f"{salon.address}, {salon.city}"
-    return send(
+    return queue(
+        db,
         kind,
         booking.customer_email,
         subject.format(salon=salon.name),
         [f"Hello {booking.customer_name},", text.format(salon=salon.name)],
         details,
         (button, link_for(booking.id)),
+        useful_for,
     )
 
 
@@ -58,7 +63,7 @@ def _to_salon(db: Session, booking: Booking, kind: str, subject: str, text: str)
         )
     ]
     details = {"Client": booking.customer_name, "Phone": booking.customer_phone, **_details(db, booking, salon)}
-    send(kind, owners, subject, [text], details, ("Open your bookings", site_link("/admin/bookings")))
+    queue(db, kind, owners, subject, [text], details, ("Open your bookings", site_link("/admin/bookings")))
 
 
 def booking_requested(db: Session, booking: Booking) -> bool:
@@ -156,6 +161,7 @@ def visit_tomorrow(db: Session, booking: Booking) -> bool:
         "Tomorrow: your appointment at {salon}",
         "This is a reminder of your appointment at {salon} tomorrow. If you can't come, please cancel or move it so someone else can have the time.",
         "View, move or cancel",
+        useful_for=booking.scheduled_at - datetime.now(timezone.utc),
     )
 
 
@@ -188,7 +194,8 @@ def receipt(db: Session, booking: Booking, sale: Sale) -> bool:
     if sale.refunded:
         details["Refunded"] = money(sale.refunded)
     details["Salon"] = f"{salon.name}, {salon.address}, {salon.city}"
-    return send(
+    return queue(
+        db,
         "receipt-client",
         booking.customer_email,
         f"Your receipt from {salon.name}",

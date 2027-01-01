@@ -5,7 +5,8 @@ import logging
 import httpx
 import pytest
 
-from app import email
+from app import email, messages
+from app.account_emails import send_invitation
 from app.config import settings
 
 
@@ -62,8 +63,10 @@ def test_nothing_is_sent_without_a_key(outbox, monkeypatch, caplog):
     assert "no RESEND_API_KEY" in caplog.text
 
 
-def test_invitation_has_a_link_and_no_password(outbox):
-    email.send_invitation("owner@example.com", "https://example.lk/reset-password#abc", "Salon & Co")
+def test_invitation_has_a_link_and_no_password(outbox, db_session):
+    send_invitation(db_session, "owner@example.com", "https://example.lk/reset-password#abc", "Salon & Co")
+    db_session.commit()
+    messages.send_due()
 
     assert outbox[0]["to"] == "owner@example.com"
     assert "https://example.lk/reset-password#abc" in outbox[0]["text"] and "7 days" in outbox[0]["text"]

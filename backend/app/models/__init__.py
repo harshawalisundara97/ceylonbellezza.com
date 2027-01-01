@@ -5,6 +5,7 @@ from app.models.client import Client, client_favourites
 from app.models.content import ContentBlock
 from app.models.gallery import GalleryItem
 from app.models.lead import SalonLead
+from app.models.message import Message
 from app.models.rate_limit import RateLimit
 from app.models.review import Review
 from app.models.client_record import ClientRecord, ClientRecordKey
@@ -29,6 +30,7 @@ __all__ = [
     "Booking",
     "ContentBlock",
     "SalonLead",
+    "Message",
     "RateLimit",
     "AuditEntry",
     "TimeOff",

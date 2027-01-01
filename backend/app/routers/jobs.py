@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, status
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from app import booking_emails, localtime
+from app import booking_emails, localtime, messages
 from app.config import settings
 from app.database import get_db
 from app.models import Booking, Salon
@@ -40,22 +40,28 @@ def send_reminders(db: Session = Depends(get_db)):
         row.id for row in db.query(Booking.id).join(Salon, Salon.id == Booking.salon_id)
         .filter(due, Salon.status == "active").order_by(Booking.scheduled_at, Booking.id)
     ]
-    sent = failed = left = 0
-    for number, booking_id in enumerate(waiting):
-        if time.monotonic() - started > SECONDS_TO_WORK:
-            left = len(waiting) - number
-            break
-        # Taken before sending, so two runs at once can't both send it, and a visit just cancelled gets none.
+    queued = 0
+    for booking_id in waiting:
+        # Marked and queued together, so two runs at once can't both send it, and a visit just cancelled gets none.
         taken = db.execute(update(Booking).where(Booking.id == booking_id, due).values(reminded_for=Booking.scheduled_at))
-        db.commit()
-        if taken.rowcount == 0:
-            continue
-        if booking_emails.visit_tomorrow(db, db.get(Booking, booking_id, populate_existing=True)):
-            sent += 1
-        else:
-            db.execute(update(Booking).where(Booking.id == booking_id).values(reminded_for=None))  # the next run tries again
+        if taken.rowcount and booking_emails.visit_tomorrow(db, db.get(Booking, booking_id, populate_existing=True)):
             db.commit()
-            failed += 1
-    if failed or left:
-        logger.error("reminders not all sent: sent=%d failed=%d left=%d", sent, failed, left)
-    return {"sent": sent, "failed": failed, "left": left}
+            queued += 1
+        else:
+            db.rollback()
+    return {"queued": queued, **_send(db, SECONDS_TO_WORK - (time.monotonic() - started))}
+
+
+@router.get("/messages")
+def send_messages(db: Session = Depends(get_db)):
+    """Tries again what could not be sent. Call it every few minutes if the hosting plan allows."""
+    messages.forget_old(db)
+    return _send(db, SECONDS_TO_WORK)
+
+
+def _send(db: Session, seconds: float) -> dict:
+    sent = messages.send_due(seconds=seconds)
+    left = messages.waiting(db)
+    if left:
+        logger.warning("messages still waiting: %d", left)
+    return {"sent": sent, "waiting": left}

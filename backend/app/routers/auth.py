@@ -12,7 +12,7 @@ from app import audit, invitations
 from app.auth.dependencies import ACCOUNTS, SESSION_LIMIT, SignedIn, ensure_usable, session_token, signed_in
 from app.auth.security import create_access_token, decode_access_token, verify_password
 from app.database import get_db
-from app.email import send_password_reset
+from app.account_emails import send_password_reset
 from app.models import PlatformAdmin, SalonAdmin
 from app.rate_limit import (
     LOGIN_PER_ACCOUNT,
@@ -179,7 +179,8 @@ def forgot_password(payload: ForgotPasswordRequest, request: Request, db: Sessio
             {"sub": str(admin.id), "sv": admin.session_version, "use": "reset-password", "account": payload.account},
             lifetime=RESET_LINK_LIFETIME,
         )
-        send_password_reset(admin.email, token)
+        send_password_reset(db, admin.email, token)
+        db.commit()
     time.sleep(max(0.0, FORGOT_MIN_SECONDS - (time.monotonic() - started)))
     return {"detail": "If that email has an account, we've sent it a link."}
 

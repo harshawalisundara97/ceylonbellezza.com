@@ -77,5 +77,6 @@ def approve_lead(
     salon, owner = add_salon(db, payload, position, lead.contact_email)
     lead.status = "approved"
     audit.record(db, admin, "partner_request.approved", salon.name, salon_id=salon.id)
-    db.commit()  # the salon, its owner and the answer are saved together or not at all
-    return SalonCreated(**SalonRead.model_validate(salon).model_dump(), **invitations.deliver(owner, salon.name))
+    invitation = invitations.deliver(db, owner, salon.name)
+    db.commit()  # the salon, its owner, the invitation and the answer are saved together or not at all
+    return SalonCreated(**SalonRead.model_validate(salon).model_dump(), **invitation)

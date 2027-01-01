@@ -37,7 +37,7 @@ export default function InvitationModal({ invitation, title, onClose }: Invitati
       {invitation && (
         <div className="space-y-4 text-sm text-ink">
           <p>
-            {invitation.email_sent ? "We emailed a link to " : "The email couldn't be sent. Send this link yourself to "}
+            {invitation.email_sent ? "We're emailing a link to " : "Email isn't set up. Send this link yourself to "}
             <strong>{invitation.email}</strong>. They choose their password with it, and can then sign in.
           </p>
           <Field label={invitation.email_sent ? "If it doesn't arrive, send them this link" : "Link"} htmlFor="invitation-link" hint="It works once, for 7 days. Give it to nobody else: whoever opens it chooses the password.">

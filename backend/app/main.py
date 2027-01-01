@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.admin import register_admin
 from app.config import Settings, settings
+from app.messages import SendMessagesMiddleware
 from app.observability import ObservabilityMiddleware, configure_logging
 from app.routers import (
     audit, auth, bookings_dashboard, chat, client_account, client_booking, clients_dashboard, content, gallery, health, hours, jobs, leads, offers, finance, products, profile, public, reports_dashboard, reports_operator, reviews, sales, salons, search,
@@ -19,6 +20,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     configure_logging()
     app.add_middleware(ObservabilityMiddleware)
+    app.add_middleware(SendMessagesMiddleware)  # outside it, so the time in the log is what the visitor waited
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[settings.frontend_url],

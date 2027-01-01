@@ -95,9 +95,9 @@ def cancel_booking(booking: Booking = Depends(get_booking), db: Session = Depend
             status_code=status.HTTP_409_CONFLICT, detail="This appointment can't be cancelled any more. Please call the salon."
         )
     booking.status = "cancelled"
+    booking_emails.booking_cancelled_by_client(db, booking)
     db.commit()
     db.refresh(booking)
-    booking_emails.booking_cancelled_by_client(db, booking)
     return _read(db, booking)
 
 
@@ -147,9 +147,9 @@ def move_booking(
     booking.scheduled_at = payload.scheduled_at
     booking.ends_at = payload.scheduled_at + schedule.length
     booking.status = "pending"  # the salon agreed to the old time, not this one
+    booking_emails.booking_moved_by_client(db, booking, previous_start)
     db.commit()
     db.refresh(booking)
-    booking_emails.booking_moved_by_client(db, booking, previous_start)
     return _read(db, booking)
 
 

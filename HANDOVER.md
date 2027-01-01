@@ -14,10 +14,10 @@ There is no `PROJECT_MAP.md`: the layout is in [README.md](README.md#project-lay
 | Project | Ceylon Bellezza: a salon booking marketplace for Sri Lanka, with a console for salons and one for the operator |
 | Repository | https://github.com/harshawalisundara97/ceylonbellezza.com |
 | Branch | `main`, the only one allowed |
-| Latest code commit | CBZ-082: find it with `git log --grep CBZ-082`, and check its CI run with `gh run list` |
-| Status | 58 of 187 tasks completed. None of the work since 291965f (API) and 492be56 (site) is live, as last checked on 29 December 2026 |
+| Latest code commit | CBZ-073: find it with `git log --grep CBZ-073`, and check its CI run with `gh run list` |
+| Status | 59 of 187 tasks completed. None of the work since 291965f (API) and 492be56 (site) is live, as last checked on 29 December 2026 |
 | In progress | Nothing. No half-finished code |
-| Next task | **CBZ-073**, message queue with retries (below) |
+| Next task | **CBZ-074**, notice when scheduled work stops (below) |
 
 ## Done in the last session
 
@@ -48,23 +48,28 @@ Not checked: whether Vercel shares the commit with the API. If not, `/health/rea
 number is written. New: `backend/app/booking_limits.py`, migration `a1c4e7b20019`, `backend/tests/test_false_bookings.py`. Someone who uses
 a new number and email each time is only held back by the 20 an hour for each network address. CBZ-067 (SMS) would allow checking numbers.
 
-Tests run on 1 January 2027: 808 backend tests, 17 site tests and 18 browser tests passed; lint had 0 errors and 40 warnings; the build passed.
+**CBZ-073**, message queue with retries: emails are saved in the same commit as the change, sent after the answer and tried again.
+Use `app.messages.queue` before the commit. New: `backend/app/messages.py`, `backend/app/account_emails.py`, `backend/app/models/message.py`,
+migration `a1c4e7b20020`, `backend/tests/test_messages.py`. Not checked: a real delivery, and whether Vercel lets the work after the answer finish
+(see [docs/RELEASE.md](docs/RELEASE.md)).
+
+Tests run on 1 January 2027: 823 backend tests, 17 site tests and 18 browser tests passed; lint had 0 errors and 40 warnings; the build passed.
 Not checked: scanning the picture with a real phone. The codes match the examples of the standard (RFC 6238).
 
-## Next task: CBZ-073, message queue with retries
+## Next task: CBZ-074, notice when scheduled work stops
 
 The requirement is its row in the backlog. Nothing has been built. How it works today:
 
 | Where | What |
 |---|---|
-| `backend/app/email.py` | `send` calls Resend once, during the request, for at most 5 seconds, and returns whether it worked |
-| `backend/app/booking_emails.py`, `backend/app/invitations.py`, `backend/app/routers/auth.py` | The callers. Several answer with `email_sent`, which pages show, so decide what they say when sending happens later |
-| `backend/vercel.json`, `backend/app/models/booking.py` | Reminders already run on a schedule (`CRON_SECRET`) and use `reminded_for` so each is sent once |
+| `backend/app/routers/jobs.py` | `/jobs/reminders` (twice a day, `backend/vercel.json`) and `/jobs/messages` (only if something calls it). Neither records that it ran |
+| `backend/app/messages.py` | Emails given up have the status `failed`; only the log says so |
+| `backend/app/observability.py` | `_alert` emails `ALERT_EMAIL`, without the database |
+| `frontend/app/platform/` | The operator's pages, where the last runs should show |
 
-Keep in mind: the API runs as short-lived servers, so nothing can keep running after an answer; invitation and reset links are
-secrets, so stored content must be deleted after sending and never logged.
+Keep in mind: a schedule that has stopped cannot report itself, so the check must run somewhere else, such as with ordinary requests.
 
-After it: CBZ-074, CBZ-072, CBZ-081 (step 1 in the plan). CBZ-011 waits for the owner (CBZ-031).
+After it: CBZ-072, CBZ-081 (step 1 in the plan), then step 2. CBZ-011 waits for the owner (CBZ-031).
 
 ## Blocked
 

@@ -1,6 +1,7 @@
-"""Sends email through Resend. Everything the site sends goes through `send`."""
+"""Writes emails and hands them to Resend. To send one, use `app.messages.queue`."""
 
 import logging
+import uuid
 from html import escape
 
 import httpx
@@ -10,7 +11,7 @@ from app.config import settings
 logger = logging.getLogger(__name__)
 
 RESEND_URL = "https://api.resend.com/emails"
-TIMEOUT_SECONDS = 5  # someone is waiting for the page while this runs
+TIMEOUT_SECONDS = 10
 
 
 def site_link(path: str) -> str:
@@ -50,35 +51,38 @@ def _text(paragraphs: list[str], details: dict[str, str], button: tuple[str, str
     return "\n\n".join([*blocks, "Ceylon Bellezza"])
 
 
-def send(
-    kind: str,
+def render(
     to: str | list[str],
     subject: str,
     paragraphs: list[str],
     details: dict[str, str] | None = None,
     button: tuple[str, str] | None = None,
-) -> bool:
-    """Send one email. Returns whether it was accepted, and never raises.
+) -> dict:
+    """What the email service is sent. The same email must stay the same when it is tried again, the sender included."""
+    details = details or {}
+    return {
+        "from": settings.email_from,
+        "to": to,
+        "subject": " ".join(subject.split()),
+        "html": _html(paragraphs, details, button),
+        "text": _text(paragraphs, details, button),
+    }
+
+
+def deliver(kind: str, content: dict, key: str) -> bool:
+    """One attempt. Returns whether it was accepted, and never raises.
 
     `kind` names the email in the logs. Addresses, names and content are never logged.
+    The service sends only once for the same `key` in 24 hours.
     """
-    if not to:
-        return False
     if not settings.resend_api_key:
         logger.warning("email not sent: kind=%s reason=no RESEND_API_KEY", kind)
         return False
-    details = details or {}
     try:
         response = httpx.post(
             RESEND_URL,
-            headers={"Authorization": f"Bearer {settings.resend_api_key}"},
-            json={
-                "from": settings.email_from,
-                "to": to,
-                "subject": " ".join(subject.split()),
-                "html": _html(paragraphs, details, button),
-                "text": _text(paragraphs, details, button),
-            },
+            headers={"Authorization": f"Bearer {settings.resend_api_key}", "Idempotency-Key": key},
+            json=content,
             timeout=TIMEOUT_SECONDS,
         )
     except Exception as exc:  # an email problem must never break what the person was doing
@@ -91,41 +95,13 @@ def send(
     return True
 
 
-def send_invitation(to_email: str, link: str, salon_name: str) -> bool:
-    return send(
-        "invitation",
-        to_email,
-        f"Your sign-in for {salon_name} on Ceylon Bellezza",
-        [
-            f"You can now sign in to the console of {salon_name} on Ceylon Bellezza. First choose your password. The link works once, for 7 days.",
-            "If it has run out, ask whoever invited you for a new one. If you weren't expecting this, you can ignore it.",
-        ],
-        {"Email": to_email},
-        ("Choose your password", link),
-    )
-
-
-def send_password_reset(to_email: str, token: str) -> bool:
-    return send(
-        "password-reset",
-        to_email,
-        "Reset your Ceylon Bellezza password",
-        [
-            "Someone asked to reset the password for this account. The link works once, for one hour.",
-            "If it wasn't you, you can ignore this email. Your password stays the same.",
-        ],
-        button=("Choose a new password", site_link(f"/reset-password#{token}")),
-    )
-
-
-def send_client_sign_in(to_email: str, token: str) -> bool:
-    return send(
-        "client-sign-in",
-        to_email,
-        "Your Ceylon Bellezza sign-in link",
-        [
-            "Use this link to see your bookings and favourite salons. It works once, for 30 minutes.",
-            "If you didn't ask for it, you can ignore this email.",
-        ],
-        button=("Sign in", site_link(f"/account#{token}")),
-    )
+def send(
+    kind: str,
+    to: str | list[str],
+    subject: str,
+    paragraphs: list[str],
+    details: dict[str, str] | None = None,
+    button: tuple[str, str] | None = None,
+) -> bool:
+    """At once and only once, for alerts: they must not depend on the database. Everything else uses `app.messages.queue`."""
+    return bool(to) and deliver(kind, render(to, subject, paragraphs, details, button), key=str(uuid.uuid4()))

@@ -18,8 +18,9 @@ router = APIRouter(prefix="/admin/salons", tags=["salons"], dependencies=[Depend
 def create_salon(payload: SalonCreateRequest, admin: dict = Depends(get_current_platform_admin), db: Session = Depends(get_db)):
     salon, owner = add_salon(db, payload, find_position(payload), payload.admin_email)
     audit.record(db, admin, "salon.created", salon.name, salon_id=salon.id)
+    invitation = invitations.deliver(db, owner, salon.name)
     db.commit()
-    return SalonCreated(**SalonRead.model_validate(salon).model_dump(), **invitations.deliver(owner, salon.name))
+    return SalonCreated(**SalonRead.model_validate(salon).model_dump(), **invitation)
 
 
 @router.post("/{salon_id}/invitation", response_model=Invited)
@@ -36,8 +37,9 @@ def invite_owner_again(salon_id: uuid.UUID, admin: dict = Depends(get_current_pl
         )
     invitations.start_over(owner)
     audit.record(db, admin, "sign_in.invited", owner.email, salon_id=salon.id)
+    invitation = invitations.deliver(db, owner, salon.name)
     db.commit()
-    return Invited(**SignInRead.model_validate(owner).model_dump(), **invitations.deliver(owner, salon.name))
+    return Invited(**SignInRead.model_validate(owner).model_dump(), **invitation)
 
 
 @router.get("", response_model=list[SalonRead])

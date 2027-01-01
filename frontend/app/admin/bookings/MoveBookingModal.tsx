@@ -39,7 +39,7 @@ export default function MoveBookingModal({ booking, onClose, onMoved }: MoveBook
     setSaving(true);
     try {
       const moved = await moveSalonBooking(booking.id, time, staffId);
-      showToast(moved.email_sent ? "Booking moved. We've emailed the client." : "Booking moved. Please tell the client: no email was sent.", "success");
+      showToast(moved.email_sent ? "Booking moved. We're emailing the client." : "Booking moved. Please tell the client: no email was sent.", "success");
       onMoved(moved);
     } catch (err) {
       showToast(err instanceof AdminApiError ? err.message : "Couldn't move the booking. Try again.", "error");

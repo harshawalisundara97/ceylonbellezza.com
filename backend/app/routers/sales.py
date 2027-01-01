@@ -236,4 +236,6 @@ def email_receipt(sale_id: uuid.UUID, admin: dict = Depends(get_current_salon_ad
     booking = db.get(Booking, sale.booking_id) if sale.booking_id else None
     if booking is None or not booking.customer_email:
         raise _conflict("This client has no email address.")
-    return ReceiptSent(email_sent=booking_emails.receipt(db, booking, sale))
+    email_sent = booking_emails.receipt(db, booking, sale)
+    db.commit()
+    return ReceiptSent(email_sent=email_sent)

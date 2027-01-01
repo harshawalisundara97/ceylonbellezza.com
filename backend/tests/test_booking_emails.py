@@ -95,6 +95,6 @@ def test_mail_failure_keeps_the_booking(world, db_session, monkeypatch):
     monkeypatch.setattr("app.email.httpx.post", fail)
     response = world.book()
 
-    assert response.status_code == 201 and response.json()["email_sent"] is False
+    assert response.status_code == 201 and response.json()["email_sent"] is True  # it is tried again
     assert db_session.query(Booking).count() == 1
     assert world.set_status(response.json()["id"], "confirmed").json()["status"] == "confirmed"

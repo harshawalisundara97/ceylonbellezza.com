@@ -38,7 +38,11 @@ cd backend && PYTHONPATH=. .venv/bin/python scripts/check_release.py https://API
 - Set in the API project: `EMAIL_FROM` and `ALERT_EMAIL` (both optional), and check `FRONTEND_URL` is the live site's
   address, because links in emails and browser access depend on it.
 - For reminders, set `CRON_SECRET` in the API project (a random text of at least 16 characters). `backend/vercel.json` asks for them at
-  09:00 and 11:00 Sri Lankan time; the second run retries what failed. Without the secret none are sent.
+  09:00 and 11:00 Sri Lankan time; each run also retries emails that failed. Without the secret none are sent.
+- Emails go out right after the answer. Not yet checked on Vercel: that a server there keeps running that long. After the release ask for
+  a password reset for your own account: if the email only comes after the next scheduled run, it does not.
+- A failed email is retried when another one is sent, and by the schedule. For faster retries, have something call `/jobs/messages` every
+  few minutes with `Authorization: Bearer` and the `CRON_SECRET`. It is not in `vercel.json`, because that needs a plan that allows it.
 - Set in the site project, once there is an own domain: `SITE_URL` (for example `https://example.lk`). Without it the
   sitemap and shared links use the project's Vercel address.
 - Leave `ENABLE_SQLADMIN`, `SQLADMIN_ALLOW_EDITS` and `ENABLE_API_DOCS` unset.
@@ -77,7 +81,7 @@ Use this when data was lost or damaged. Everything saved after the backup is los
 ## If a secret leaks
 
 - Database password: change it at the provider, update `DATABASE_URL`, deploy the API.
-- `JWT_SECRET_KEY`: replace it and deploy. Everyone is signed out, and private booking links and unused invitations stop working.
+- `JWT_SECRET_KEY`: replace it and deploy. Everyone is signed out, and private booking links, unused invitations and emails still waiting stop working.
   Put the old value in `TWO_STEP_PREVIOUS_SECRET` in the same step, or operators' authenticator codes stop working. Each operator's key
   moves to the new secret at their next sign-in with the app. When all have signed in that way, remove the setting and deploy again. Anyone who did not
   needs a recovery code or the [reset command](../README.md#two-step-sign-in-for-operators). Whoever has both the old secret and a copy

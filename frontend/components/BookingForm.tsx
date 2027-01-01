@@ -157,7 +157,7 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
                   salon: salon.name,
                   reference: <strong className="whitespace-nowrap font-mono text-ink">{confirmed.reference}</strong>,
                 })}{" "}
-                {confirmed.email_sent ? t("We've emailed you a copy.") : t("Please save the link below: it is the only way back to this booking.")}
+                {confirmed.email_sent ? t("We're emailing you a copy. If it doesn't arrive, keep the link below: it is the way back to this booking.") : t("Please save the link below: it is the only way back to this booking.")}
               </p>
             </div>
           </div>

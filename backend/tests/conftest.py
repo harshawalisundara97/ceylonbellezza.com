@@ -23,6 +23,12 @@ TestSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_eng
 
 
 @pytest.fixture(autouse=True)
+def only_the_test_database(monkeypatch):
+    """The queue opens its own connection. Kept apart from `outbox`, which some tests replace."""
+    monkeypatch.setattr("app.messages.SessionLocal", TestSessionLocal)
+
+
+@pytest.fixture(autouse=True)
 def outbox(monkeypatch):
     """Collects emails instead of sending them, even if the developer's .env has a real key."""
     sent = []

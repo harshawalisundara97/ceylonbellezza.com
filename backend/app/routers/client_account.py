@@ -14,7 +14,7 @@ from app.auth.dependencies import oauth2_scheme
 from app.auth.security import create_access_token, decode_access_token
 from app.booking_link import token_for
 from app.database import get_db
-from app.email import send_client_sign_in
+from app.account_emails import send_client_sign_in
 from app.models import Booking, Client, ClientPackage, ClientRecordKey, Salon, Service, client_favourites
 from app.rate_limit import CLIENT_LINK_PER_ADDRESS, CLIENT_LINK_PER_EMAIL, client_address, enforce
 from app.routers.public import salon_summaries
@@ -50,10 +50,11 @@ def send_sign_in_link(payload: SignInLinkRequest, request: Request, db: Session 
     enforce(db, CLIENT_LINK_PER_EMAIL, email, message=message)
     used = db.query(Client.sign_ins).filter(Client.email == email).scalar() or 0
     token = create_access_token({"sub": email, "n": used, "use": LINK_USE}, lifetime=LINK_LIFETIME)
-    if not send_client_sign_in(email, token):
+    if not send_client_sign_in(db, email, token):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="We couldn't send the email. Please try again later."
         )
+    db.commit()
     return {"detail": "We've sent you a link."}
 
 

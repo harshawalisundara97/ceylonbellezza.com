@@ -165,13 +165,15 @@ def test_other_salons_are_out_of_reach(client, owner, amal, db_session):
 
 
 def test_booking_emails_reach_the_right_people(owner, db_session, salon, amal, outbox, bookings):
-    from app import booking_emails
+    from app import booking_emails, messages
 
     other = db_session.query(Staff).filter_by(name="Nadeesha").one()
     for email, role, staff_id in (("m@example.com", "manager", None), ("a@example.com", "stylist", amal.id), ("n@example.com", "stylist", other.id)):
         _add(owner, email, role, **({"staff_id": str(staff_id)} if staff_id else {}))
     outbox.clear()  # the invitations
     booking_emails.booking_requested(db_session, db_session.get(Booking, bookings["mine"]))
+    db_session.commit()
+    messages.send_due()
 
     sent = str(outbox)
     assert "m@example.com" in sent and "a@example.com" in sent and "n@example.com" not in sent
