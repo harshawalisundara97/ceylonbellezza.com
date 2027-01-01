@@ -14,10 +14,10 @@ There is no `PROJECT_MAP.md`: the layout is in [README.md](README.md#project-lay
 | Project | Ceylon Bellezza: a salon booking marketplace for Sri Lanka, with a console for salons and one for the operator |
 | Repository | https://github.com/harshawalisundara97/ceylonbellezza.com |
 | Branch | `main`, the only one allowed |
-| Latest code commit | CBZ-126: find it with `git log --grep CBZ-126`, and check its CI run with `gh run list` |
+| Latest code commit | CBZ-128: find it with `git log --grep CBZ-128`, and check its CI run with `gh run list` |
 | Status | 70 of 187 tasks completed. None of the work since 291965f (API) and 492be56 (site) is live, as last checked on 29 December 2026 |
-| In progress | Nothing. No half-finished code |
-| Next task | **CBZ-128**, open and close the cash drawer (below) |
+| In progress | **CBZ-128**: built, but the browser tests have not finished (below) |
+| Next task | Finish **CBZ-128**, then CBZ-127 |
 
 ## Done in the last session
 
@@ -104,13 +104,22 @@ print. Openings are counted by day and source, and nothing about the visitor is 
 - New: `backend/tests/test_walk_in_sales.py`. Changed most: `backend/app/commission.py`, `backend/app/reports.py`, `backend/app/routers/sales.py`,
   `frontend/components/admin/TakePaymentModal.tsx`.
 
-Tests run on 1 January 2027: 976 backend tests, 17 site tests and 22 browser tests passed; lint had 0 errors and 43 warnings; the build passed.
+Tests run on 1 January 2027 for CBZ-126: 976 backend tests, 17 site tests and 22 browser tests passed; lint had 0 errors and 43 warnings; the build passed.
 Not checked: scanning the picture with a real phone. The codes match the examples of the standard (RFC 6238).
 
-## Next task: CBZ-128, open and close the cash drawer
+## Next task: finish CBZ-128, open and close the cash drawer
 
-The requirement is its row in the backlog. Nothing has been built. The order after it is in
-IMPLEMENTATION_PLAN.md. Payments and receipts are in `backend/app/receipts.py` and `backend/app/routers/sales.py`; read those first.
+Built: a "Cash drawer" page to open the drawer, put money in or take it out, and count and close it. Each cash payment or refund names the drawer that was
+open (`payments.drawer_id`), and the expected amount is stored at closing, so a closed day never changes. Cash taken while it is closed is shown apart.
+Files: `backend/app/cash.py`, `backend/app/routers/cash.py`, `backend/app/models/cash.py`, migration `a1c4e7b20027`,
+`backend/tests/test_cash_drawer.py`, `frontend/app/admin/cash/`, and two steps in `frontend/e2e/booking.spec.mjs`.
+
+- Passed on 1 January 2027: 17 site tests, types, lint (0 errors, 44 warnings), the build, and 993 of 994 backend tests.
+- The one that failed is the speed test with ten thousand bookings (2.7 s, limit 1 s) on a very busy computer. Timed again alone three times it was
+  within the limit, and no slower than before CBZ-126.
+- **Not finished:** the browser tests. Check the CI run of the commit, which runs them, look at the page, then mark the task Completed.
+
+After it comes CBZ-127; the order is in IMPLEMENTATION_PLAN.md.
 
 ## Blocked
 

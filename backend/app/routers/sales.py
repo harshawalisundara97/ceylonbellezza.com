@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app import audit, booking_emails, commission, offers, receipts
+from app import audit, booking_emails, cash, commission, offers, receipts
 from app.auth.dependencies import get_current_salon_admin
 from app.booking_choice import check_choice
 from app.booking_rules import lock_salon
@@ -226,12 +226,12 @@ def refund_sale(
     sale.cancelled = payload.amount == left
     before = sale.refunded
     back = commission.taken_back(sale, payload.amount)
-    sale.payments.append(
-        Payment(
-            salon_id=sale.salon_id, kind="refund", method=payload.method, amount=payload.amount, reason=payload.reason,
-            commission=sum((part.amount for part in back), Decimal(0)), commissions=back,
-        )
+    given_back = Payment(
+        salon_id=sale.salon_id, kind="refund", method=payload.method, amount=payload.amount, reason=payload.reason,
+        commission=sum((part.amount for part in back), Decimal(0)), commissions=back,
     )
+    cash.put_in_drawer(db, sale.salon_id, [given_back])
+    sale.payments.append(given_back)
     audit.record(
         db, admin, "sale.refunded", f"Receipt {sale.number}", {"refunded": [f"{before:.2f}", f"{before + payload.amount:.2f}"]}
     )

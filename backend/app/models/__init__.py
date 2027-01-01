@@ -1,6 +1,7 @@
 from app.models.admin import PlatformAdmin, SalonAdmin
 from app.models.audit import AuditEntry
 from app.models.booking import Booking
+from app.models.cash import CashDrawer, CashMove
 from app.models.client import Client, client_favourites
 from app.models.content import ContentBlock
 from app.models.gallery import GalleryItem
@@ -31,6 +32,8 @@ __all__ = [
     "GalleryItem",
     "LinkOpens",
     "RefundCommission",
+    "CashDrawer",
+    "CashMove",
     "Booking",
     "ContentBlock",
     "SalonLead",

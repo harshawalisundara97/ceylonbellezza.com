@@ -182,6 +182,14 @@ test("an owner opens the salon, a client books, the owner confirms and the clien
     await expect(owner.getByRole("dialog")).toContainText(CLIENT);
   });
 
+  await test.step("the owner opens the cash drawer", async () => {
+    await owner.goto("/admin/cash");
+    await owner.getByRole("button", { name: "Open the drawer" }).click();
+    await owner.getByLabel("Cash in it now (Rs.)").fill("1000");
+    await owner.getByRole("button", { name: "Open", exact: true }).click();
+    await expect(owner.getByRole("region", { name: "Open now" })).toContainText("Rs. 1,000");
+  });
+
   await test.step("someone without a booking pays for two services with two stylists", async () => {
     await owner.goto("/admin/sales");
     await owner.getByRole("button", { name: "New sale" }).click();
@@ -201,6 +209,25 @@ test("an owner opens the salon, a client books, the owner confirms and the clien
 
     await owner.goto("/admin/reports");
     await expect(owner.getByText(/, 1 without a booking/)).toBeVisible();
+  });
+
+  await test.step("the drawer is counted and closed", async () => {
+    await owner.goto("/admin/cash");
+    await owner.getByRole("button", { name: "Take money out" }).click();
+    await owner.getByLabel("Amount (Rs.)").fill("200");
+    await owner.getByLabel("What for").fill("Milk");
+    await owner.getByRole("button", { name: "Save" }).click();
+    // 1,000 to start with and 22,000 from the walk-in, less the milk
+    await expect(owner.getByRole("region", { name: "Open now" })).toContainText("Rs. 22,800");
+    if (process.env.SHOTS) await owner.screenshot({ path: `${process.env.SHOTS}/cash.png`, animations: "disabled" });
+    await owner.getByRole("button", { name: "Count and close" }).click();
+    await owner.getByLabel("Cash you counted (Rs.)").fill("22700");
+    await expect(owner.getByText("Rs. 100 too little")).toBeVisible();
+    await owner.getByLabel("Why it differs").fill("Wrong change");
+    if (process.env.SHOTS) await owner.screenshot({ path: `${process.env.SHOTS}/cash-close.png`, animations: "disabled" });
+    await owner.getByRole("button", { name: "Close the drawer" }).click();
+    await expect(owner.getByText("Rs. 100 too little: Wrong change")).toBeVisible();
+    await expect(owner.getByRole("button", { name: "Open the drawer" })).toBeVisible();
   });
 
   await test.step("with automatic confirmation a client is booked at once", async () => {

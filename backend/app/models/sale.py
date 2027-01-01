@@ -99,6 +99,10 @@ class Payment(Base):
     method: Mapped[str] = mapped_column(String(20))
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     reason: Mapped[str] = mapped_column(String(200), default="")
+    # The drawer that cash went into or came out of. Empty when none was open.
+    drawer_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("cash_drawers.id", ondelete="SET NULL", name="fk_payments_drawer_id"), index=True
+    )
     # For a refund: the commission taken back with it, from everyone together.
     commission: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
