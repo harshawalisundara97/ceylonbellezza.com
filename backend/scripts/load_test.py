@@ -76,6 +76,7 @@ FILL = [
 
 
 def fill(db) -> None:
+    db.execute(text("SET LOCAL statement_timeout = 0"))  # a million rows take longer than a visitor may wait
     last = localtime.day_start(localtime.today() + timedelta(days=14)) + timedelta(hours=9)
     for statement in FILL:
         values = {"salons": SALONS, "busy": BUSY, "last": last}

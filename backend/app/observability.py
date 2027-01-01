@@ -13,6 +13,7 @@ import uuid
 from contextvars import ContextVar
 from pathlib import Path
 
+from sqlalchemy.exc import OperationalError, TimeoutError as PoolTimeout
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import MutableHeaders
 from starlette.responses import JSONResponse
@@ -124,9 +125,11 @@ class ObservabilityMiddleware:
             if answered:
                 raise  # too late for a proper answer
             await run_in_threadpool(_alert, route(), details)
-            answer = JSONResponse(
-                {"detail": "Something went wrong on our side. Please try again.", "request_id": this_request}, status_code=500
-            )
+            if isinstance(error, (OperationalError, PoolTimeout)):  # the database is away, slow or busy
+                code, detail, more = 503, "We're very busy right now. Please try again in a moment.", {"Retry-After": "5"}
+            else:
+                code, detail, more = 500, "Something went wrong on our side. Please try again.", {}
+            answer = JSONResponse({"detail": detail, "request_id": this_request}, status_code=code, headers=more)
             await answer(scope, receive, send_with_headers)
         finally:
             took = round((time.perf_counter() - started) * 1000)

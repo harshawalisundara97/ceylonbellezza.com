@@ -14,10 +14,10 @@ There is no `PROJECT_MAP.md`: the layout is in [README.md](README.md#project-lay
 | Project | Ceylon Bellezza: a salon booking marketplace for Sri Lanka, with a console for salons and one for the operator |
 | Repository | https://github.com/harshawalisundara97/ceylonbellezza.com |
 | Branch | `main`, the only one allowed |
-| Latest code commit | CBZ-074: find it with `git log --grep CBZ-074`, and check its CI run with `gh run list` |
-| Status | 60 of 187 tasks completed. None of the work since 291965f (API) and 492be56 (site) is live, as last checked on 29 December 2026 |
+| Latest code commit | CBZ-072: find it with `git log --grep CBZ-072`, and check its CI run with `gh run list` |
+| Status | 61 of 187 tasks completed. None of the work since 291965f (API) and 492be56 (site) is live, as last checked on 29 December 2026 |
 | In progress | Nothing. No half-finished code |
-| Next task | **CBZ-072**, database connections on short-lived servers (below) |
+| Next task | **CBZ-081**, limit what the chat assistant reads and costs (below) |
 
 ## Done in the last session
 
@@ -57,22 +57,19 @@ migration `a1c4e7b20020`, `backend/tests/test_messages.py`. Not checked: a real 
 emails waiting or given up. New: `backend/app/job_watch.py`, `backend/app/models/job_run.py`, `backend/app/routers/system.py`, migration
 `a1c4e7b20021`, `backend/tests/test_job_watch.py`, `frontend/app/platform/system/page.tsx`.
 
-Tests run on 1 January 2027: 835 backend tests, 17 site tests and 19 browser tests passed; lint had 0 errors and 41 warnings; the build passed.
+**CBZ-072**, database connections: dropped ones are replaced, each server keeps at most 5, and slow queries and lock waits end with a 503.
+Changed: `backend/app/database.py`, `backend/app/observability.py`. New: `backend/tests/test_database_limits.py`. Not checked against the live database.
+
+Tests run on 1 January 2027: 842 backend tests, 17 site tests and 19 browser tests passed; lint had 0 errors and 41 warnings; the build passed.
 Not checked: scanning the picture with a real phone. The codes match the examples of the standard (RFC 6238).
 
-## Next task: CBZ-072, database connections on short-lived servers
+## Next task: CBZ-081, limit what the chat assistant reads and costs
 
-The requirement is its row in the backlog. Nothing has been built. How it works today:
+The requirement is its row in the backlog. Nothing has been built. Start at `backend/app/routers/chat.py`: every message sends all salons and
+services to the model, and the only limit is 10 messages a minute for each network address (`CHAT` in `backend/app/rate_limit.py`).
+Look up the current Claude API documentation before changing the call.
 
-| Where | What |
-|---|---|
-| `backend/app/database.py` | `create_engine(settings.database_url)` with default settings: up to 15 connections per server, no check for dropped ones, no time limits |
-| `backend/app/observability.py` | Any database error becomes a plain 500; a time limit should give a clear 503 |
-| `backend/app/messages.py`, `backend/app/job_watch.py`, `backend/app/admin.py` | Open their own sessions beside the request's |
-
-Keep in mind: migrations and the load test must not be cut off by the limits, and the live provider and its connection limit are not known here.
-
-After it: CBZ-081 (step 1 in the plan), then step 2. CBZ-011 waits for the owner (CBZ-031).
+After it, step 2 of the plan: CBZ-098, CBZ-097, CBZ-084, CBZ-085, CBZ-086, CBZ-100, CBZ-101. CBZ-011 waits for the owner (CBZ-031).
 
 ## Blocked
 
