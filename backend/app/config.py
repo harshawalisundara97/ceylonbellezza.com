@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     # Vercel sends it with its scheduled requests. Empty turns the reminders off.
     cron_secret: str = ""
     anthropic_api_key: str = ""
+    # For the whole site, because every answer of the chat assistant costs money.
+    chat_messages_per_day: int = 500
     frontend_url: str = "http://localhost:3000"
     # Raw database panel at /admin and the public API docs. Off unless asked for.
     enable_sqladmin: bool = False

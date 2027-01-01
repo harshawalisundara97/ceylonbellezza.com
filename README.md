@@ -55,7 +55,8 @@ Resend account's own address, so set one on a verified domain for real use),
 `ALERT_EMAIL` (where to report server errors, at most hourly for each kind, and
 scheduled work that stopped),
 `CRON_SECRET` (lets the schedule send reminders the day before a visit),
-`ANTHROPIC_API_KEY` (chat assistant).
+`ANTHROPIC_API_KEY` (chat assistant), `CHAT_MESSAGES_PER_DAY` (how many answers it
+gives a day for the whole site, 500 by default, because each one costs money).
 
 ### API docs and the raw database panel
 

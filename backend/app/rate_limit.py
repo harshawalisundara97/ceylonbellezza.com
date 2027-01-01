@@ -41,6 +41,7 @@ BOOKING = Limit("booking", 20, timedelta(hours=1))
 PARTNER_FORM = Limit("partner-form", 10, timedelta(hours=1))
 SEARCH_BY_DAY = Limit("search-by-day", 120, timedelta(minutes=10))  # looks through many calendars
 CHAT = Limit("chat", 10, timedelta(minutes=1))
+CHAT_PER_ADDRESS = Limit("chat-address", 100, timedelta(days=1))  # so one visitor can't use up the site's day
 
 
 def client_address(request: Request) -> str:
