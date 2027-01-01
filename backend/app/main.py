@@ -8,7 +8,7 @@ from app.messages import SendMessagesMiddleware
 from app.observability import ObservabilityMiddleware, configure_logging
 from app.routers import (
     audit, auth, bookings_dashboard, chat, client_account, client_booking, clients_dashboard, content, gallery, health, hours, jobs, leads, offers, finance, products, profile, public, reports_dashboard, reports_operator, reviews, sales, salons, search,
-    services, sign_ins, staff, system, time_off, two_step,
+    services, setup, sign_ins, staff, system, time_off, two_step,
 )
 
 
@@ -37,6 +37,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(salons.router)
     app.include_router(audit.router)
     app.include_router(system.router)
+    app.include_router(setup.router)
     app.include_router(profile.router)
     app.include_router(time_off.router)
     app.include_router(sign_ins.router)

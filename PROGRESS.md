@@ -8,12 +8,12 @@ New session or account: [HANDOVER.md](HANDOVER.md).
 | Status | In development. The live site is a demo, not ready for real clients |
 | Phase | Phases 1 to 10: everything that can be built without the owner is built. Phase 11 has started; 12 to 23 are planned |
 | Current task | None in progress |
-| Last completed task | CBZ-081: Limit what the chat assistant reads and costs |
-| Completed | 62 of 187 (54 of the first 69; CBZ-070 to CBZ-187 were added on 30 December 2026) |
-| Remaining | 125: 23 blocked, 20 waiting for a blocked task, 82 that can be built without the owner |
-| Latest tests | 856 backend tests, 17 site tests, 19 browser tests, lint and build passed on 1 January 2027. The first 17 database updates are rehearsed on a copy (see RELEASE.md); the 18th to 21st (CBZ-078, CBZ-082, CBZ-073, CBZ-074) only in the tests |
+| Last completed task | CBZ-098: Setup checklist |
+| Completed | 63 of 187 (54 of the first 69; CBZ-070 to CBZ-187 were added on 30 December 2026) |
+| Remaining | 124: 23 blocked, 20 waiting for a blocked task, 81 that can be built without the owner |
+| Latest tests | 871 backend tests, 17 site tests, 20 browser tests, lint and build passed on 1 January 2027. The first 17 database updates are rehearsed on a copy (see RELEASE.md); the 18th to 21st (CBZ-078, CBZ-082, CBZ-073, CBZ-074) only in the tests |
 | Latest commit | `git log -1` |
-| Next task | CBZ-070, the first release: needs the owner. After it: CBZ-032 and CBZ-031 with the owner, and **CBZ-098** (setup checklist for new salons) is the next to build |
+| Next task | CBZ-070, the first release: needs the owner. After it: CBZ-032 and CBZ-031 with the owner, and **CBZ-097** (tell the operator about a new partner request) is the next to build |
 
 ## How to resume
 
@@ -105,6 +105,7 @@ All statuses agree with the repository: 54 completed, 13 blocked, 2 pending.
   It looks for the words as typed, so a question in Sinhala or Tamil rarely finds a salon and gets a general selection.
   Limits: 10 messages a minute and 100 a day for each address, 500 a day for the site (`CHAT_MESSAGES_PER_DAY`).
 - Give the database connection back (`db.rollback()` or a commit) before waiting for another service: each server has only 5.
+- The setup checklist (`app/setup.py`) asks `Schedule` whether a service fits an ordinary week. Nothing about it is stored.
 - Attempt limits are stored in the database, so all servers share them.
 - Every request checks the account and its `session_version`, so sessions can be ended at once.
 - Changes by owners and operators go through `backend/app/audit.py` in the same commit as the change.

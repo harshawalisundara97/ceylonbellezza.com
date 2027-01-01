@@ -9,15 +9,21 @@ test("an owner opens the salon, a client books, the owner confirms and the clien
   test.slow(); // one long journey
   const owner = await (await browser.newContext()).newPage();
 
-  await test.step("the owner signs in and sets opening hours", async () => {
+  await test.step("the owner signs in, sees what is missing and sets opening hours", async () => {
     await signIn(owner, OWNER);
-    await owner.goto("/admin/staff");
-    await owner.getByText("Hours", { exact: true }).click();
+    await owner.goto("/admin");
+    const checklist = owner.getByRole("region", { name: "Get ready for online booking" });
+    await expect(checklist.getByRole("listitem").filter({ hasText: "Add your services" })).toContainText("Done");
+    if (process.env.SHOTS) await owner.screenshot({ path: `${process.env.SHOTS}/setup.png` });
+    await checklist.getByRole("link", { name: "Set hours" }).click();
     const days = owner.getByRole("checkbox");
     await expect(days).toHaveCount(7);
     for (const day of await days.all()) await day.check({ force: true }); // drawn as a switch on top
     await owner.getByRole("button", { name: "Save opening hours" }).click();
     await expect(owner.getByText("Opening hours saved")).toBeVisible();
+    await owner.goto("/admin");
+    await expect(owner.getByText("Appointments today")).toBeVisible();
+    await expect(checklist).toHaveCount(0);
   });
 
   await test.step("the client books a time", async () => {

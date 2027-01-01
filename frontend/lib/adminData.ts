@@ -102,6 +102,15 @@ export interface SalonProfile {
   your_staff_id: string | null;
 }
 
+export type SetupStepName = "profile" | "services" | "hours" | "team";
+
+export interface SalonSetup {
+  online_booking: boolean;
+  /** Clients can book at least one service. */
+  ready: boolean;
+  steps: { name: SetupStepName; done: boolean; optional: boolean; services: string[] }[];
+}
+
 export interface SavedBooking extends DashboardBooking {
   email_sent: boolean;
 }

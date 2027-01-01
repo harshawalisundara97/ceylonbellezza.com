@@ -17,3 +17,13 @@ test("an operator sees whether scheduled work is running", async ({ page }) => {
   await expect(page.getByText("0 waiting to be sent or tried again")).toBeVisible();
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/system.png` });
 });
+
+test("an operator sees which salons can't be booked yet", async ({ page }) => {
+  await signInOperator(page);
+  await page.goto("/platform");
+  await page.getByRole("radio", { name: /Can't be booked/ }).click();
+  const rows = page.getByRole("row").filter({ hasText: "Missing:" });
+  await expect(rows.first()).toContainText("opening hours");
+  await expect(page.getByRole("row")).toHaveCount((await rows.count()) + 1); // and the headings
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/stuck.png` });
+});

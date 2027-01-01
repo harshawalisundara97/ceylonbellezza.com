@@ -102,6 +102,11 @@ export default function StaffPage() {
     load();
   }, [load]);
 
+  // The setup checklist links straight to the hours.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "hours") setActiveTab("hours");
+  }, []);
+
   const statsFor = (id: string) => {
     const load = loads.find((l) => l.staff_id === id);
     return { week: load?.week ?? 0, completed30: load?.completed_30 ?? 0, today: today.filter((b) => b.staff_id === id) };

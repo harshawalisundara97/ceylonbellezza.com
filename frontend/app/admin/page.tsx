@@ -18,11 +18,12 @@ import {
   FileText,
 } from "lucide-react";
 import { adminFetch, AdminApiError } from "@/lib/adminApi";
-import { AdminService, BOOKING_STATUSES, DashboardBooking, StaffMember } from "@/lib/adminData";
+import { AdminService, BOOKING_STATUSES, DashboardBooking, SalonSetup, StaffMember } from "@/lib/adminData";
 import { fetchOverview, Overview } from "@/lib/reports";
 import { formatTime, fromIsoDate, isSameDay, startOfDay, formatDate, minutesOfDay } from "@/lib/salonTime";
 import { formatCurrency } from "@/lib/format";
 import { useAdminSalon } from "@/components/admin/AdminSalonContext";
+import SetupChecklist from "@/components/admin/SetupChecklist";
 import BookingsChart, { DayCount } from "@/components/admin/BookingsChart";
 import BookingDetailModal, { updateBookingStatus } from "@/app/admin/bookings/BookingDetailModal";
 import StatCard from "@/components/ui/StatCard";
@@ -49,6 +50,7 @@ export default function AdminDashboardPage() {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [services, setServices] = useState<AdminService[]>([]);
   const [staff, setStaff] = useState<StaffMember[]>([]);
+  const [setup, setSetup] = useState<SalonSetup | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<DashboardBooking | null>(null);
@@ -60,14 +62,16 @@ export default function AdminDashboardPage() {
     setLoading(true);
     setError(null);
     try {
-      const [b, s, st] = await Promise.all([
+      const [b, s, st, ready] = await Promise.all([
         fetchOverview(),
         adminFetch<AdminService[]>("/dashboard/services"),
         adminFetch<StaffMember[]>("/dashboard/staff"),
+        adminFetch<SalonSetup>("/dashboard/setup"),
       ]);
       setOverview(b);
       setServices(s);
       setStaff(st);
+      setSetup(ready);
     } catch (err) {
       setError(err instanceof AdminApiError ? err.message : "Couldn't load your dashboard. Check your connection and try again.");
     } finally {
@@ -154,6 +158,8 @@ export default function AdminDashboardPage() {
         </>
       ) : (
         <>
+          {setup && <SetupChecklist setup={setup} />}
+
           {/* KPI row */}
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
@@ -193,13 +199,7 @@ export default function AdminDashboardPage() {
             <EmptyState
               icon={CalendarDays}
               title="Your first bookings will show up here"
-              description="Once clients book through your public page, this dashboard fills with your schedule, trends and top services. Make sure your services and team are set up."
-              action={
-                <div className="flex flex-wrap justify-center gap-2">
-                  <Link href="/admin/services" className={buttonClasses("primary", "sm")}>Add services</Link>
-                  <Link href="/admin/staff" className={buttonClasses("secondary", "sm")}>Add your team</Link>
-                </div>
-              }
+              description="Once clients book through your public page, this dashboard fills with your schedule, trends and top services."
             />
           ) : (
             <>

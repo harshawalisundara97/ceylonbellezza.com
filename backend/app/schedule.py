@@ -142,6 +142,18 @@ class Schedule:
         working = [_window(day, row) for row in self._working[member.id].get(day.weekday(), [])]
         return _overlap(working, opening) if self._opening else working
 
+    @property
+    def fits_a_week(self) -> bool:
+        """Whether this service fits the usual hours of a week, whatever is booked or off."""
+        for member in self.qualified if self.team else [None]:
+            for day in (today() + timedelta(days=n) for n in range(7)):
+                midnight = datetime.combine(day, time.min, SALON_TZ)
+                for start, end in self._windows(member, day):
+                    first_start = midnight - (midnight - start) // SLOT_STEP * SLOT_STEP  # the next quarter hour
+                    if first_start + self.length <= end:
+                        return True
+        return False
+
     def _clashes(self, staff_id: uuid.UUID | None, start: datetime, end: datetime) -> int:
         days = {start.astimezone(SALON_TZ).date(), end.astimezone(SALON_TZ).date()}
         visits = {visit for day in days for visit in self._booked[staff_id, day]} if len(days) > 1 else self._booked[staff_id, days.pop()]

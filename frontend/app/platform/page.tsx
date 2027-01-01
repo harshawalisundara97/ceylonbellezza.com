@@ -20,6 +20,7 @@ import ErrorState from "@/components/ui/ErrorState";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
+import type { SetupStepName } from "@/lib/adminData";
 import InvitationModal, { Invitation } from "@/components/admin/InvitationModal";
 import SalonDetailsFields, { EMPTY_SALON_DETAILS, SalonDetails, salonDetailsPayload } from "@/components/platform/SalonDetailsFields";
 
@@ -52,7 +53,14 @@ const MODULES: { key: ModuleKey; label: string; description: string }[] = [
 
 const CATEGORY_LABEL: Record<string, string> = { mens: "Men's", womens: "Women's", unisex: "Unisex" };
 
-type StatusFilter = "all" | "active" | "suspended";
+type StatusFilter = "all" | "active" | "suspended" | "stuck";
+
+interface StuckSalon {
+  salon_id: string;
+  missing: SetupStepName[];
+}
+
+const MISSING_LABEL: Record<SetupStepName, string> = { profile: "phone number", services: "services", hours: "opening hours", team: "team" };
 
 function Toggle({ checked, onChange, label, busy }: { checked: boolean; onChange: () => void; label: string; busy?: boolean }) {
   return (
@@ -75,6 +83,7 @@ function Toggle({ checked, onChange, label, busy }: { checked: boolean; onChange
 
 export default function PlatformSalonsPage() {
   const [salons, setSalons] = useState<Salon[]>([]);
+  const [stuck, setStuck] = useState<Map<string, SetupStepName[]>>(new Map());
   const [pendingLeads, setPendingLeads] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -93,6 +102,11 @@ export default function PlatformSalonsPage() {
   const [submitting, setSubmitting] = useState(false);
   const { showToast } = useToast();
 
+  const loadStuck = useCallback(async () => {
+    const rows = await platformFetch<StuckSalon[]>("/admin/salons/setup");
+    setStuck(new Map(rows.map((row) => [row.salon_id, row.missing])));
+  }, []);
+
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -100,6 +114,7 @@ export default function PlatformSalonsPage() {
       const [data, leads] = await Promise.all([
         platformFetch<Salon[]>("/admin/salons"),
         platformFetch<Lead[]>("/admin/leads").catch(() => [] as Lead[]),
+        loadStuck(),
       ]);
       setSalons(data);
       setPendingLeads(leads.filter((l) => l.status === "pending").length);
@@ -108,7 +123,7 @@ export default function PlatformSalonsPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [loadStuck]);
 
   useEffect(() => {
     load();
@@ -143,14 +158,19 @@ export default function PlatformSalonsPage() {
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return salons
-      .filter((s) => statusFilter === "all" || (statusFilter === "active" ? s.status === "active" : s.status !== "active"))
+      .filter((s) => {
+        if (statusFilter === "all") return true;
+        if (statusFilter === "stuck") return stuck.has(s.id);
+        return (s.status === "active") === (statusFilter === "active");
+      })
       .filter((s) => !q || `${s.name} ${s.slug} ${s.city} ${s.address}`.toLowerCase().includes(q))
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [salons, query, statusFilter]);
+  }, [salons, query, statusFilter, stuck]);
 
   function replace(updated: Salon) {
     setSalons((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
     setManaging((m) => (m && m.id === updated.id ? updated : m));
+    loadStuck().catch(() => undefined); // the change itself is saved
   }
 
   async function setStatus(salon: Salon, status: "active" | "suspended") {
@@ -201,6 +221,7 @@ export default function PlatformSalonsPage() {
         body: JSON.stringify({ ...salonDetailsPayload(details), admin_email: owner.trim() }),
       });
       setSalons((prev) => [created, ...prev]);
+      loadStuck().catch(() => undefined);
       setCreateOpen(false);
       setDetails(EMPTY_SALON_DETAILS);
       setOwner("");
@@ -257,6 +278,7 @@ export default function PlatformSalonsPage() {
                     { value: "all", label: "All", count: counts.all },
                     { value: "active", label: "Live", count: counts.active },
                     { value: "suspended", label: "Suspended", count: counts.suspended },
+                    { value: "stuck", label: "Can't be booked", count: salons.filter((s) => stuck.has(s.id)).length },
                   ]}
                 />
                 <SearchInput label="Search salons" placeholder="Name, city or address" value={query} onChange={setQuery} className="sm:ml-auto sm:w-72" />
@@ -296,7 +318,14 @@ export default function PlatformSalonsPage() {
                               {MODULES.every((m) => !salon.enabled_modules[m.key]) && <span className="text-xs text-taupe">None</span>}
                             </div>
                           </td>
-                          <td className="px-3 py-3.5"><StatusBadge status={salon.status} /></td>
+                          <td className="px-3 py-3.5">
+                            <StatusBadge status={salon.status} />
+                            {stuck.has(salon.id) && (
+                              <p className="mt-1 max-w-[180px] text-xs text-danger">
+                                Can&rsquo;t be booked. Missing: {stuck.get(salon.id)?.map((step) => MISSING_LABEL[step]).join(", ")}
+                              </p>
+                            )}
+                          </td>
                           <td className="px-5 py-3.5 text-right">
                             <Button variant="secondary" size="sm" onClick={() => setManaging(salon)}>
                               <Settings2 className="h-3.5 w-3.5" aria-hidden /> Manage

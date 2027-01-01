@@ -14,10 +14,10 @@ There is no `PROJECT_MAP.md`: the layout is in [README.md](README.md#project-lay
 | Project | Ceylon Bellezza: a salon booking marketplace for Sri Lanka, with a console for salons and one for the operator |
 | Repository | https://github.com/harshawalisundara97/ceylonbellezza.com |
 | Branch | `main`, the only one allowed |
-| Latest code commit | CBZ-081: find it with `git log --grep CBZ-081`, and check its CI run with `gh run list` |
-| Status | 62 of 187 tasks completed. None of the work since 291965f (API) and 492be56 (site) is live, as last checked on 29 December 2026 |
+| Latest code commit | CBZ-098: find it with `git log --grep CBZ-098`, and check its CI run with `gh run list` |
+| Status | 63 of 187 tasks completed. None of the work since 291965f (API) and 492be56 (site) is live, as last checked on 29 December 2026 |
 | In progress | Nothing. No half-finished code |
-| Next task | **CBZ-098**, setup checklist for new salons (below) |
+| Next task | **CBZ-097**, tell the operator about a new partner request (below) |
 
 ## Done in the last session
 
@@ -64,17 +64,19 @@ Changed: `backend/app/database.py`, `backend/app/observability.py`. New: `backen
 `backend/app/routers/chat.py`, `backend/app/rate_limit.py`, `backend/app/config.py`. New: `backend/tests/test_chat_limits.py`.
 Tested with a stand-in for the model: no real answer has been asked for.
 
-Tests run on 1 January 2027: 856 backend tests, 17 site tests and 19 browser tests passed; lint had 0 errors and 41 warnings; the build passed.
+**CBZ-098**, setup checklist: the owner's first page lists what online booking still needs, and the operator's list shows which salons can't be
+booked and why. New: `backend/app/setup.py`, `backend/app/routers/setup.py`, `backend/app/schemas/setup.py`, `backend/tests/test_setup.py`,
+`frontend/components/admin/SetupChecklist.tsx`.
+
+Tests run on 1 January 2027: 871 backend tests, 17 site tests and 20 browser tests passed; lint had 0 errors and 42 warnings; the build passed.
 Not checked: scanning the picture with a real phone. The codes match the examples of the standard (RFC 6238).
 
-## Next task: CBZ-098, setup checklist for new salons
+## Next task: CBZ-097, tell the operator about a new partner request
 
-The requirement is its row in the backlog. Nothing has been built. A salon without opening hours, services or a team takes no online bookings,
-and nobody is told. Work the list out from real data each time (no stored "done" flags), using the same rules as the free times
-(`backend/app/schedule.py`), so the list can never disagree with what clients can book.
-The owner sees it on the console's first page; the operator sees which salons are stuck.
+The requirement is its row in the backlog. Nothing has been built. Requests are saved in `backend/app/routers/leads.py`. Queue both emails with
+`app.messages.queue` before the commit, as the other callers do. `ALERT_EMAIL` is the only address for the operator today, and it is optional.
 
-After it, in step 2: CBZ-097, CBZ-084, CBZ-085, CBZ-086, CBZ-100, CBZ-101.
+After it, in step 2: CBZ-084, CBZ-085, CBZ-086, CBZ-100, CBZ-101.
 
 ## Blocked
 
