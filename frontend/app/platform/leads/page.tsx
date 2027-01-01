@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Copy, Inbox, Mail, MessageSquareText, Phone, X } from "lucide-react";
+import { Check, Inbox, Mail, MessageSquareText, Phone, X } from "lucide-react";
 import { platformFetch, PlatformApiError } from "@/lib/platformApi";
 import { useToast } from "@/components/ui/Toast";
 import { PageHeader } from "@/components/ui/PageHeading";
@@ -14,6 +14,7 @@ import Tabs from "@/components/ui/Tabs";
 import Skeleton from "@/components/ui/Skeleton";
 import EmptyState from "@/components/ui/EmptyState";
 import ErrorState from "@/components/ui/ErrorState";
+import InvitationModal, { Invitation } from "@/components/admin/InvitationModal";
 import SalonDetailsFields, { EMPTY_SALON_DETAILS, SalonDetails, salonDetailsPayload } from "@/components/platform/SalonDetailsFields";
 
 interface Lead {
@@ -26,10 +27,8 @@ interface Lead {
   created_at: string;
 }
 
-interface ApprovalResult {
+interface ApprovalResult extends Invitation {
   email: string;
-  password: string;
-  emailSent: boolean;
   salonName: string;
 }
 
@@ -115,11 +114,11 @@ export default function PlatformLeadsPage() {
     if (!reviewing) return;
     setSubmitting(true);
     try {
-      const response = await platformFetch<{ email_sent: boolean; temporary_password: string }>(`/admin/leads/${reviewing.id}/approve`, {
+      const response = await platformFetch<Invitation>(`/admin/leads/${reviewing.id}/approve`, {
         method: "POST",
         body: JSON.stringify(salonDetailsPayload(details)),
       });
-      setResult({ email: reviewing.contact_email, password: response.temporary_password, emailSent: response.email_sent, salonName: details.name });
+      setResult({ ...response, email: reviewing.contact_email, salonName: details.name });
       setReviewing(null);
       await load();
       showToast(`${details.name} created`, "success");
@@ -228,61 +227,13 @@ export default function PlatformLeadsPage() {
             )}
             <SalonDetailsFields value={details} onChange={setDetails} slugTouched={slugTouched} onSlugTouched={() => setSlugTouched(true)} idPrefix="approve" />
             <p className="text-xs text-taupe">
-              The owner&rsquo;s sign-in uses <span className="font-medium text-ink">{reviewing.contact_email}</span> with a temporary password, which is emailed to them when email is configured.
+              The owner&rsquo;s sign-in uses <span className="font-medium text-ink">{reviewing.contact_email}</span>. They get a link by email to choose their password.
             </p>
           </form>
         )}
       </Modal>
 
-      <Modal
-        open={result !== null}
-        onClose={() => setResult(null)}
-        title={result ? `${result.salonName} is live` : ""}
-        footer={<Button onClick={() => setResult(null)}>Done</Button>}
-      >
-        {result && (
-          <div className="space-y-4 text-sm">
-            {result.emailSent ? (
-              <p className="text-ink">We emailed sign-in details to <strong>{result.email}</strong>.</p>
-            ) : (
-              <>
-                <p className="text-ink">
-                  The invitation email couldn&rsquo;t be sent. Share these sign-in details with the owner yourself. The password is shown only once.
-                </p>
-                <dl className="divide-y divide-hairline rounded-md border border-line/70">
-                  <div className="flex items-center justify-between gap-3 px-4 py-3">
-                    <dt className="text-taupe">Email</dt>
-                    <dd className="font-medium text-ink">{result.email}</dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-3 px-4 py-3">
-                    <dt className="text-taupe">Temporary password</dt>
-                    <dd className="flex items-center gap-2">
-                      <code className="rounded-sm bg-surface px-2 py-1 font-mono text-[13px] text-ink">{result.password}</code>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label="Copy password"
-                        onClick={() =>
-                          navigator.clipboard
-                            ?.writeText(result.password)
-                            .then(() => showToast("Password copied", "success"))
-                            .catch(() => showToast("Couldn't copy. Select the password and copy it manually.", "error"))
-                        }
-                      >
-                        <Copy className="h-3.5 w-3.5" aria-hidden />
-                      </Button>
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-3 px-4 py-3">
-                    <dt className="text-taupe">Sign in at</dt>
-                    <dd className="font-mono text-[13px] text-ink">/admin/login</dd>
-                  </div>
-                </dl>
-              </>
-            )}
-          </div>
-        )}
-      </Modal>
+      <InvitationModal invitation={result} title={result ? `${result.salonName} is live` : ""} onClose={() => setResult(null)} />
 
       <ConfirmDialog
         open={rejecting !== null}

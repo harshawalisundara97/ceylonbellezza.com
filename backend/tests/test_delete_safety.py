@@ -109,7 +109,6 @@ def test_create_salon_still_succeeds_when_geocoding_raises(client, db_session):
                 "address": "1 Main St",
                 "city": "Kandy",
                 "admin_email": "owner@nogeo.example.com",
-                "admin_password": "a-long-password",
             },
             headers={"Authorization": f"Bearer {token}"},
         )

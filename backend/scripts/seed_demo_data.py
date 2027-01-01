@@ -451,11 +451,11 @@ def ensure_platform_admin(password: str, key: str, key_generated: bool) -> tuple
         db.close()
 
 
-def skip_password_change(owner_email: str) -> None:
-    """Demo owners keep the demo password, so they aren't made to replace it."""
+def set_owner_password(owner_email: str, password: str) -> None:
+    """Demo owners get the demo password instead of an invitation."""
     db = SessionLocal()
     try:
-        db.query(SalonAdmin).filter(SalonAdmin.email == owner_email).one().must_change_password = False
+        db.query(SalonAdmin).filter(SalonAdmin.email == owner_email).one().set_password(password)
         db.commit()
     finally:
         db.close()
@@ -472,6 +472,7 @@ def main() -> None:
     if platform_created and platform_generated:
         print(f"  Generated password, shown once: {platform_password}")
     logging.getLogger("app").setLevel(logging.WARNING)  # request logs would hide the passwords shown here
+    settings.resend_api_key = ""  # the owners are fictional: never email their invitations
     client = TestClient(app)
 
     # Signed directly instead of signing in, so a second run works even though
@@ -480,7 +481,7 @@ def main() -> None:
     owner_password_shown = False
 
     for salon_data in SALONS:
-        salon_data = {**salon_data, "admin_password": owner_password}
+        salon_data = {**salon_data}
         services = salon_data.pop("services")
         staff = salon_data.pop("staff")
         gallery = salon_data.pop("gallery")
@@ -496,10 +497,10 @@ def main() -> None:
             print(f"  Generated password for all new demo owners, shown once: {owner_password}")
             owner_password_shown = True
 
-        skip_password_change(salon_data["admin_email"])
+        set_owner_password(salon_data["admin_email"], owner_password)
         salon_login = client.post(
             "/auth/salon-admin/login",
-            json={"email": salon_data["admin_email"], "password": salon_data["admin_password"]},
+            json={"email": salon_data["admin_email"], "password": owner_password},
         )
         salon_login.raise_for_status()
         salon_headers = {"Authorization": f"Bearer {salon_login.json()['access_token']}"}

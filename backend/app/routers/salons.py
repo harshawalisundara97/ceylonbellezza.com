@@ -3,23 +3,41 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app import audit, personal_data
+from app import audit, invitations, personal_data
 from app.auth.dependencies import get_current_platform_admin
 from app.database import get_db
-from app.models import Salon
+from app.models import Salon, SalonAdmin
 from app.onboarding import add_salon, find_position
-from app.schemas.salon import ModuleToggleRequest, SalonCreateRequest, SalonEraseRequest, SalonRead, StatusUpdateRequest
+from app.schemas.salon import ModuleToggleRequest, SalonCreated, SalonCreateRequest, SalonEraseRequest, SalonRead, StatusUpdateRequest
+from app.schemas.sign_in import Invited, SignInRead
 
 router = APIRouter(prefix="/admin/salons", tags=["salons"], dependencies=[Depends(get_current_platform_admin)])
 
 
-@router.post("", response_model=SalonRead, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=SalonCreated, status_code=status.HTTP_201_CREATED)
 def create_salon(payload: SalonCreateRequest, admin: dict = Depends(get_current_platform_admin), db: Session = Depends(get_db)):
-    salon = add_salon(db, payload, find_position(payload), payload.admin_email, payload.admin_password)
+    salon, owner = add_salon(db, payload, find_position(payload), payload.admin_email)
     audit.record(db, admin, "salon.created", salon.name, salon_id=salon.id)
     db.commit()
-    db.refresh(salon)
-    return salon
+    return SalonCreated(**SalonRead.model_validate(salon).model_dump(), **invitations.deliver(owner, salon.name))
+
+
+@router.post("/{salon_id}/invitation", response_model=Invited)
+def invite_owner_again(salon_id: uuid.UUID, admin: dict = Depends(get_current_platform_admin), db: Session = Depends(get_db)):
+    """Only for an owner who never chose a password. After that, they reset it themselves."""
+    salon = db.get(Salon, salon_id)
+    if salon is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Salon not found")
+    owners = db.query(SalonAdmin).filter(SalonAdmin.salon_id == salon.id, SalonAdmin.role == "owner")
+    owner = owners.filter(SalonAdmin.password_hash == "").order_by(SalonAdmin.email).with_for_update().first()
+    if owner is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="The owner has already chosen a password. They can use “Forgot your password?”."
+        )
+    invitations.start_over(owner)
+    audit.record(db, admin, "sign_in.invited", owner.email, salon_id=salon.id)
+    db.commit()
+    return Invited(**SignInRead.model_validate(owner).model_dump(), **invitations.deliver(owner, salon.name))
 
 
 @router.get("", response_model=list[SalonRead])

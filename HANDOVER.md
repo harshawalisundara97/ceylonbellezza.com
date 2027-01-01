@@ -14,10 +14,10 @@ There is no `PROJECT_MAP.md`: the layout is in [README.md](README.md#project-lay
 | Project | Ceylon Bellezza: a salon booking marketplace for Sri Lanka, with a console for salons and one for the operator |
 | Repository | https://github.com/harshawalisundara97/ceylonbellezza.com |
 | Branch | `main`, the only one allowed |
-| Latest code commit | CBZ-078: find it with `git log --grep CBZ-078`, and check its CI run with `gh run list` |
-| Status | 56 of 187 tasks completed. None of the work since 291965f (API) and 492be56 (site) is live, as last checked on 29 December 2026 |
+| Latest code commit | CBZ-080: find it with `git log --grep CBZ-080`, and check its CI run with `gh run list` |
+| Status | 57 of 187 tasks completed. None of the work since 291965f (API) and 492be56 (site) is live, as last checked on 29 December 2026 |
 | In progress | Nothing. No half-finished code |
-| Next task | **CBZ-080**, invitation links instead of emailed passwords (below) |
+| Next task | **CBZ-082**, stop false bookings (below) |
 
 ## Done in the last session
 
@@ -34,27 +34,31 @@ Not checked: whether Vercel shares the commit with the API. If not, `/health/rea
 - New files: `backend/app/two_step.py`, `backend/app/routers/two_step.py`, `backend/alembic/versions/a1c4e7b20018_two_step_sign_in.py`,
   `backend/scripts/reset_two_step.py`, `backend/tests/test_two_step.py`, `frontend/components/platform/TwoStepPanel.tsx`, `frontend/e2e/two-step.spec.mjs`.
 
-Tests run on 1 January 2027: 776 backend tests, 17 site tests and 18 browser tests passed; lint had 0 errors and 40 warnings; the build passed.
+**CBZ-080**, invitation links instead of emailed passwords:
+- Adding a salon, approving a partner request and adding a sign-in answer with `invitation_link` and `email_sent`. `admin_password`,
+  `temporary_password` and `PUT /dashboard/sign-ins/{id}/password` are gone, so release the API and the site together.
+- The link works once, for 7 days. `POST /dashboard/sign-ins/{id}/invitation` (owners) and `POST /admin/salons/{id}/invitation`
+  (operators, only until the owner has chosen a password) make a new one and end the earlier one.
+- Whoever invites can see the link, so an owner could open it and choose the password themself. The activity log then says the
+  invited person chose it. This stays so until emails reach real people (CBZ-019) and the link no longer has to be shown.
+- Also fixed: a wrong password took longer to refuse than an unknown email, which told who has an account (`verify_password`).
+- New files: `backend/app/invitations.py`, `backend/tests/test_invitations.py`, `frontend/components/admin/InvitationModal.tsx`.
+
+Tests run on 1 January 2027: 795 backend tests, 17 site tests and 18 browser tests passed; lint had 0 errors and 40 warnings; the build passed.
 Not checked: scanning the picture with a real phone. The codes match the examples of the standard (RFC 6238).
 
-## Next task: CBZ-080, invitation links instead of emailed passwords
+## Next task: CBZ-082, stop false bookings
 
 The requirement is its row in the backlog. Nothing has been built. How it works today:
 
 | Where | What |
 |---|---|
-| `backend/app/routers/leads.py` | `approve_lead` makes a temporary password, emails it, and returns it as `temporary_password` |
-| `backend/app/routers/sign_ins.py` | An owner types a first password for managers and stylists, or a new temporary one (`give_temporary_password`) |
-| `backend/app/routers/salons.py`, `backend/app/onboarding.py` | An operator adding a salon types the owner's first password; `add_salon` creates the account |
-| `backend/app/email.py` | `send_owner_invite` holds the password; `send_password_reset` shows how a link is sent |
-| `backend/app/routers/auth.py` | `reset_password`: a signed link that works once, because a new password raises `session_version`. Invitations can follow it |
-| `frontend/app/platform/leads/page.tsx`, `frontend/app/admin/sign-ins/page.tsx`, `frontend/components/ResetPasswordForm.tsx` | The pages involved |
+| `backend/app/routers/public.py` | The public booking form. Its only limit is `BOOKING`, 20 an hour for each network address |
+| `backend/app/routers/bookings_dashboard.py` | The salon's own entries, which must stay unlimited |
+| `backend/app/client_records.py` | `phone_key` turns different ways of writing a phone number into one |
+| `backend/app/models/booking.py` | A new online booking is `pending` until the salon answers |
 
-Keep in mind:
-- Until the domain is verified (CBZ-019), emails do not reach real people. The operator or owner must still be able to copy the link and pass it on.
-- An account whose invitation was not used yet must not be able to sign in, and sending it again must end the earlier link.
-
-After it: CBZ-082, CBZ-073, CBZ-074, CBZ-072, CBZ-081 (step 1 in the plan).
+After it: CBZ-073, CBZ-074, CBZ-072, CBZ-081 (step 1 in the plan).
 
 ## Blocked
 

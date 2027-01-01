@@ -101,17 +101,6 @@ def test_temporary_password_only_allows_changing_it(client, accounts, db_session
     assert _works(client, "salon", changed["access_token"]) == 200
 
 
-def test_owner_created_by_an_operator_must_choose_a_password(client, accounts, monkeypatch):
-    monkeypatch.setattr("app.onboarding.geocode_address", lambda *a: None)
-    token = _login(client, "platform", OLD).json()["access_token"]
-    details = {"slug": "s-2", "name": "S", "category": "unisex", "address": "A", "city": "C"}
-    client.post(
-        "/admin/salons", json={**details, "admin_email": "new@example.com", "admin_password": OLD}, headers=_auth(token)
-    )
-
-    assert _login(client, "salon", OLD, "new@example.com").json()["must_change_password"] is True
-
-
 @pytest.mark.parametrize("kind", KINDS)
 def test_reset_link_works_once_and_ends_sessions(client, accounts, outbox, kind):
     session = _login(client, kind, OLD).json()["access_token"]

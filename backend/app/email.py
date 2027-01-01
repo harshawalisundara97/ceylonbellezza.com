@@ -91,14 +91,17 @@ def send(
     return True
 
 
-def send_owner_invite(to_email: str, temp_password: str, salon_name: str) -> bool:
+def send_invitation(to_email: str, link: str, salon_name: str) -> bool:
     return send(
-        "owner-invite",
+        "invitation",
         to_email,
-        f"You're set up to manage {salon_name} on Ceylon Bellezza",
-        [f"{salon_name} is now on Ceylon Bellezza. Sign in with the details below. You'll be asked to choose your own password."],
-        {"Email": to_email, "Temporary password": temp_password},
-        ("Sign in", site_link("/admin/login")),
+        f"Your sign-in for {salon_name} on Ceylon Bellezza",
+        [
+            f"You can now sign in to the console of {salon_name} on Ceylon Bellezza. First choose your password. The link works once, for 7 days.",
+            "If it has run out, ask whoever invited you for a new one. If you weren't expecting this, you can ignore it.",
+        ],
+        {"Email": to_email},
+        ("Choose your password", link),
     )
 
 

@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app import audit
+from app import audit, invitations
 from app.auth.dependencies import ACCOUNTS, SESSION_LIMIT, SignedIn, ensure_usable, session_token, signed_in
 from app.auth.security import create_access_token, decode_access_token, verify_password
 from app.database import get_db
@@ -104,7 +104,7 @@ def token_response(account: PlatformAdmin | SalonAdmin, since: datetime | None =
 def salon_admin_login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
     _limit_attempts(request, "salon", payload.email, db)
     admin = _find(db, SalonAdmin, payload.email)
-    if admin is None or not verify_password(payload.password, admin.password_hash):
+    if not verify_password(payload.password, admin and admin.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
     ensure_usable(admin, db)
     return token_response(admin)
@@ -114,7 +114,7 @@ def salon_admin_login(payload: LoginRequest, request: Request, db: Session = Dep
 def platform_admin_login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
     _limit_attempts(request, "platform", payload.email, db)
     admin = _find(db, PlatformAdmin, payload.email)
-    if admin is None or not verify_password(payload.password, admin.password_hash):
+    if not verify_password(payload.password, admin and admin.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
     if admin.two_step_secret is None:
         return OperatorSignIn(**token_response(admin).model_dump())
@@ -186,7 +186,7 @@ def forgot_password(payload: ForgotPasswordRequest, request: Request, db: Sessio
 
 @router.post("/reset-password", response_model=ResetPasswordResponse)
 def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db)):
-    """The link stops working once used, because a new password raises the session version."""
+    """For invitations too. The link stops working once used, because a new password raises the session version."""
     invalid = HTTPException(
         status_code=status.HTTP_400_BAD_REQUEST, detail="This link has expired or was already used. Please ask for a new one."
     )
@@ -194,7 +194,8 @@ def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db))
         claims = decode_access_token(payload.token)
     except jwt.InvalidTokenError:
         raise invalid
-    if claims.get("use") != "reset-password":
+    invited = claims.get("use") == invitations.USE
+    if not invited and claims.get("use") != "reset-password":
         raise invalid
     model = ACCOUNTS[_ROLES[claims["account"]]]
     # Locked, so the same link used twice at once works only once.
@@ -202,6 +203,6 @@ def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db))
     if admin is None or admin.session_version != claims["sv"]:
         raise invalid
     admin.set_password(payload.new_password)
-    audit.record(db, audit.actor(admin), "account.password_reset")
+    audit.record(db, audit.actor(admin), "account.invitation_accepted" if invited else "account.password_reset")
     db.commit()
     return ResetPasswordResponse(account=claims["account"])

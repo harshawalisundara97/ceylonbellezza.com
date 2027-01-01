@@ -3,8 +3,6 @@ from typing import Literal
 
 from pydantic import BaseModel, EmailStr, model_validator
 
-from app.schemas.fields import NewPassword
-
 
 class SignInRole(BaseModel):
     role: Literal["owner", "manager", "stylist"]
@@ -19,11 +17,6 @@ class SignInRole(BaseModel):
 
 class SignInCreateRequest(SignInRole):
     email: EmailStr
-    password: NewPassword  # temporary: it has to be replaced at the first sign-in
-
-
-class SignInPasswordRequest(BaseModel):
-    password: NewPassword
 
 
 class SignInRead(BaseModel):
@@ -34,3 +27,10 @@ class SignInRead(BaseModel):
     must_change_password: bool
 
     model_config = {"from_attributes": True}
+
+
+class Invited(SignInRead):
+    """Only for whoever invites, and only now: the link is not stored."""
+
+    invitation_link: str
+    email_sent: bool

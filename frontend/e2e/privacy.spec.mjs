@@ -18,7 +18,7 @@ test("an operator deletes a salon only after suspending it and typing its name",
   const slug = `closing-${randomUUID().slice(0, 8)}`;
   const name = `Closing Salon ${slug.slice(-4)}`;
   const made = await call(page, "cb_platform_token", "/admin/salons", "POST", {
-    slug, name, category: "unisex", address: "1 Main St", city: "Galle", admin_email: `${slug}@example.com`, admin_password: randomUUID(),
+    slug, name, category: "unisex", address: "1 Main St", city: "Galle", admin_email: `${slug}@example.com`,
   });
   expect(made.status).toBe(201);
   await call(page, "cb_platform_token", `/admin/salons/${made.body.id}/status`, "PATCH", { status: "suspended" });

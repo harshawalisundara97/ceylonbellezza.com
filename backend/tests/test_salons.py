@@ -21,7 +21,6 @@ def test_create_salon_geocodes_when_lat_lng_missing(client, db_session):
                 "address": "123 Galle Rd",
                 "city": "Colombo",
                 "admin_email": "owner@glamour.lk",
-                "admin_password": "a-long-password",
             },
             headers={"Authorization": f"Bearer {token}"},
         )
@@ -45,7 +44,6 @@ def test_create_salon_duplicate_slug_returns_409_and_is_atomic(client, db_sessio
                 "address": "123 Galle Rd",
                 "city": "Colombo",
                 "admin_email": "owner@glamour.lk",
-                "admin_password": "a-long-password",
             },
             headers={"Authorization": f"Bearer {token}"},
         )
@@ -60,7 +58,6 @@ def test_create_salon_duplicate_slug_returns_409_and_is_atomic(client, db_sessio
                 "address": "456 Galle Rd",
                 "city": "Colombo",
                 "admin_email": "other-owner@glamour.lk",
-                "admin_password": "a-long-password",
             },
             headers={"Authorization": f"Bearer {token}"},
         )
@@ -82,7 +79,6 @@ def test_create_salon_requires_platform_admin(client, db_session):
             "address": "123 Galle Rd",
             "city": "Colombo",
             "admin_email": "owner@glamour.lk",
-            "admin_password": "a-long-password",
         },
     )
     assert response.status_code == 401
@@ -101,7 +97,6 @@ def test_create_salon_rejects_salon_admin_token(client, db_session):
             "address": "123 Galle Rd",
             "city": "Colombo",
             "admin_email": "owner@glamour.lk",
-            "admin_password": "a-long-password",
         },
         headers={"Authorization": f"Bearer {token}"},
     )
@@ -120,7 +115,6 @@ def test_list_salons(client, db_session):
                 "address": "123 Galle Rd",
                 "city": "Colombo",
                 "admin_email": "owner@glamour.lk",
-                "admin_password": "a-long-password",
             },
             headers={"Authorization": f"Bearer {token}"},
         )
@@ -141,7 +135,6 @@ def test_toggle_modules(client, db_session):
                 "address": "123 Galle Rd",
                 "city": "Colombo",
                 "admin_email": "owner@glamour.lk",
-                "admin_password": "a-long-password",
             },
             headers={"Authorization": f"Bearer {token}"},
         ).json()
@@ -167,7 +160,6 @@ def test_suspend_salon(client, db_session):
                 "address": "123 Galle Rd",
                 "city": "Colombo",
                 "admin_email": "owner@glamour.lk",
-                "admin_password": "a-long-password",
             },
             headers={"Authorization": f"Bearer {token}"},
         ).json()

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { Building2, CircleCheck, CirclePause, ExternalLink, Inbox, MapPin, Plus, Settings2 } from "lucide-react";
+import { Building2, CircleCheck, CirclePause, ExternalLink, Inbox, Mail, MapPin, Plus, Settings2 } from "lucide-react";
 import { platformFetch, PlatformApiError } from "@/lib/platformApi";
 import { PageHeader } from "@/components/ui/PageHeading";
 import Button from "@/components/ui/Button";
@@ -20,6 +20,7 @@ import ErrorState from "@/components/ui/ErrorState";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
+import InvitationModal, { Invitation } from "@/components/admin/InvitationModal";
 import SalonDetailsFields, { EMPTY_SALON_DETAILS, SalonDetails, salonDetailsPayload } from "@/components/platform/SalonDetailsFields";
 
 type ModuleKey = "gallery" | "booking" | "contact_form";
@@ -87,7 +88,8 @@ export default function PlatformSalonsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [details, setDetails] = useState<SalonDetails>(EMPTY_SALON_DETAILS);
   const [slugTouched, setSlugTouched] = useState(false);
-  const [owner, setOwner] = useState({ email: "", password: "" });
+  const [owner, setOwner] = useState("");
+  const [invited, setInvited] = useState<(Invitation & { email: string; salonName: string }) | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const { showToast } = useToast();
 
@@ -165,6 +167,18 @@ export default function PlatformSalonsPage() {
     }
   }
 
+  async function inviteOwnerAgain(salon: Salon) {
+    setBusy("invite");
+    try {
+      setInvited({ ...(await platformFetch<Invitation & { email: string }>(`/admin/salons/${salon.id}/invitation`, { method: "POST" })), salonName: salon.name });
+      setManaging(null);
+    } catch (err) {
+      showToast(err instanceof PlatformApiError ? err.message : "Couldn't make a new link. Try again.", "error");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function toggleModule(salon: Salon, key: ModuleKey) {
     setBusy(key);
     const next = { ...salon.enabled_modules, [key]: !salon.enabled_modules[key] };
@@ -182,16 +196,17 @@ export default function PlatformSalonsPage() {
     event.preventDefault();
     setSubmitting(true);
     try {
-      const created = await platformFetch<Salon>("/admin/salons", {
+      const created = await platformFetch<Salon & Invitation>("/admin/salons", {
         method: "POST",
-        body: JSON.stringify({ ...salonDetailsPayload(details), admin_email: owner.email.trim(), admin_password: owner.password }),
+        body: JSON.stringify({ ...salonDetailsPayload(details), admin_email: owner.trim() }),
       });
       setSalons((prev) => [created, ...prev]);
       setCreateOpen(false);
       setDetails(EMPTY_SALON_DETAILS);
-      setOwner({ email: "", password: "" });
+      setOwner("");
+      setInvited({ ...created, email: owner.trim(), salonName: created.name });
       setSlugTouched(false);
-      showToast(`${created.name} created. The owner can sign in now.`, "success");
+      showToast(`${created.name} created`, "success");
     } catch (err) {
       showToast(err instanceof PlatformApiError ? err.message : "Couldn't create the salon. Try again.", "error");
     } finally {
@@ -362,9 +377,17 @@ export default function PlatformSalonsPage() {
                 ))}
               </ul>
             </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="min-w-0 flex-1 text-xs text-taupe">Did the owner never choose a password? A new link ends the earlier one.</p>
+              <Button variant="secondary" size="sm" loading={busy === "invite"} onClick={() => inviteOwnerAgain(managing)}>
+                <Mail className="h-3.5 w-3.5" aria-hidden /> Invite owner again
+              </Button>
+            </div>
           </div>
         )}
       </Modal>
+
+      <InvitationModal invitation={invited} title={invited ? `Sign-in for ${invited.salonName}` : ""} onClose={() => setInvited(null)} />
 
       <ConfirmDialog
         open={confirmSuspend}
@@ -414,15 +437,10 @@ export default function PlatformSalonsPage() {
           <SalonDetailsFields value={details} onChange={setDetails} slugTouched={slugTouched} onSlugTouched={() => setSlugTouched(true)} idPrefix="create" />
           <div className="rounded-md border border-line/70 bg-surface/50 p-4">
             <p className="text-[13px] font-semibold text-ink">Owner sign-in</p>
-            <p className="text-xs text-taupe">Share these with the salon owner so they can sign in to the salon console.</p>
-            <div className="mt-3 grid gap-4 sm:grid-cols-2">
-              <Field label="Owner email" htmlFor="owner-email">
-                <Input id="owner-email" type="email" required autoComplete="off" value={owner.email} onChange={(e) => setOwner({ ...owner, email: e.target.value })} />
-              </Field>
-              <Field label="Temporary password (12 characters or more)" htmlFor="owner-password">
-                <Input id="owner-password" type="password" required minLength={12} autoComplete="new-password" value={owner.password} onChange={(e) => setOwner({ ...owner, password: e.target.value })} />
-              </Field>
-            </div>
+            <p className="text-xs text-taupe">We email the owner a link to choose their password. You can also copy it and send it yourself.</p>
+            <Field label="Owner email" htmlFor="owner-email" className="mt-3">
+              <Input id="owner-email" type="email" required autoComplete="off" value={owner} onChange={(e) => setOwner(e.target.value)} />
+            </Field>
           </div>
         </form>
       </Modal>

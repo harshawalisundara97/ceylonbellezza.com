@@ -62,9 +62,9 @@ def test_nothing_is_sent_without_a_key(outbox, monkeypatch, caplog):
     assert "no RESEND_API_KEY" in caplog.text
 
 
-def test_owner_invite_has_the_sign_in_details(outbox):
-    email.send_owner_invite("owner@example.com", "temp-123", "Salon & Co")
+def test_invitation_has_a_link_and_no_password(outbox):
+    email.send_invitation("owner@example.com", "https://example.lk/reset-password#abc", "Salon & Co")
 
     assert outbox[0]["to"] == "owner@example.com"
-    assert "temp-123" in outbox[0]["text"] and "/admin/login" in outbox[0]["text"]
+    assert "https://example.lk/reset-password#abc" in outbox[0]["text"] and "7 days" in outbox[0]["text"]
     assert "Salon &amp; Co" in outbox[0]["html"]

@@ -86,7 +86,7 @@ def test_booking_entry_names_no_client(owner, db_session, salon):
 
 def test_operator_actions(operator, db_session, salon):
     details = {"name": "New", "category": "unisex", "address": "A", "city": "Kandy"}
-    operator("POST", "/admin/salons", {**details, "slug": "a", "admin_email": "a@example.com", "admin_password": "a-long-password"})
+    operator("POST", "/admin/salons", {**details, "slug": "a", "admin_email": "a@example.com"})
     operator("PATCH", f"/admin/salons/{salon.id}/status", {"status": "suspended"})
     operator("PATCH", f"/admin/salons/{salon.id}/modules", {"gallery": True, "booking": False, "contact_form": True})
     leads = [SalonLead(contact_name="N", contact_phone="0771234567", contact_email=f"{n}@example.com") for n in "xy"]

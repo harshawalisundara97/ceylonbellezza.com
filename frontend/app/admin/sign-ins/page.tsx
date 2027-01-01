@@ -1,24 +1,24 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { KeyRound, Trash2 } from "lucide-react";
+import { Mail, Trash2 } from "lucide-react";
 import { adminFetch, AdminApiError } from "@/lib/adminApi";
 import { SalonRole, SignIn, StaffMember } from "@/lib/adminData";
 import { getToken } from "@/lib/adminAuth";
 import { readJwtClaims } from "@/lib/jwt";
+import InvitationModal, { Invitation } from "@/components/admin/InvitationModal";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import ErrorState from "@/components/ui/ErrorState";
 import Field from "@/components/ui/Field";
 import Input, { controlClasses } from "@/components/ui/Input";
-import Modal from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeading";
 import Skeleton from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
 
-const EMPTY = { email: "", password: "", access: "manager" };
+const EMPTY = { email: "", access: "manager" };
 
 /** One choice for role and person: "owner", "manager", or a team member's id for a stylist. */
 const accessOf = (account: SignIn) => account.staff_id ?? account.role;
@@ -48,7 +48,7 @@ export default function SignInsPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [removing, setRemoving] = useState<SignIn | null>(null);
   const [resetting, setResetting] = useState<SignIn | null>(null);
-  const [password, setPassword] = useState("");
+  const [invited, setInvited] = useState<(SignIn & Invitation) | null>(null);
   const [me, setMe] = useState<unknown>(null);
 
   const load = useCallback(async () => {
@@ -67,17 +67,17 @@ export default function SignInsPage() {
     load();
   }, [load]);
 
-  /** True when it worked. */
-  async function send(key: string, method: string, path: string, body: object | undefined, done: string): Promise<boolean> {
+  /** Returns the answer when it worked. Without `done`, something else tells the person. */
+  async function send<T = SignIn>(key: string, method: string, path: string, body?: object, done?: string): Promise<T | null> {
     setBusy(key);
     try {
-      await adminFetch(`/dashboard/sign-ins${path}`, { method, body: body && JSON.stringify(body) });
-      showToast(done, "success");
+      const answer = await adminFetch<T>(`/dashboard/sign-ins${path}`, { method, body: body && JSON.stringify(body) });
+      if (done) showToast(done, "success");
       await load();
-      return true;
+      return answer;
     } catch (err) {
       showToast(err instanceof AdminApiError ? err.message : "That didn't work. Try again.", "error");
-      return false;
+      return null;
     } finally {
       setBusy(null);
     }
@@ -85,14 +85,17 @@ export default function SignInsPage() {
 
   async function add(event: FormEvent) {
     event.preventDefault();
-    const body = { email: form.email, password: form.password, ...asRole(form.access) };
-    if (await send("add", "POST", "", body, `${form.email} can now sign in`)) setForm(EMPTY);
+    const added = await send<SignIn & Invitation>("add", "POST", "", { email: form.email, ...asRole(form.access) });
+    if (!added) return;
+    setForm(EMPTY);
+    setInvited(added);
   }
 
-  async function reset(event: FormEvent) {
-    event.preventDefault();
+  async function inviteAgain() {
     if (!resetting) return;
-    if (await send("reset", "PUT", `/${resetting.id}/password`, { password }, "New temporary password saved")) setResetting(null);
+    const account = await send<SignIn & Invitation>("reset", "POST", `/${resetting.id}/invitation`);
+    setResetting(null);
+    setInvited(account);
   }
 
   async function remove() {
@@ -113,9 +116,7 @@ export default function SignInsPage() {
           <Field label="Access" htmlFor="sign-in-access">
             <AccessSelect id="sign-in-access" value={form.access} staff={staff} onChange={(access) => setForm({ ...form, access })} />
           </Field>
-          <Field label="Temporary password" htmlFor="sign-in-password" hint="12 characters or more. Tell them yourself: we don't email it. They choose their own when they first sign in.">
-            <Input id="sign-in-password" required minLength={12} autoComplete="off" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-          </Field>
+          <p className="text-[13px] text-taupe">They get a link by email to choose their own password. You can also copy it and send it yourself.</p>
           <Button type="submit" loading={busy === "add"}>Add sign-in</Button>
         </form>
 
@@ -139,8 +140,8 @@ export default function SignInsPage() {
                       id={`access-${account.id}`} label={`Access for ${account.email}`} value={accessOf(account)} staff={staff} disabled={busy !== null}
                       onChange={(access) => send(account.id, "PUT", `/${account.id}/role`, asRole(access), "Access changed")}
                     />
-                    <Button variant="ghost" size="sm" onClick={() => { setPassword(""); setResetting(account); }} aria-label={`New temporary password for ${account.email}`}>
-                      <KeyRound className="h-3.5 w-3.5" aria-hidden />
+                    <Button variant="ghost" size="sm" onClick={() => setResetting(account)} aria-label={`New link to choose a password for ${account.email}`}>
+                      <Mail className="h-3.5 w-3.5" aria-hidden />
                     </Button>
                     <Button variant="danger-ghost" size="sm" onClick={() => setRemoving(account)} aria-label={`Remove ${account.email}`}>
                       <Trash2 className="h-3.5 w-3.5" aria-hidden />
@@ -153,24 +154,16 @@ export default function SignInsPage() {
         )}
       </div>
 
-      <Modal
+      <InvitationModal invitation={invited} title="Invitation" onClose={() => setInvited(null)} />
+      <ConfirmDialog
         open={resetting !== null}
-        onClose={() => setResetting(null)}
-        title="New temporary password"
-        description={`${resetting?.email ?? ""} will be signed out everywhere and has to choose their own password next time.`}
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setResetting(null)}>Cancel</Button>
-            <Button type="submit" form="reset-form" loading={busy === "reset"}>Save password</Button>
-          </>
-        }
-      >
-        <form id="reset-form" onSubmit={reset}>
-          <Field label="Temporary password (12 characters or more)" htmlFor="reset-password">
-            <Input id="reset-password" required minLength={12} autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} />
-          </Field>
-        </form>
-      </Modal>
+        title={`Send ${resetting?.email ?? "them"} a new link?`}
+        description="They are signed out everywhere, and their password and any earlier link stop working. With the new link they choose a password again."
+        confirmLabel="Make a new link"
+        loading={busy === "reset"}
+        onConfirm={inviteAgain}
+        onCancel={() => setResetting(null)}
+      />
       <ConfirmDialog
         open={removing !== null}
         title={`Remove ${removing?.email ?? "this sign-in"}?`}

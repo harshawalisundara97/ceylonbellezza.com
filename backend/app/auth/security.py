@@ -16,10 +16,16 @@ def hash_password(password: str) -> str:
     return bcrypt.hashpw(_password_bytes(password), bcrypt.gensalt()).decode()
 
 
-def verify_password(password: str, password_hash: str) -> bool:
+# Of a random password nobody kept. Not a secret.
+_NOBODY = "$2b$12$sWostJ4n/LrW6/GIGVWwzOSCaG3VzoQQ3fj14BSAVCHBGCYJB/gKa"
+
+
+def verify_password(password: str, password_hash: str | None) -> bool:
+    """Call it with None for an unknown account. Every answer takes as long, so the time doesn't tell who has an account."""
     try:
-        return bcrypt.checkpw(_password_bytes(password), password_hash.encode())
-    except ValueError:  # the stored value is not a bcrypt hash
+        return bcrypt.checkpw(_password_bytes(password), (password_hash or "").encode())
+    except ValueError:  # no account, an invited one without a password yet, or a damaged value
+        bcrypt.checkpw(_password_bytes(password), _NOBODY.encode())
         return False
 
 

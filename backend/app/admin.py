@@ -44,7 +44,7 @@ class PlatformAdminAuth(AuthenticationBackend):
             enforce(db, LOGIN_PER_ADDRESS, client_address(request), "panel")
             admin = db.query(PlatformAdmin).filter(PlatformAdmin.email == email).first()
             password, code = password[:-6], password[-6:]
-            if not admin or not verify_password(password, admin.password_hash):
+            if not verify_password(password, admin and admin.password_hash):
                 return False
             enforce_codes(db, "sign-in", admin.id, admin.session_version)
             db.refresh(admin, with_for_update=True)

@@ -77,7 +77,7 @@ Use this when data was lost or damaged. Everything saved after the backup is los
 ## If a secret leaks
 
 - Database password: change it at the provider, update `DATABASE_URL`, deploy the API.
-- `JWT_SECRET_KEY`: replace it and deploy. Everyone is signed out and private booking links stop working.
+- `JWT_SECRET_KEY`: replace it and deploy. Everyone is signed out, and private booking links and unused invitations stop working.
   Put the old value in `TWO_STEP_PREVIOUS_SECRET` in the same step, or operators' authenticator codes stop working. Each operator's key
   moves to the new secret at their next sign-in with the app. When all have signed in that way, remove the setting and deploy again. Anyone who did not
   needs a recovery code or the [reset command](../README.md#two-step-sign-in-for-operators). Whoever has both the old secret and a copy

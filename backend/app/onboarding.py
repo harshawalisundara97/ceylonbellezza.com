@@ -5,7 +5,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth.geocoding import geocode_address
-from app.auth.security import hash_password
 from app.models import Salon, SalonAdmin
 from app.schemas.salon import SalonDetails
 
@@ -25,9 +24,9 @@ def find_position(details: SalonDetails) -> tuple[float | None, float | None]:
 
 
 def add_salon(
-    db: Session, details: SalonDetails, position: tuple[float | None, float | None], owner_email: str, password: str
-) -> Salon:
-    """Adds both without committing, so the caller can save them with its own changes in one step."""
+    db: Session, details: SalonDetails, position: tuple[float | None, float | None], owner_email: str
+) -> tuple[Salon, SalonAdmin]:
+    """Adds both without committing, so the caller can save them with its own changes in one step, then invite the owner."""
     salon = Salon(
         slug=details.slug,
         name=details.name,
@@ -44,17 +43,11 @@ def add_salon(
         db.rollback()
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A salon with this page address already exists")
     try:
-        # Whoever adds the salon knows this password, so the owner has to replace it.
-        db.add(
-            SalonAdmin(
-                salon_id=salon.id,
-                email=owner_email.strip().lower(),
-                password_hash=hash_password(password),
-                must_change_password=True,
-            )
-        )
+        # No password: the owner chooses it with the invitation.
+        owner = SalonAdmin(salon_id=salon.id, email=owner_email.strip().lower(), password_hash="", must_change_password=True)
+        db.add(owner)
         db.flush()
     except IntegrityError:
         db.rollback()
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An owner with this email already exists")
-    return salon
+    return salon, owner

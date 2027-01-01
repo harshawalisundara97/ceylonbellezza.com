@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field
 
-from app.schemas.fields import ImageLink, NewPassword, Phone, line
+from app.schemas.fields import ImageLink, Phone, line
 
 
 class SalonDetails(BaseModel):
@@ -19,7 +19,6 @@ class SalonDetails(BaseModel):
 
 class SalonCreateRequest(SalonDetails):
     admin_email: EmailStr
-    admin_password: NewPassword
 
 
 class SalonRead(BaseModel):
@@ -36,6 +35,11 @@ class SalonRead(BaseModel):
     template_settings: dict
 
     model_config = {"from_attributes": True}
+
+
+class SalonCreated(SalonRead):
+    invitation_link: str
+    email_sent: bool
 
 
 class ModuleToggleRequest(BaseModel):

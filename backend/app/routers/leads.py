@@ -1,18 +1,16 @@
-import secrets
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
-from app import audit
+from app import audit, invitations
 from app.auth.dependencies import get_current_platform_admin
 from app.database import get_db
-from app.email import send_owner_invite
 from app.models import SalonLead
 from app.onboarding import add_salon, find_position
 from app.rate_limit import PARTNER_FORM, client_address, enforce
 from app.schemas.lead import LeadApproveRequest, LeadCreateRequest, LeadRead, LeadRejectRequest
-from app.schemas.salon import SalonRead
+from app.schemas.salon import SalonCreated, SalonRead
 
 router = APIRouter(tags=["leads"])
 
@@ -65,7 +63,7 @@ def update_lead_status(
     return lead
 
 
-@router.post("/admin/leads/{lead_id}/approve")
+@router.post("/admin/leads/{lead_id}/approve", response_model=SalonCreated)
 def approve_lead(
     lead_id: uuid.UUID,
     payload: LeadApproveRequest,
@@ -76,17 +74,8 @@ def approve_lead(
     position = find_position(payload)  # may ask Google, so before anything is locked
 
     lead = _pending_lead(db, lead_id, lock=True)
-    temp_password = secrets.token_urlsafe(12)
-    salon = add_salon(db, payload, position, lead.contact_email, temp_password)
+    salon, owner = add_salon(db, payload, position, lead.contact_email)
     lead.status = "approved"
     audit.record(db, admin, "partner_request.approved", salon.name, salon_id=salon.id)
     db.commit()  # the salon, its owner and the answer are saved together or not at all
-    db.refresh(salon)
-
-    email_sent = send_owner_invite(lead.contact_email, temp_password, salon.name)
-
-    return {
-        **SalonRead.model_validate(salon).model_dump(mode="json"),
-        "email_sent": email_sent,
-        "temporary_password": temp_password,
-    }
+    return SalonCreated(**SalonRead.model_validate(salon).model_dump(), **invitations.deliver(owner, salon.name))

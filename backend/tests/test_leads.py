@@ -88,7 +88,7 @@ def test_approve_lead_creates_salon_and_admin(client, db_session):
     token = _platform_token()
     with (
         patch("app.onboarding.geocode_address", return_value=(6.9, 79.8)),
-        patch("app.routers.leads.send_owner_invite", return_value=True) as mock_send,
+        patch("app.invitations.send_invitation", return_value=True) as mock_send,
     ):
         response = client.post(
             f"/admin/leads/{lead.id}/approve",
@@ -105,13 +105,12 @@ def test_approve_lead_creates_salon_and_admin(client, db_session):
     body = response.json()
     assert body["slug"] == "new-salon"
     assert body["email_sent"] is True
-    assert "temporary_password" in body
+    assert "temporary_password" not in body
     mock_send.assert_called_once()
 
-    login = client.post(
-        "/auth/salon-admin/login",
-        json={"email": "nimal@example.com", "password": body["temporary_password"]},
-    )
+    token = body["invitation_link"].split("#")[1]
+    assert client.post("/auth/reset-password", json={"token": token, "new_password": "a-long-password"}).status_code == 200
+    login = client.post("/auth/salon-admin/login", json={"email": "nimal@example.com", "password": "a-long-password"})
     assert login.status_code == 200
 
 
@@ -135,7 +134,7 @@ def test_approve_lead_email_failure_does_not_block_salon_creation(client, db_ses
     token = _platform_token()
     with (
         patch("app.onboarding.geocode_address", return_value=(6.9, 79.8)),
-        patch("app.routers.leads.send_owner_invite", return_value=False),
+        patch("app.invitations.send_invitation", return_value=False),
     ):
         response = client.post(
             f"/admin/leads/{lead.id}/approve",

@@ -10,13 +10,13 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import audit
+from app import audit, invitations
 from app.auth.dependencies import get_salon_owner
-from app.auth.security import hash_password
 from app.booking_rules import lock_salon
 from app.database import get_db
-from app.models import SalonAdmin, Staff
-from app.schemas.sign_in import SignInCreateRequest, SignInPasswordRequest, SignInRead, SignInRole
+from app.models import Salon, SalonAdmin, Staff
+from app.rate_limit import INVITATION, enforce
+from app.schemas.sign_in import Invited, SignInCreateRequest, SignInRead, SignInRole
 
 router = APIRouter(prefix="/dashboard/sign-ins", tags=["sign-ins"])
 
@@ -34,8 +34,18 @@ def _check_staff(staff_id: uuid.UUID | None, admin: dict, db: Session) -> None:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Choose someone from your own team")
 
 
-@router.post("", response_model=SignInRead, status_code=status.HTTP_201_CREATED)
+def _limit_invitations(admin: dict, db: Session) -> None:
+    enforce(db, INVITATION, admin["salon_id"], message="Too many invitations. Please wait an hour and try again.")
+
+
+def _invited(account: SalonAdmin, db: Session) -> Invited:
+    salon = db.get(Salon, account.salon_id)
+    return Invited(**SignInRead.model_validate(account).model_dump(), **invitations.deliver(account, salon.name))
+
+
+@router.post("", response_model=Invited, status_code=status.HTTP_201_CREATED)
 def add_sign_in(payload: SignInCreateRequest, admin: dict = Depends(get_salon_owner), db: Session = Depends(get_db)):
+    _limit_invitations(admin, db)
     _check_staff(payload.staff_id, admin, db)
     email = payload.email.strip().lower()
     taken = HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This email already has a sign-in")
@@ -44,7 +54,7 @@ def add_sign_in(payload: SignInCreateRequest, admin: dict = Depends(get_salon_ow
     account = SalonAdmin(
         salon_id=uuid.UUID(admin["salon_id"]),
         email=email,
-        password_hash=hash_password(payload.password),
+        password_hash="",  # they choose it with the invitation
         must_change_password=True,
         role=payload.role,
         staff_id=payload.staff_id,
@@ -56,8 +66,7 @@ def add_sign_in(payload: SignInCreateRequest, admin: dict = Depends(get_salon_ow
     except IntegrityError:  # added at the same moment
         db.rollback()
         raise taken
-    db.refresh(account)
-    return account
+    return _invited(account, db)
 
 
 def _someone_else(account_id: uuid.UUID, admin: dict, db: Session) -> SalonAdmin:
@@ -89,21 +98,15 @@ def change_role(
     return account
 
 
-@router.put("/{account_id}/password", response_model=SignInRead)
-def give_temporary_password(
-    account_id: uuid.UUID,
-    payload: SignInPasswordRequest,
-    admin: dict = Depends(get_salon_owner),
-    db: Session = Depends(get_db),
-):
-    """Also signs them out everywhere."""
+@router.post("/{account_id}/invitation", response_model=Invited)
+def invite_again(account_id: uuid.UUID, admin: dict = Depends(get_salon_owner), db: Session = Depends(get_db)):
+    """A new link to choose a password. Ends the earlier link, the old password and every session."""
+    _limit_invitations(admin, db)
     account = _someone_else(account_id, admin, db)
-    account.set_password(payload.password)
-    account.must_change_password = True
-    audit.record(db, admin, "sign_in.password", account.email)
+    invitations.start_over(account)
+    audit.record(db, admin, "sign_in.invited", account.email)
     db.commit()
-    db.refresh(account)
-    return account
+    return _invited(account, db)
 
 
 @router.delete("/{account_id}", status_code=status.HTTP_204_NO_CONTENT)

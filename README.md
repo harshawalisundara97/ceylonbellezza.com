@@ -49,8 +49,8 @@ Open http://localhost:3000. CORS in `backend/app/main.py` only allows
 
 Optional keys in `backend/.env`: `GOOGLE_MAPS_API_KEY` (geocoding salon addresses;
 salons are still created without it), `RESEND_API_KEY` (booking emails and new
-owners' sign-in details; without it nothing is emailed and the platform console shows
-the temporary password), `EMAIL_FROM` (the sender; the default only delivers to the
+owners' invitations; without it nothing is emailed, and whoever invites passes on
+the link shown in the console), `EMAIL_FROM` (the sender; the default only delivers to the
 Resend account's own address, so set one on a verified domain for real use),
 `ALERT_EMAIL` (where to report server errors, at most hourly for each kind),
 `CRON_SECRET` (lets the schedule send reminders the day before a visit),

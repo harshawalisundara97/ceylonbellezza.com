@@ -12,7 +12,7 @@ from tests.conftest import owner_token, platform_token, TestSessionLocal
 
 LEAD = {"contact_name": "Nimal", "contact_phone": "0771234567", "contact_email": "nimal@example.com", "message": "Hi"}
 DETAILS = {"slug": "new-salon", "name": "New", "category": "unisex", "address": "1 Main St", "city": "Kandy"}
-OWNER = {"admin_email": "owner@example.com", "admin_password": "a-long-password"}
+OWNER = {"admin_email": "owner@example.com"}
 
 
 @pytest.fixture(autouse=True)
@@ -59,7 +59,7 @@ def test_salon_details(client, lead, bad):
     assert client.post(f"/admin/leads/{lead.id}/approve", json={**DETAILS, **bad}, headers=headers).status_code == 422
 
 
-@pytest.mark.parametrize("bad", [{"admin_email": "nope"}, {"admin_password": "short"}])
+@pytest.mark.parametrize("bad", [{"admin_email": "nope"}, {"admin_email": None}])
 def test_new_owner(client, db_session, bad):
     headers = _bearer(platform_token())
 
@@ -92,11 +92,11 @@ def test_page_content(client, salon, key, value):
 
 
 def test_failed_approval_leaves_nothing_behind(client, lead, db_session, monkeypatch):
-    def fail(password):
+    def fail(**account):
         raise RuntimeError("stopped halfway")
 
     headers = _bearer(platform_token())
-    monkeypatch.setattr("app.onboarding.hash_password", fail)
+    monkeypatch.setattr("app.onboarding.SalonAdmin", fail)
     assert client.post(f"/admin/leads/{lead.id}/approve", json=DETAILS, headers=headers).status_code == 500
 
     db_session.rollback()
