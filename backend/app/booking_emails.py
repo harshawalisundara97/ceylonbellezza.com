@@ -203,7 +203,7 @@ METHOD_NAMES = {"cash": "Cash", "card": "Card", "bank_transfer": "Bank transfer"
 def receipt(db: Session, booking: Booking, sale: Sale) -> bool:
     salon = db.get(Salon, sale.salon_id)
     money = lambda amount: f"Rs. {amount:,.2f}"
-    details = {"Receipt": str(sale.number), "Paid on": _when(sale.created_at)}
+    details = {"Receipt": str(sale.number), "Date": _when(sale.created_at)}
     # Two lines can have the same name, so they are listed as one row.
     details["For"] = ", ".join(f"{item.name}{f' x {item.quantity}' if item.quantity > 1 else ''} {money(item.amount)}" for item in sale.lines)
     if sale.discount:
@@ -214,6 +214,8 @@ def receipt(db: Session, booking: Booking, sale: Sale) -> bool:
         details["Paid by"] = ", ".join(paid)
     if sale.refunded:
         details["Refunded"] = money(sale.refunded)
+    if sale.owed:
+        details["Still to pay"] = money(sale.owed)
     details["Salon"] = f"{salon.name}, {salon.address}, {salon.city}"
     return queue(
         db,

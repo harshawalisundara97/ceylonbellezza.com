@@ -73,6 +73,8 @@ const ACTION_LABEL: Record<string, string> = {
   "package.created": "Added package",
   "package.archived": "Stopped selling package",
   "package.restored": "Sells package again",
+  "sale.payment": "Recorded a later payment",
+  "sale.written_off": "Wrote off money owed",
   "sale.refunded": "Recorded a refund",
   "review.hidden": "Hid a review",
   "review.shown": "Showed a review again",

@@ -1,4 +1,8 @@
-"""What a stylist earns from a sale: a share of what the client paid for the service and its extras."""
+"""What a stylist earns from a sale: a share of the price, after discounts, of the service and its extras.
+
+It is earned in full on the day of the sale, also when the client still owes part of it, and a debt written off later
+changes nothing: the work was done. A refund takes back its share of the price. When everything paid was given back, or
+a sale nobody paid for is undone, nothing is earned."""
 
 import uuid
 from decimal import ROUND_HALF_UP, Decimal
@@ -22,12 +26,12 @@ def give(sale: Sale, item: SaleLine, service: Service, staff: Staff | None, off_
     item.commission = (paid * percent / 100).quantize(CENT, ROUND_HALF_UP)
 
 
-def taken_back(sale: Sale, amount: Decimal) -> list[RefundCommission]:
-    """Each stylist's part that goes with this refund. All refunds together never take back more than was given."""
+def taken_back(sale: Sale, amount: Decimal, everything: bool) -> list[RefundCommission]:
+    """Each stylist's part that goes with this refund, or all that is left of it with the last one."""
     given: dict[uuid.UUID, Decimal] = {}
     for item in sale.lines:
         if item.staff_id is not None and item.commission:
             given[item.staff_id] = given.get(item.staff_id, Decimal(0)) + item.commission
     up_to = lambda whole, refunded: (whole * refunded / sale.total).quantize(CENT, ROUND_HALF_UP)
-    parts = {who: up_to(whole, sale.refunded + amount) - up_to(whole, sale.refunded) for who, whole in given.items()}
+    parts = {who: (whole if everything else up_to(whole, sale.refunded + amount)) - up_to(whole, sale.refunded) for who, whole in given.items()}
     return [RefundCommission(staff_id=who, amount=part) for who, part in parts.items() if part]

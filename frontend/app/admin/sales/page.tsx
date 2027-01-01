@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Plus, ReceiptText } from "lucide-react";
 import { formatMoney } from "@/lib/format";
 import { formatTime, formatWhen } from "@/lib/salonTime";
-import { fetchSales, methodLabel, Sale, SalesPeriod } from "@/lib/sales";
+import { fetchOwed, fetchSales, methodLabel, MoneyOwed as Owed, Sale, SalesPeriod } from "@/lib/sales";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import EmptyState from "@/components/ui/EmptyState";
@@ -12,6 +12,7 @@ import ErrorState from "@/components/ui/ErrorState";
 import { PageHeader } from "@/components/ui/PageHeading";
 import Skeleton from "@/components/ui/Skeleton";
 import StatCard from "@/components/ui/StatCard";
+import MoneyOwed from "@/components/admin/MoneyOwed";
 import PeriodPicker, { lastDays } from "@/components/admin/PeriodPicker";
 import ReceiptModal from "@/components/admin/ReceiptModal";
 import TakePaymentModal from "@/components/admin/TakePaymentModal";
@@ -19,6 +20,7 @@ import TakePaymentModal from "@/components/admin/TakePaymentModal";
 export default function SalesPage() {
   const [days, setDays] = useState(() => lastDays(1));
   const [period, setPeriod] = useState<SalesPeriod | null>(null);
+  const [owed, setOwed] = useState<Owed | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selling, setSelling] = useState(false);
   const [open, setOpen] = useState<Sale | null>(null);
@@ -26,7 +28,9 @@ export default function SalesPage() {
   const load = useCallback(async () => {
     setError(null);
     try {
-      setPeriod(await fetchSales(days));
+      const [sales, debts] = await Promise.all([fetchSales(days), fetchOwed()]);
+      setPeriod(sales);
+      setOwed(debts);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't load sales. Check your connection and try again.");
     }
@@ -44,6 +48,7 @@ export default function SalesPage() {
         description="What you recorded as paid. To take a payment for a booking, open it and choose Take payment."
         actions={<Button onClick={() => setSelling(true)}><Plus className="h-4 w-4" aria-hidden /> New sale</Button>}
       />
+      {owed && owed.sales.length > 0 && !error && <MoneyOwed owed={owed} onOpen={setOpen} />}
       <PeriodPicker value={days} onChange={setDays} />
       {error && <ErrorState message={error} onRetry={load} />}
       {!period && !error && <Skeleton className="h-72 rounded-lg" />}
@@ -73,7 +78,8 @@ export default function SalesPage() {
                       <span className="block text-taupe">Receipt {sale.number}, {days.from === days.to ? formatTime(sale.created_at) : formatWhen(sale.created_at)}, {sale.lines.map((item) => item.name).join(", ")}</span>
                     </span>
                     <span className="flex items-center gap-3">
-                      {(sale.refunded > 0 || sale.cancelled) && <Badge variant="neutral">{!sale.cancelled ? "Partly refunded" : sale.total > 0 ? "Refunded" : "Undone"}</Badge>}
+                      {sale.owed > 0 && <Badge variant="neutral">{formatMoney(sale.owed)} owed</Badge>}
+                      {(sale.refunded > 0 || sale.cancelled) && <Badge variant="neutral">{!sale.cancelled ? "Partly refunded" : sale.paid > 0 ? "Refunded" : "Undone"}</Badge>}
                       <span className="font-semibold tabular text-ink">{formatMoney(sale.total)}</span>
                     </span>
                   </button>

@@ -174,6 +174,7 @@ def merge_clients(
     record.notes = notes
     db.query(Booking).filter(Booking.client_record_id == other.id).update({"client_record_id": record.id})
     db.query(ClientPackage).filter(ClientPackage.client_record_id == other.id).update({"client_record_id": record.id})
+    db.query(Sale).filter(Sale.client_record_id == other.id).update({"client_record_id": record.id})
     db.query(ClientRecordKey).filter(ClientRecordKey.record_id == other.id).update({"record_id": record.id})
     db.delete(other)
     audit.record(db, admin, "client.merged", TARGET)
@@ -223,6 +224,7 @@ def export_client(client_id: uuid.UUID, admin: dict = Depends(get_current_salon_
     return {
         "name": record.name, "phone": record.phone, "email": record.email, "notes": record.notes,
         "bookings": personal_data.booking_details(db, Booking.client_record_id == record.id),
+        "sales": personal_data.sale_details(db, record.id),
         "packages": personal_data.package_details(db, ClientPackage.client_record_id == record.id),
     }
 

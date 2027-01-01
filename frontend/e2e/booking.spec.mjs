@@ -230,6 +230,34 @@ test("an owner opens the salon, a client books, the owner confirms and the clien
     await expect(owner.getByRole("button", { name: "Open the drawer" })).toBeVisible();
   });
 
+  await test.step("a known client pays part now and the rest later", async () => {
+    await owner.goto("/admin/sales");
+    await owner.getByRole("button", { name: "New sale" }).click();
+    const sale = owner.getByRole("dialog", { name: "New sale" });
+    await sale.getByLabel("Add a service").selectOption({ index: 1 });
+    await sale.getByLabel(/^Who did/).selectOption({ index: 1 });
+    await sale.getByLabel("The client pays the rest later").check();
+    await sale.getByLabel("Which client").fill(CLIENT);
+    await sale.getByRole("list", { name: "Clients found" }).getByRole("button").first().click();
+    await sale.getByLabel("Paid now (Rs.)").fill("5000");
+    await expect(sale.getByText("Rs. 10,000 will be owed")).toBeVisible();
+    if (process.env.SHOTS) await owner.screenshot({ path: `${process.env.SHOTS}/part.png`, animations: "disabled" });
+    await sale.getByRole("button", { name: "Record Rs. 5,000" }).click();
+    const receipt = owner.getByRole("dialog", { name: "Receipt 4" });
+    await expect(receipt).toContainText("Still to pay");
+    if (process.env.SHOTS) await owner.screenshot({ path: `${process.env.SHOTS}/part-receipt.png`, animations: "disabled" });
+    await owner.keyboard.press("Escape");
+
+    const owed = owner.getByRole("region", { name: "Money owed to you" });
+    if (process.env.SHOTS) await owner.screenshot({ path: `${process.env.SHOTS}/owed.png`, animations: "disabled" });
+    await owed.getByRole("button", { name: new RegExp(CLIENT) }).click();
+    await receipt.getByRole("button", { name: "Take a payment" }).click();
+    await owner.getByRole("button", { name: "Record payment" }).click();
+    await expect(receipt).not.toContainText("Still to pay");
+    await owner.keyboard.press("Escape");
+    await expect(owed).toBeHidden();
+  });
+
   await test.step("with automatic confirmation a client is booked at once", async () => {
     await owner.goto("/admin/profile");
     await owner.getByLabel("Confirm online bookings automatically").check();

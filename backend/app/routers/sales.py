@@ -8,15 +8,18 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app import audit, booking_emails, cash, commission, offers, receipts
+from app import audit, booking_emails, cash, client_records, commission, localtime, offers, receipts
 from app.auth.dependencies import get_current_salon_admin
 from app.booking_choice import check_choice
 from app.booking_rules import lock_salon
 from app.database import get_db
 from app.period import period
-from app.models import Booking, ClientPackage, Payment, Product, Promotion, Sale, SaleLine, Salon, Service, Staff
+from app.models import Booking, ClientPackage, ClientRecord, Payment, Product, Promotion, Sale, SaleLine, Salon, Service, Staff
 from app.schemas.offer import BookingOffers
-from app.schemas.sale import CancelRequest, MethodTotal, ProductLine, ReceiptSent, RefundRequest, SaleCreateRequest, SaleRead, SalesPeriod
+from app.schemas.sale import (
+    CancelRequest, LaterPayment, MethodTotal, MoneyOwed, OwedSale, ProductLine, ReceiptSent, RefundRequest, SaleCreateRequest, SaleRead,
+    SalesPeriod, WriteOffRequest,
+)
 
 router = APIRouter(prefix="/dashboard/sales", tags=["sales"])
 
@@ -84,6 +87,20 @@ def _take_from_stock(item: ProductLine, salon_id: uuid.UUID, db: Session) -> Sal
     return SaleLine(kind="product", name=product.name, quantity=item.quantity, unit_price=product.price, product_id=product.id)
 
 
+def _client(payload: SaleCreateRequest, booking: Booking | None, salon_id: uuid.UUID, db: Session) -> ClientRecord | None:
+    """Call with the salon locked."""
+    if booking is not None:
+        if booking.client_record_id is None and booking.customer_phone:
+            client_records.attach(db, booking)  # from before there were records
+        return db.get(ClientRecord, booking.client_record_id) if booking.client_record_id else None
+    if payload.client_id is None:
+        return None
+    record = db.query(ClientRecord).filter(ClientRecord.id == payload.client_id, ClientRecord.salon_id == salon_id).first()
+    if record is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Client not found")
+    return record
+
+
 @router.post("", response_model=SaleRead, status_code=status.HTTP_201_CREATED)
 def record_sale(payload: SaleCreateRequest, admin: dict = Depends(get_current_salon_admin), db: Session = Depends(get_db)):
     salon_id = uuid.UUID(admin["salon_id"])
@@ -119,12 +136,16 @@ def record_sale(payload: SaleCreateRequest, admin: dict = Depends(get_current_sa
     discount = _discount(payload, subtotal) if off_service is None else off_service
     total = subtotal - discount
     paid = sum((p.amount for p in payload.payments), Decimal(0))
-    if paid != total:
+    client = _client(payload, booking, salon_id, db)
+    if paid < total and payload.rest_later and client is None:
+        raise _invalid("Choose which client pays the rest later.")
+    if paid > total or (paid < total and not payload.rest_later):
         raise _invalid(f"The payments add up to Rs. {paid:,.2f}, but the total is Rs. {total:,.2f}.")
 
     sale = Sale(
         salon_id=salon_id, booking_id=payload.booking_id, request_id=payload.request_id,
-        customer_name=booking.customer_name if booking else payload.customer_name,
+        customer_name=booking.customer_name if booking else client.name if client else payload.customer_name,
+        client_record_id=client.id if client else None, owed=total - paid, written_off=Decimal(0),
         subtotal=subtotal, discount=discount, discount_reason=reason if discount else "", total=total,
         promotion_id=payload.promotion_id, used_package_id=payload.used_package_id, lines=lines,
         payments=[Payment(salon_id=salon_id, kind="payment", method=p.method, amount=p.amount) for p in payload.payments],
@@ -145,6 +166,22 @@ def list_booking_offers(booking_id: uuid.UUID, admin: dict = Depends(get_current
     found = offers.for_booking(db, booking)
     db.commit()
     return found
+
+
+@router.get("/owed", response_model=MoneyOwed)
+def list_owed(admin: dict = Depends(get_current_salon_admin), db: Session = Depends(get_db)):
+    rows = (
+        db.query(Sale, ClientRecord.phone).outerjoin(ClientRecord, ClientRecord.id == Sale.client_record_id)
+        .filter(Sale.salon_id == uuid.UUID(admin["salon_id"]), Sale.owed > 0).order_by(Sale.created_at, Sale.number).all()
+    )
+    age = lambda sale: (localtime.today() - sale.created_at.astimezone(localtime.SALON_TZ).date()).days
+    return MoneyOwed(
+        total=sum((sale.owed for sale, _ in rows), Decimal(0)),
+        sales=[
+            OwedSale(client_id=sale.client_record_id, phone=phone or "", days=age(sale), sale=SaleRead.model_validate(sale))
+            for sale, phone in rows
+        ],
+    )
 
 
 @router.get("", response_model=SalesPeriod)
@@ -189,21 +226,61 @@ def _put_back(sale: Sale, db: Session) -> None:
             product.stock += item.quantity
 
 
+@router.post("/{sale_id}/payments", response_model=SaleRead, status_code=status.HTTP_201_CREATED)
+def add_payment(
+    sale_id: uuid.UUID, payload: LaterPayment, admin: dict = Depends(get_current_salon_admin), db: Session = Depends(get_db)
+):
+    """Something more of what is owed."""
+    lock_salon(db, uuid.UUID(admin["salon_id"]))
+    sale = _own_sale(sale_id, admin, db)
+    db.refresh(sale)  # another payment may just have been saved
+    if payload.request_id is not None and any(p.request_id == payload.request_id for p in sale.payments):
+        return sale
+    if payload.amount > sale.owed:
+        raise _conflict(f"Only Rs. {sale.owed:,.2f} is still owed." if sale.owed else "Nothing is owed on this sale.")
+    payment = Payment(salon_id=sale.salon_id, kind="payment", method=payload.method, amount=payload.amount, request_id=payload.request_id)
+    cash.put_in_drawer(db, sale.salon_id, [payment])
+    sale.payments.append(payment)
+    before = sale.owed
+    sale.owed = before - payload.amount
+    audit.record(db, admin, "sale.payment", f"Receipt {sale.number}", {"owed": [f"{before:.2f}", f"{sale.owed:.2f}"]})
+    db.commit()
+    return sale
+
+
+@router.post("/{sale_id}/write-off", response_model=SaleRead)
+def write_off(
+    sale_id: uuid.UUID, payload: WriteOffRequest, admin: dict = Depends(get_current_salon_admin), db: Session = Depends(get_db)
+):
+    """For money that will never be paid. What was paid and earned stays."""
+    lock_salon(db, uuid.UUID(admin["salon_id"]))
+    sale = _own_sale(sale_id, admin, db)
+    db.refresh(sale)
+    if not sale.owed:
+        raise _conflict("Nothing is owed on this sale.")
+    audit.record(db, admin, "sale.written_off", f"Receipt {sale.number}", {"owed": [f"{sale.owed:.2f}", "0.00"], "reason": ["", payload.reason]})
+    sale.written_off, sale.owed = sale.written_off + sale.owed, Decimal(0)
+    db.commit()
+    return sale
+
+
 @router.post("/{sale_id}/cancel", response_model=SaleRead)
 def cancel_sale(
     sale_id: uuid.UUID, payload: CancelRequest, admin: dict = Depends(get_current_salon_admin), db: Session = Depends(get_db)
 ):
-    """Undoes a sale without money, such as a package visit recorded by mistake."""
+    """Undoes a sale nobody paid for, such as a package visit recorded by mistake."""
     lock_salon(db, uuid.UUID(admin["salon_id"]))
     sale = _own_sale(sale_id, admin, db)
     db.refresh(sale)
     if sale.cancelled:
         raise _conflict("This sale is already undone.")
-    if sale.total > 0:
+    if sale.paid > 0:
         raise _conflict("Refund this sale instead.")
     if payload.restock:
         _put_back(sale, db)
-    sale.cancelled = True
+    sale.cancelled, sale.owed = True, Decimal(0)
+    for item in sale.lines:
+        item.commission = Decimal(0)
     audit.record(db, admin, "sale.cancelled", f"Receipt {sale.number}", {"reason": ["", payload.reason]})
     db.commit()
     return sale
@@ -216,16 +293,17 @@ def refund_sale(
     lock_salon(db, uuid.UUID(admin["salon_id"]))
     sale = _own_sale(sale_id, admin, db)
     db.refresh(sale)  # another refund may just have been saved
-    left = sale.total - sale.refunded
+    left = sale.paid - sale.refunded
     if payload.amount > left:
         raise _conflict(f"Only Rs. {left:,.2f} of this sale can still be refunded.")
     if payload.restock:
         if payload.amount != left:
             raise _conflict("Products only go back into stock with a full refund.")
         _put_back(sale, db)
-    sale.cancelled = payload.amount == left
     before = sale.refunded
-    back = commission.taken_back(sale, payload.amount)
+    back = commission.taken_back(sale, payload.amount, everything=payload.amount == left)
+    if payload.amount == left:
+        sale.cancelled, sale.owed = True, Decimal(0)
     given_back = Payment(
         salon_id=sale.salon_id, kind="refund", method=payload.method, amount=payload.amount, reason=payload.reason,
         commission=sum((part.amount for part in back), Decimal(0)), commissions=back,

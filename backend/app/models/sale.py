@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Numeric, String, UniqueConstraint, false
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Numeric, String, UniqueConstraint, false, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -21,7 +21,9 @@ class Sale(Base):
         UniqueConstraint("salon_id", "number", name="uq_sales_number"),
         UniqueConstraint("salon_id", "request_id", name="uq_sales_request"),
         CheckConstraint("discount >= 0 AND discount <= subtotal AND total = subtotal - discount", name="ck_sales_balance"),
+        CheckConstraint("owed >= 0 AND written_off >= 0 AND owed + written_off <= total", name="ck_sales_owed"),
         Index("ix_sales_salon_created", "salon_id", "created_at"),
+        Index("ix_sales_owed", "salon_id", "created_at", postgresql_where=text("owed > 0")),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -36,8 +38,14 @@ class Sale(Base):
     discount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     discount_reason: Mapped[str] = mapped_column(String(100), default="")
     total: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    # Still to be paid, by a known client. Money given back is not owed again.
+    owed: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0, server_default="0")
+    written_off: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0, server_default="0")  # was owed, and won't be paid
+    client_record_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("client_records.id", ondelete="SET NULL", name="fk_sales_client_record_id"), index=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
-    # Fully refunded, or undone when nothing was paid. Then the booking can be paid again and what it used is free again.
+    # Everything paid was given back, or undone when nothing was paid. Then the booking can be paid again and what it used is free again.
     cancelled: Mapped[bool] = mapped_column(default=False, server_default=false())
     promotion_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("promotions.id", ondelete="SET NULL", name="fk_sales_promotion_id"), index=True
@@ -51,6 +59,11 @@ class Sale(Base):
 
     lines: Mapped[list["SaleLine"]] = relationship(order_by="SaleLine.position", lazy="selectin")
     payments: Mapped[list["Payment"]] = relationship(order_by="Payment.created_at", lazy="selectin")
+
+    @property
+    def paid(self) -> Decimal:
+        """Before refunds."""
+        return sum((p.amount for p in self.payments if p.kind == "payment"), Decimal(0))
 
     @property
     def refunded(self) -> Decimal:
@@ -89,6 +102,7 @@ class Payment(Base):
     __tablename__ = "payments"
     __table_args__ = (
         CheckConstraint("amount > 0 AND kind IN ('payment', 'refund')", name="ck_payments_amount"),
+        UniqueConstraint("sale_id", "request_id", name="uq_payments_request"),
         Index("ix_payments_salon_created", "salon_id", "created_at"),
     )
 
@@ -99,6 +113,7 @@ class Payment(Base):
     method: Mapped[str] = mapped_column(String(20))
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     reason: Mapped[str] = mapped_column(String(200), default="")
+    request_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # as for a sale, for payments added later
     # The drawer that cash went into or came out of. Empty when none was open.
     drawer_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("cash_drawers.id", ondelete="SET NULL", name="fk_payments_drawer_id"), index=True

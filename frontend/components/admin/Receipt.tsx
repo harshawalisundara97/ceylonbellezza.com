@@ -38,6 +38,8 @@ export default function Receipt({ sale, salon }: { sale: Sale; salon: SalonProfi
             amount={payment.kind === "payment" ? formatMoney(payment.amount) : `− ${formatMoney(payment.amount)}`}
           />
         ))}
+        {sale.owed > 0 && <Row label="Still to pay" amount={formatMoney(sale.owed)} strong />}
+        {sale.written_off > 0 && <Row label="Not paid" amount={formatMoney(sale.written_off)} />}
       </div>
     </div>
   );

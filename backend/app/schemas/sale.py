@@ -44,6 +44,9 @@ class SaleCreateRequest(BaseModel):
     # Left out for someone who walked in.
     booking_id: uuid.UUID | None = None
     customer_name: text(150) = ""
+    client_id: uuid.UUID | None = None  # for someone who walked in and is known. A booking has its own
+    # The client pays the rest another day. Without it, payments that don't add up are refused as a mistake.
+    rest_later: bool = False
     services: list[ServiceLine] = Field(default=[], max_length=20)
     extras: list[ExtraLine] = Field(default=[], max_length=20)
     products: list[ProductLine] = Field(default=[], max_length=50)
@@ -66,6 +69,8 @@ class SaleCreateRequest(BaseModel):
             raise ValueError("Promotions and packages are for bookings")
         if self.booking_id is not None and self.services:
             raise ValueError("A booking has its own service. Add anything else as an extra")
+        if self.booking_id is not None and self.client_id is not None:
+            raise ValueError("A booking has its own client")
         if self.booking_id is None and not self.products and not self.services:
             raise ValueError("Choose a service or a product")
         ids = [item.product_id for item in self.products]
@@ -74,11 +79,20 @@ class SaleCreateRequest(BaseModel):
         return self
 
 
+class LaterPayment(PaymentIn):
+    # The same one again counts once.
+    request_id: uuid.UUID | None = None
+
+
+class WriteOffRequest(BaseModel):
+    reason: line(200)
+
+
 class RefundRequest(BaseModel):
     method: PaymentMethod
     amount: Paid
     reason: line(200)
-    # Only with the refund that completes the sale. Otherwise the stock is changed on the product.
+    # Only with the refund that gives back all that was paid. Otherwise the stock is changed on the product.
     restock: bool = False
 
 
@@ -118,13 +132,28 @@ class SaleRead(BaseModel):
     discount: float
     discount_reason: str
     total: float
+    paid: float  # before refunds
     refunded: float
+    owed: float
+    written_off: float
     cancelled: bool
     created_at: datetime
     lines: list[SaleLineRead]
     payments: list[PaymentRead]
 
     model_config = {"from_attributes": True}
+
+
+class OwedSale(BaseModel):
+    client_id: uuid.UUID | None  # None when the client was deleted
+    phone: str
+    days: int  # since it was sold
+    sale: SaleRead
+
+
+class MoneyOwed(BaseModel):
+    total: float
+    sales: list[OwedSale]  # the oldest first
 
 
 class MethodTotal(BaseModel):

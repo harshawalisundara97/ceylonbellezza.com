@@ -4,9 +4,11 @@ import { FormEvent, useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { adminFetch } from "@/lib/adminApi";
 import type { AdminService, DashboardBooking, StaffMember } from "@/lib/adminData";
+import type { ClientItem } from "@/lib/clientRecords";
 import { formatMoney } from "@/lib/format";
 import { BookingOffers, fetchBookingOffers, longDay } from "@/lib/offers";
 import { fetchProducts, fromCents, METHODS, PaymentMethod, Product, recordSale, Sale, toCents } from "@/lib/sales";
+import ClientPicker from "@/components/admin/ClientPicker";
 import Button from "@/components/ui/Button";
 import Dropdown from "@/components/ui/Dropdown";
 import Field from "@/components/ui/Field";
@@ -44,6 +46,9 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
   const [method, setMethod] = useState<PaymentMethod>("cash");
   // Paid in two ways: this much the second way, the rest the first.
   const [split, setSplit] = useState<{ method: PaymentMethod; amount: string } | null>(null);
+  // The client pays the rest another day: this much now.
+  const [now, setNow] = useState<string | null>(null);
+  const [client, setClient] = useState<ClientItem | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -83,6 +88,7 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
   const offCents = promotion ? Math.round(promotion.discount * 100) : usedPackage ? Math.round((booking?.price ?? 0) * 100) : null;
   const discountCents = offCents !== null ? offCents : !discount.trim() ? 0 : discountKind === "amount" ? toCents(discount) : percent === null ? null : Math.round((subtotal * percent) / 100);
   const total = subtotal - (discountCents ?? 0);
+  const nowCents = now === null ? null : toCents(now);
   const splitCents = split ? toCents(split.amount) : 0;
 
   function problem(): string | null {
@@ -97,6 +103,10 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
     }
     if (extraCents.some((cents) => cents === null)) return "Enter a price for each extra.";
     if (discountCents === null || total < 0) return "Check the discount.";
+    if (now !== null) {
+      if (nowCents === null || nowCents >= total) return "Enter what is paid now: less than the total, or 0.";
+      if (!booking && !client) return "Choose which client pays the rest later.";
+    }
     if (split && (!splitCents || splitCents >= total)) return "The second payment must be more than nothing and less than the total.";
     return null;
   }
@@ -107,13 +117,15 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
     setError(wrong);
     if (wrong) return;
     setBusy(true);
-    const payments = [{ method, cents: total - (splitCents ?? 0) }, ...(split ? [{ method: split.method, cents: splitCents ?? 0 }] : [])];
+    const payments = [{ method, cents: now !== null ? nowCents ?? 0 : total - (splitCents ?? 0) }, ...(split ? [{ method: split.method, cents: splitCents ?? 0 }] : [])];
     try {
       onPaid(
         await recordSale({
           request_id: requestId,
           booking_id: booking?.id,
           customer_name: customer,
+          client_id: now !== null && !booking ? client?.id : undefined,
+          rest_later: now !== null,
           services: done.map((item) => ({
             service_id: item.service.id,
             staff_id: item.staffId || null,
@@ -153,7 +165,7 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy}>Back</Button>
-          <Button type="submit" form="payment-form" loading={busy}>Record {formatMoney(Math.max(0, total) / 100)}</Button>
+          <Button type="submit" form="payment-form" loading={busy}>Record {formatMoney((now !== null ? nowCents ?? 0 : Math.max(0, total)) / 100)}</Button>
         </>
       }
     >
@@ -241,7 +253,7 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
             </Button>
           )}
         </div>
-        {!booking && (
+        {!booking && now === null && (
           <Field label="Client" htmlFor="sale-client" optional>
             <Input id="sale-client" maxLength={150} value={customer} onChange={(e) => setCustomer(e.target.value)} />
           </Field>
@@ -283,9 +295,23 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
             </Field>
           )}
         </div>
-        <Button type="button" variant="ghost" size="sm" onClick={() => setSplit(split ? null : { method: method === "cash" ? "card" : "cash", amount: "" })}>
+        {now === null && <Button type="button" variant="ghost" size="sm" onClick={() => setSplit(split ? null : { method: method === "cash" ? "card" : "cash", amount: "" })}>
           {split ? "Paid in one way" : "Paid in two ways"}
-        </Button>
+        </Button>}
+        {total > 0 && (
+          <label className="flex items-center gap-2.5 text-sm text-ink">
+            <input type="checkbox" className="h-4 w-4 accent-accent" checked={now !== null} onChange={(e) => { setNow(e.target.checked ? "" : null); setSplit(null); }} />
+            The client pays the rest later
+          </label>
+        )}
+        {now !== null && (
+          <div className="space-y-4 rounded-sm border border-line/80 p-3">
+            {!booking && <ClientPicker value={client} onChange={setClient} />}
+            <Field label="Paid now (Rs.)" htmlFor="paid-now" hint={nowCents !== null && nowCents < total ? `${formatMoney((total - nowCents) / 100)} will be owed` : "0 if nothing is paid today"}>
+              <Input id="paid-now" inputMode="decimal" required value={now} onChange={(e) => setNow(e.target.value)} />
+            </Field>
+          </div>
+        )}
         <p className="flex justify-between border-t border-line pt-4 font-serif text-2xl font-semibold text-ink" aria-live="polite">
           <span>Total</span><span className="tabular">{formatMoney(Math.max(0, total) / 100)}</span>
         </p>

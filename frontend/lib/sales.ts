@@ -22,8 +22,14 @@ export interface Sale {
   discount: number;
   discount_reason: string;
   total: number;
+  /** Before refunds. */
+  paid: number;
   refunded: number;
-  /** Fully refunded, or undone when nothing was paid. */
+  /** Still to be paid by the client. */
+  owed: number;
+  /** Was owed, and will not be paid. */
+  written_off: number;
+  /** Everything paid was given back, or undone when nothing was paid. */
   cancelled: boolean;
   created_at: string;
   lines: { kind: string; name: string; quantity: number; unit_price: number; amount: number }[];
@@ -37,11 +43,21 @@ export interface SalesPeriod {
   refunded: number;
 }
 
+export interface MoneyOwed {
+  total: number;
+  /** The oldest first. */
+  sales: { client_id: string | null; phone: string; days: number; sale: Sale }[];
+}
+
 export interface NewSale {
   /** The same one again returns the first receipt instead of selling twice. */
   request_id: string;
   booking_id?: string;
   customer_name?: string;
+  /** Someone known who walked in. A booking has its own client. */
+  client_id?: string;
+  /** The client pays the rest another day. */
+  rest_later?: boolean;
   /** For someone without a booking. */
   services?: { service_id: string; staff_id: string | null; extras: { name: string; price: string }[] }[];
   products: { product_id: string; quantity: number }[];
@@ -60,6 +76,9 @@ const post = <T>(path: string, body: unknown = {}) => adminFetch<T>(`/dashboard/
 export const recordSale = (sale: NewSale) => post<Sale>("", sale);
 export const refundSale = (id: string, refund: { method: PaymentMethod; amount: string; reason: string; restock: boolean }) => post<Sale>(`/${id}/refunds`, refund);
 export const cancelSale = (id: string, undo: { reason: string; restock: boolean }) => post<Sale>(`/${id}/cancel`, undo);
+export const addPayment = (id: string, payment: { method: PaymentMethod; amount: string; request_id: string }) => post<Sale>(`/${id}/payments`, payment);
+export const writeOff = (id: string, reason: string) => post<Sale>(`/${id}/write-off`, { reason });
+export const fetchOwed = () => adminFetch<MoneyOwed>("/dashboard/sales/owed");
 export const emailReceipt = (id: string) => post<{ email_sent: boolean }>(`/${id}/email`);
 export const fetchBookingSales = (bookingId: string) => adminFetch<SalesPeriod>(`/dashboard/sales?booking_id=${bookingId}`).then((p) => p.sales);
 export const fetchSales = (days: Period) => adminFetch<SalesPeriod>(`/dashboard/sales?${periodQuery(days)}`);

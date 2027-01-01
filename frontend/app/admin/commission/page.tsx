@@ -102,7 +102,7 @@ export default function CommissionPage() {
   const list = "divide-y divide-hairline rounded-lg border border-line/80 bg-card shadow-xs";
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Money" title="Commission" description="Each stylist's share of what clients paid for their services and extras. Products earn none. When you pay it out, add it to your expenses." />
+      <PageHeader eyebrow="Money" title="Commission" description="Each stylist's share of the price of their services and extras, after discounts. It is earned on the day of the sale, also when the client pays later. Products earn none. When you pay it out, add it to your expenses." />
       <PeriodPicker value={days} onChange={setDays} />
       {error && <ErrorState message={error} onRetry={load} />}
       {(!earned || !rates) && !error && <Skeleton className="h-72 rounded-lg" />}
