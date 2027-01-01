@@ -1,6 +1,7 @@
 # Progress
 
 Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.md). Order: [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+New session or account: [HANDOVER.md](HANDOVER.md).
 
 | | |
 |---|---|
