@@ -30,6 +30,8 @@ class Limit:
 # Many phones in Sri Lanka share one address, so limits per address stay generous.
 LOGIN_PER_ACCOUNT = Limit("login-account", 10, timedelta(minutes=15))  # one address trying one account
 LOGIN_PER_ADDRESS = Limit("login-address", 60, timedelta(minutes=15))
+SECOND_STEP = Limit("second-step", 10, timedelta(minutes=15))
+SECOND_STEP_PER_DAY = Limit("second-step-day", 30, timedelta(days=1))  # a guess is right 3 times in a million
 RESET_PER_ACCOUNT = Limit("reset-account", 5, timedelta(hours=1))
 RESET_PER_ADDRESS = Limit("reset-address", 20, timedelta(hours=1))
 CLIENT_LINK_PER_EMAIL = Limit("client-link-email", 5, timedelta(hours=1))
@@ -82,3 +84,17 @@ def enforce(db: Session, limit: Limit, *who: str, message: str = "Too many attem
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=message, headers={"Retry-After": str(wait)}
         )
+
+
+def enforce_codes(db: Session, purpose: str, account_id, session_version: int) -> None:
+    """Counted for the account, wherever the attempts come from: only someone with the password gets this far.
+
+    A new password raises the version and so starts a new count. Otherwise whoever
+    knows the old password could keep the operator out.
+    """
+    who = (purpose, str(account_id), str(session_version))
+    enforce(db, SECOND_STEP, *who, message="Too many attempts. Please wait 15 minutes and try again.")
+    enforce(
+        db, SECOND_STEP_PER_DAY, *who,
+        message="Too many attempts today. Reset your password to try again now: someone else may know it.",
+    )

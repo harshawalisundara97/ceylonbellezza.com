@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 
+from app import two_step
 from app.admin import SESSION_KEY
 from app.auth.security import hash_password
 from app.config import Settings, settings
@@ -15,6 +16,7 @@ from app.main import create_app
 from app.models import PlatformAdmin, Salon, SalonAdmin
 from tests.conftest import platform_token
 
+KEY = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
 PANEL_SECRET = "panel-session-secret-only-used-by-the-tests"
 OFF = {"enable_sqladmin": False, "sqladmin_allow_edits": False, "sqladmin_session_secret": "", "enable_api_docs": False}
 VIEW_ONLY = {**OFF, "enable_sqladmin": True, "sqladmin_session_secret": PANEL_SECRET}
@@ -38,7 +40,9 @@ def make_client(db_session, monkeypatch):
 @pytest.fixture()
 def records(db_session):
     salon = Salon(slug="glamour-lk", name="Glamour Salon", category="unisex", address="123 Galle Rd", city="Colombo")
-    platform_admin = PlatformAdmin(email="team@example.com", password_hash=hash_password("adminpass"))
+    platform_admin = PlatformAdmin(
+        email="team@example.com", password_hash=hash_password("adminpass"), two_step_secret=two_step.encrypt(KEY)
+    )
     db_session.add_all([salon, platform_admin])
     db_session.commit()
     salon_admin = SalonAdmin(salon_id=salon.id, email="owner@example.com", password_hash=hash_password("ownerpass"))
@@ -47,8 +51,10 @@ def records(db_session):
     return {"salon": salon, "platform-admin": platform_admin, "salon-admin": salon_admin}
 
 
-def _sign_in(client, password="adminpass"):
-    return client.post("/admin/login", data={"username": "team@example.com", "password": password})
+def _sign_in(client, password="adminpass", code=None):
+    """The panel's form has no field for the code, so it is typed straight after the password."""
+    code = two_step.code_at(KEY, two_step.current_step()) if code is None else code
+    return client.post("/admin/login", data={"username": "team@example.com", "password": password + code})
 
 
 def _platform_headers():
@@ -111,6 +117,23 @@ def test_panel_needs_a_sign_in(make_client, records):
     assert _is_sent_to_login(client.get("/admin/salon/list"))
 
 
+def test_panel_needs_a_new_code_as_well(make_client, records, monkeypatch):
+    monkeypatch.setattr(two_step, "current_step", lambda: 50_000_000)
+    client = make_client(VIEW_ONLY)
+    assert _sign_in(client, code="").status_code == 400
+    assert _sign_in(client, code="000000").status_code == 400
+    assert _sign_in(client).status_code == 302
+    assert _sign_in(client).status_code == 400
+
+
+def test_panel_is_closed_to_operators_without_two_step(make_client, records, db_session):
+    records["platform-admin"].two_step_secret = None
+    db_session.commit()
+    client = make_client(VIEW_ONLY)
+    assert _sign_in(client, code="").status_code == 400
+    assert _sign_in(client).status_code == 400
+
+
 def test_view_only_panel_shows_records(make_client, records):
     client = make_client(VIEW_ONLY)
     assert _sign_in(client).status_code == 302
@@ -160,6 +183,7 @@ def test_password_hashes_are_never_shown(make_client, records, identity):
         assert record.email in response.text
         assert "$2b$" not in response.text
         assert "password_hash" not in response.text
+        assert "two_step_secret" not in response.text and "recovery_codes" not in response.text
 
 
 def test_session_does_not_contain_an_api_token(make_client, records):

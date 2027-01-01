@@ -54,6 +54,7 @@ def old_data(alembic_config):
         "INSERT INTO staff (id, salon_id, name, bio) VALUES "
         "('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000001', 'N', '')"
     )
+    _run("INSERT INTO platform_admins (id, email, password_hash) VALUES ('00000000-0000-0000-0000-000000000009', 'o@example.com', 'x')")
     # Two overlapping bookings: the old rules allowed them, so the migration has to cope.
     for number, minutes in (("4", 0), ("5", 15)):
         _run(
@@ -76,6 +77,8 @@ def test_upgrade_keeps_and_completes_existing_bookings(alembic_config, old_data)
     assert rows[0]["price"] == 1500
     assert len({row["reference"] for row in rows}) == 2
     assert len(_run("SELECT * FROM staff_services")) == 1
+    (operator,) = _run("SELECT * FROM platform_admins")
+    assert (operator["email"], operator["two_step_secret"], operator["recovery_codes"]) == ("o@example.com", None, [])
 
 
 def test_migrations_match_the_models(alembic_config):

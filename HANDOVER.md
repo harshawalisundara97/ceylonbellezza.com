@@ -14,56 +14,47 @@ There is no `PROJECT_MAP.md`: the layout is in [README.md](README.md#project-lay
 | Project | Ceylon Bellezza: a salon booking marketplace for Sri Lanka, with a console for salons and one for the operator |
 | Repository | https://github.com/harshawalisundara97/ceylonbellezza.com |
 | Branch | `main`, the only one allowed |
-| Latest code commit | `2f020c0` (CBZ-071). Later commits up to this handover only change documents: see `git log` |
-| CI on `2f020c0` | All four jobs passed: backend, site, dependencies, booking in a real browser |
-| Status | 55 of 187 tasks completed. None of the work since 291965f (API) and 492be56 (site) is live, as last checked on 29 December 2026 |
+| Latest code commit | CBZ-078: find it with `git log --grep CBZ-078`, and check its CI run with `gh run list` |
+| Status | 56 of 187 tasks completed. None of the work since 291965f (API) and 492be56 (site) is live, as last checked on 29 December 2026 |
 | In progress | Nothing. No half-finished code |
-| Next task | **CBZ-078**, two-step sign-in for operators (below) |
+| Next task | **CBZ-080**, invitation links instead of emailed passwords (below) |
 
 ## Done in the last session
 
-CBZ-071, the readiness check:
-- `GET /health/ready` answers 200 only when the database answers and is at the revision the code expects, otherwise 503 with the reason.
-- `backend/scripts/check_release.py` checks the API and the site after a release. It only reads.
-- New: `backend/app/routers/health.py`, `backend/scripts/check_release.py`, `backend/tests/test_check_release.py`, `HANDOVER.md`.
-  Changed: `backend/app/main.py`, `backend/app/config.py`, `backend/tests/test_health.py`, `docs/RELEASE.md` and the planning files. Deleted: none.
-
-Tests run on 1 January 2027: 731 backend tests and 17 site tests passed; lint had 0 errors and 40 warnings; the build passed.
-The release script was also tried against the real API and site on local servers, with a current and an older database.
+**CBZ-071**, the readiness check (`2f020c0`): `GET /health/ready`, and `backend/scripts/check_release.py` to look at the API and the site after a release.
 Not checked: whether Vercel shares the commit with the API. If not, `/health/ready` shows `unknown`.
 
-## Next task: CBZ-078, two-step sign-in for operators
+**CBZ-078**, two-step sign-in for operators:
+- It is required. Without it an operator only reaches the account page. Codes work once, attempts are limited, and turning it on ends older sessions.
+- `POST /auth/platform-admin/login` now answers with a `code_token` instead of a session; `/auth/platform-admin/code` gives the session.
+- The raw database panel asks for the code too, typed straight after the password.
+- Lost phone and recovery codes: `backend/scripts/reset_two_step.py`, run by the owner. How: [README.md](README.md#two-step-sign-in-for-operators).
+- Before changing `JWT_SECRET_KEY`, read [docs/RELEASE.md](docs/RELEASE.md#if-a-secret-leaks): the apps' keys are encrypted with it, and `TWO_STEP_PREVIOUS_SECRET` moves them.
+- New packages: `cryptography` and `segno`. Run `pip install -r requirements.txt` again in an existing environment.
+- New files: `backend/app/two_step.py`, `backend/app/routers/two_step.py`, `backend/alembic/versions/a1c4e7b20018_two_step_sign_in.py`,
+  `backend/scripts/reset_two_step.py`, `backend/tests/test_two_step.py`, `frontend/components/platform/TwoStepPanel.tsx`, `frontend/e2e/two-step.spec.mjs`.
 
-The requirement is its row in the backlog. Nothing has been built. How sign-in works today:
+Tests run on 1 January 2027: 776 backend tests, 17 site tests and 18 browser tests passed; lint had 0 errors and 40 warnings; the build passed.
+Not checked: scanning the picture with a real phone. The codes match the examples of the standard (RFC 6238).
+
+## Next task: CBZ-080, invitation links instead of emailed passwords
+
+The requirement is its row in the backlog. Nothing has been built. How it works today:
 
 | Where | What |
 |---|---|
-| `backend/app/routers/auth.py` | `platform_admin_login` checks the password and returns a session at once. `_limit_attempts` holds the limits |
-| `backend/app/auth/dependencies.py` | `session_token` makes sessions; `signed_in` checks `session_version` on every request; `_with_role` refuses with 428 while `must_change_password` is set |
-| `backend/app/models/admin.py` | `PlatformAdmin`, and `_Account`, which it shares with `SalonAdmin` |
-| `backend/app/admin.py` | The raw database panel has **its own** password sign-in (`PlatformAdminAuth`). Off by default, but it would be a way around the code |
-| `frontend/app/platform/login/page.tsx`, `frontend/components/admin/ConsoleLogin.tsx` | The form. `ConsoleLogin` is shared with the salon console |
-| `frontend/app/platform/account/page.tsx`, `frontend/components/admin/AccountPanel.tsx` | Where setting it up would fit |
-| `frontend/e2e/helpers.mjs` | `signInOperator` signs in with only a password, so the browser tests need a code too |
+| `backend/app/routers/leads.py` | `approve_lead` makes a temporary password, emails it, and returns it as `temporary_password` |
+| `backend/app/routers/sign_ins.py` | An owner types a first password for managers and stylists, or a new temporary one (`give_temporary_password`) |
+| `backend/app/routers/salons.py`, `backend/app/onboarding.py` | An operator adding a salon types the owner's first password; `add_salon` creates the account |
+| `backend/app/email.py` | `send_owner_invite` holds the password; `send_password_reset` shows how a link is sent |
+| `backend/app/routers/auth.py` | `reset_password`: a signed link that works once, because a new password raises `session_version`. Invitations can follow it |
+| `frontend/app/platform/leads/page.tsx`, `frontend/app/admin/sign-ins/page.tsx`, `frontend/components/ResetPasswordForm.tsx` | The pages involved |
 
-Suggested steps (a proposal, not decided), tests first:
-1. Migration `a1c4e7b20018`: the authenticator secret, the last used time step, and hashed recovery codes. Change `DATABASE_REVISION` in
-   `backend/app/routers/health.py` with it, or a test fails.
-2. After a right password, return a short-lived token that is only good for the second step, not a session. Follow the reset link's
-   `use` claim, which already keeps such tokens from working as sessions.
-3. Check the code under a row lock and remember its time step, so it works once. Limit attempts with `app/rate_limit.py`.
-4. Operators without it set up may only reach the setup, as `must_change_password` does today. Turning it on ends older sessions
-   (`end_sessions`), so none gets around it.
-5. Ask for it in the raw panel too. Record turning it on and off with `audit.record`, never the secret or a code.
-6. The site: the code step, setup and recovery codes, and the browser tests.
+Keep in mind:
+- Until the domain is verified (CBZ-019), emails do not reach real people. The operator or owner must still be able to copy the link and pass it on.
+- An account whose invitation was not used yet must not be able to sign in, and sending it again must end the earlier link.
 
-Settle before building:
-- **Ask the owner:** how an operator who lost both phone and recovery codes gets back in. A command run on the owner's computer, like
-  `scripts/rotate_admin_password.py`, would fit.
-- How the secret is protected in the database: it cannot be hashed, so encrypt it with a key from the settings.
-- CBZ-079 uses the same rules for salon staff, so keep the code usable for both kinds of account, without building that now.
-
-After it: CBZ-080, CBZ-082, CBZ-073, CBZ-074, CBZ-072, CBZ-081 (step 1 in the plan).
+After it: CBZ-082, CBZ-073, CBZ-074, CBZ-072, CBZ-081 (step 1 in the plan).
 
 ## Blocked
 

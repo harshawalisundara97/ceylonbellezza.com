@@ -15,12 +15,13 @@ interface AccountPanelProps {
   saveToken: (token: string) => void;
   onPasswordChanged: () => void;
   onSignedOut: () => void;
+  children?: React.ReactNode;
 }
 
 const EMPTY = { current: "", next: "", repeat: "" };
 
 /** Password and session settings, the same for salon owners and operators. */
-export default function AccountPanel({ request, saveToken, onPasswordChanged, onSignedOut }: AccountPanelProps) {
+export default function AccountPanel({ request, saveToken, onPasswordChanged, onSignedOut, children }: AccountPanelProps) {
   const { showToast } = useToast();
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState<string | null>(null);
@@ -65,6 +66,8 @@ export default function AccountPanel({ request, saveToken, onPasswordChanged, on
     <div className="max-w-xl space-y-6">
       <PageHeader eyebrow="You" title="Password and sign-in" description="If you were given a temporary password, choose your own here before you start." />
 
+      {children}
+
       <Card>
         <CardHeader title="Change password" description="Other devices signed in to this account will be signed out." />
         <form className="mt-5 space-y-4" onSubmit={changePassword}>
@@ -90,7 +93,7 @@ export default function AccountPanel({ request, saveToken, onPasswordChanged, on
       <ConfirmDialog
         open={confirming}
         title="Sign out on all devices?"
-        description="You will be signed out here too, and can sign in again with your password."
+        description="You will be signed out here too, and can sign in again."
         confirmLabel="Sign out everywhere"
         cancelLabel="Stay signed in"
         loading={ending}

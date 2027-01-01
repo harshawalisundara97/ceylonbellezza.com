@@ -27,6 +27,8 @@ from app.schemas.fields import NewPassword
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 RESET_LINK_LIFETIME = timedelta(hours=1)
+CODE_TOKEN_LIFETIME = timedelta(minutes=5)
+CODE_TOKEN_USE = "second-step"
 # Sending an email takes time, which would show whether the account exists.
 FORGOT_MIN_SECONDS = 1.5
 
@@ -43,6 +45,14 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     must_change_password: bool = False
+    must_set_up_two_step: bool = False
+
+
+class OperatorSignIn(TokenResponse):
+    """Either a session, or a `code_token` to send with a code to /auth/platform-admin/code."""
+
+    access_token: str | None = None
+    code_token: str | None = None
 
 
 class PasswordChangeRequest(BaseModel):
@@ -82,9 +92,11 @@ def _limit_attempts(request: Request, role: str, email: str, db: Session) -> Non
     enforce(db, LOGIN_PER_ACCOUNT, address, role, email.strip().lower(), message=message)
 
 
-def _token_response(account: PlatformAdmin | SalonAdmin, since: datetime | None = None) -> TokenResponse:
+def token_response(account: PlatformAdmin | SalonAdmin, since: datetime | None = None) -> TokenResponse:
     return TokenResponse(
-        access_token=session_token(account, since), must_change_password=account.must_change_password
+        access_token=session_token(account, since),
+        must_change_password=account.must_change_password,
+        must_set_up_two_step=isinstance(account, PlatformAdmin) and account.two_step_secret is None,
     )
 
 
@@ -95,16 +107,20 @@ def salon_admin_login(payload: LoginRequest, request: Request, db: Session = Dep
     if admin is None or not verify_password(payload.password, admin.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
     ensure_usable(admin, db)
-    return _token_response(admin)
+    return token_response(admin)
 
 
-@router.post("/platform-admin/login", response_model=TokenResponse)
+@router.post("/platform-admin/login", response_model=OperatorSignIn)
 def platform_admin_login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
     _limit_attempts(request, "platform", payload.email, db)
     admin = _find(db, PlatformAdmin, payload.email)
     if admin is None or not verify_password(payload.password, admin.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
-    return _token_response(admin)
+    if admin.two_step_secret is None:
+        return OperatorSignIn(**token_response(admin).model_dump())
+    # No role, so it is not a session.
+    claims = {"sub": str(admin.id), "sv": admin.session_version, "use": CODE_TOKEN_USE}
+    return OperatorSignIn(code_token=create_access_token(claims, lifetime=CODE_TOKEN_LIFETIME))
 
 
 @router.post("/refresh", response_model=TokenResponse)
@@ -112,7 +128,7 @@ def refresh(session: SignedIn = Depends(signed_in)):
     """A fresh token for someone still working, up to SESSION_LIMIT after they signed in."""
     if datetime.now(timezone.utc) >= session.since + SESSION_LIMIT:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Please sign in again.")
-    return _token_response(session.account, session.since)
+    return token_response(session.account, session.since)
 
 
 @router.post("/password", response_model=TokenResponse)
@@ -137,7 +153,7 @@ def change_password(
     session.account.set_password(payload.new_password)
     audit.record(db, audit.actor(session.account), "account.password_changed")
     db.commit()
-    return _token_response(session.account)
+    return token_response(session.account)
 
 
 @router.post("/end-sessions", status_code=status.HTTP_204_NO_CONTENT)

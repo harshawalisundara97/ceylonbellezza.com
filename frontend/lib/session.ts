@@ -12,6 +12,7 @@ export interface TokenStore {
 export interface SignInResult {
   access_token: string;
   must_change_password: boolean;
+  must_set_up_two_step: boolean;
 }
 
 /**

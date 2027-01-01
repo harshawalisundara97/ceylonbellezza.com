@@ -67,6 +67,9 @@ Both are off unless you turn them on with these settings:
 | `SQLADMIN_SESSION_SECRET` | Required by the panel: 32 random characters or more, different from `JWT_SECRET_KEY`. Without it the panel stays off and an error is logged |
 | `SQLADMIN_ALLOW_EDITS=true` | Also allows editing and deleting in the panel |
 
+Sign in to the panel with an operator's email, and in the password field the password followed
+directly by the six digits of the authenticator app. Recovery codes do not work there.
+
 The panel shows every salon's records, and changes made in it are not logged. On the
 live site keep it off, and turn it off again after any use. This panel is separate from
 the salon console, which is at `/admin` on the website.
@@ -90,7 +93,9 @@ Both scripts refuse to run without `ALLOW_DEMO_SEED=true`, and always refuse a
 database that is not on your own computer. The scripts contain no passwords.
 Random passwords are generated and shown once when the accounts are created. To
 choose your own (12 characters or more), set `DEMO_PLATFORM_ADMIN_PASSWORD` and
-`DEMO_OWNER_PASSWORD` in the shell before running the script. Do not put these three
+`DEMO_OWNER_PASSWORD` in the shell before running the script. The operator also needs a
+code: type the key that is shown into an authenticator app, or set your own (Base32) in
+`DEMO_PLATFORM_ADMIN_TWO_STEP_KEY`. Do not put these four
 variables in `backend/.env`: the app rejects settings it does not know.
 
 ### Changing an admin password
@@ -117,6 +122,27 @@ Use `salon_admins` for a salon owner. Both ways sign the account out everywhere.
 
 Changing `JWT_SECRET_KEY` signs everyone out and also ends every private booking link
 and password link already sent.
+
+### Two-step sign-in for operators
+
+Operators need their password and a code from an authenticator app. Until it is set up, the platform
+console only opens its account page. Each operator also gets ten recovery codes, each good for one sign-in.
+
+If someone lost both the phone and the codes, first be sure who is asking, then:
+
+```bash
+cd backend
+PYTHONPATH=. .venv/bin/python scripts/reset_two_step.py someone@example.com --reason "Lost phone, checked by video call"
+```
+
+It changes the database in `DATABASE_URL` and ends their sessions. Whoever has that address can run it; the
+activity log shows their computer's user name and the reason. They
+should set it up again at once, because until then the password alone is enough to do so.
+
+The apps' keys are encrypted with `JWT_SECRET_KEY`. Before changing it, read
+[If a secret leaks](docs/RELEASE.md#if-a-secret-leaks): without the old value, only recovery codes work.
+
+A code can be tried 10 times in 15 minutes and 30 times a day. A new password starts the count again.
 
 ## Releasing, backups and recovery
 

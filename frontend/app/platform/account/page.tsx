@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import AccountPanel from "@/components/admin/AccountPanel";
+import TwoStepPanel from "@/components/platform/TwoStepPanel";
 import { platformFetch } from "@/lib/platformApi";
 import { clearToken, saveToken } from "@/lib/platformAuth";
 
@@ -16,6 +17,8 @@ export default function PlatformAccountPage() {
         clearToken();
         router.push("/platform/login");
       }}
-    />
+    >
+      <TwoStepPanel />
+    </AccountPanel>
   );
 }

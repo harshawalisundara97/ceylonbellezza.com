@@ -83,6 +83,10 @@ const ACTION_LABEL: Record<string, string> = {
   "account.password_changed": "Changed their password",
   "account.password_reset": "Reset their password",
   "account.signed_out_everywhere": "Signed out everywhere",
+  "account.two_step_on": "Turned on two-step sign-in",
+  "account.two_step_off": "Turned off two-step sign-in",
+  "account.two_step_reset": "Two-step sign-in was reset",
+  "account.recovery_code_used": "Used a recovery code",
 };
 
 export default function PlatformActivityPage() {
@@ -132,7 +136,7 @@ export default function PlatformActivityPage() {
                   <p key={field} className="break-words text-taupe">{field.replaceAll("_", " ")}: {before || "none"} → {after || "none"}</p>
                 ))}
                 <p className="mt-0.5 break-words text-xs text-taupe">
-                  {entry.actor_role === "client" ? "The client" : `${entry.actor_email || "Deleted sign-in"} (${entry.actor_role === "platform_admin" ? "operator" : "salon"})`}{entry.salon_name && `, ${entry.salon_name}`}
+                  {entry.actor_role === "client" ? "The client" : entry.actor_role === "command" ? `${entry.actor_email} (command on the server)` : `${entry.actor_email || "Deleted sign-in"} (${entry.actor_role === "platform_admin" ? "operator" : "salon"})`}{entry.salon_name && `, ${entry.salon_name}`}
                 </p>
               </div>
             </li>

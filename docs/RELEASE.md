@@ -32,6 +32,8 @@ cd backend && PYTHONPATH=. .venv/bin/python scripts/check_release.py https://API
 - Every migration after `7e0680c5dc8b` runs (`a1c4e7b20001` onwards).
 - Between steps 3 and 4 the old API shows salons as usual, but answers every new booking with "already booked at that time".
 - Everyone must sign in again.
+- **Operators: sign in and set up two-step sign-in straight after the release**, and keep the recovery codes away from the phone.
+  Until then whoever knows the password could set it up first, so change the old demo passwords (CBZ-032) between steps 3 and 4.
 - Salons without opening hours or stylists' working hours stop taking online bookings until they add them.
 - Set in the API project: `EMAIL_FROM` and `ALERT_EMAIL` (both optional), and check `FRONTEND_URL` is the live site's
   address, because links in emails and browser access depend on it.
@@ -59,7 +61,7 @@ earlier cannot save bookings on the new database, so for that first release go f
 
 1. From `backend/` with the new code: `alembic downgrade 7e0680c5dc8b`. Bookings stay. What the new columns and tables
    held is lost: end times, agreed prices, references, opening hours, which stylist does what, the activity log, sales,
-   client records, reviews, and manager and stylist sign-ins. A cancelled booking whose time was booked again loses its stylist.
+   client records, reviews, two-step sign-in, and manager and stylist sign-ins. A cancelled booking whose time was booked again loses its stylist.
 2. Promote the previous API deployment.
 
 ## Restore the database
@@ -76,6 +78,10 @@ Use this when data was lost or damaged. Everything saved after the backup is los
 
 - Database password: change it at the provider, update `DATABASE_URL`, deploy the API.
 - `JWT_SECRET_KEY`: replace it and deploy. Everyone is signed out and private booking links stop working.
+  Put the old value in `TWO_STEP_PREVIOUS_SECRET` in the same step, or operators' authenticator codes stop working. Each operator's key
+  moves to the new secret at their next sign-in with the app. When all have signed in that way, remove the setting and deploy again. Anyone who did not
+  needs a recovery code or the [reset command](../README.md#two-step-sign-in-for-operators). Whoever has both the old secret and a copy
+  of the database can read the keys: in that case every operator should also set up two-step sign-in again.
 - An admin's password: see [Changing an admin password](../README.md#changing-an-admin-password).
 - Resend, Google or Anthropic keys: make a new one, update the setting, deploy, then delete the old one.
 

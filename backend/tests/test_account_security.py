@@ -1,20 +1,25 @@
 """CBZ-017, 018, 023: passwords can be changed and reset, and the server can end sessions."""
 
+import itertools
 import re
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from app import two_step
 from app.auth.dependencies import SESSION_LIMIT, session_token
 from app.auth.security import create_access_token, decode_access_token, hash_password
 from app.models import PlatformAdmin, Salon, SalonAdmin
 
+KEY = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
 EMAIL, OLD, NEW = "owner@example.com", "the-old-password", "a-brand-new-password"
 KINDS = {"salon": ("/auth/salon-admin/login", "/dashboard/services"), "platform": ("/auth/platform-admin/login", "/admin/leads")}
 
 
 @pytest.fixture(autouse=True)
 def no_waiting(monkeypatch):
+    # Each look at the clock is 30 seconds later, so every sign-in has a new code.
+    monkeypatch.setattr(two_step, "current_step", itertools.count(50_000_000).__next__)
     monkeypatch.setattr("app.routers.auth.FORGOT_MIN_SECONDS", 0)
 
 
@@ -25,7 +30,7 @@ def accounts(client, db_session):
     db_session.commit()
     rows = {
         "salon": SalonAdmin(salon_id=salon.id, email=EMAIL, password_hash=hash_password(OLD)),
-        "platform": PlatformAdmin(email=EMAIL, password_hash=hash_password(OLD)),
+        "platform": PlatformAdmin(email=EMAIL, password_hash=hash_password(OLD), two_step_secret=two_step.encrypt(KEY)),
     }
     db_session.add_all(rows.values())
     db_session.commit()
@@ -33,7 +38,11 @@ def accounts(client, db_session):
 
 
 def _login(client, kind, password, email=EMAIL):
-    return client.post(KINDS[kind][0], json={"email": email, "password": password})
+    response = client.post(KINDS[kind][0], json={"email": email, "password": password})
+    if response.status_code != 200 or not response.json().get("code_token"):
+        return response
+    code = two_step.code_at(KEY, two_step.current_step())
+    return client.post("/auth/platform-admin/code", json={"code_token": response.json()["code_token"], "code": code})
 
 
 def _auth(token):

@@ -6,6 +6,7 @@ from sqladmin import Admin, ModelView
 from sqladmin.authentication import AuthenticationBackend
 from starlette.requests import Request
 
+from app import two_step
 from app.auth.security import verify_password
 from app.config import Settings
 from app.database import engine, SessionLocal
@@ -17,7 +18,7 @@ from app.models.lead import SalonLead
 from app.models.salon import Salon
 from app.models.service import Service
 from app.models.staff import Staff, StaffAvailability
-from app.rate_limit import LOGIN_PER_ADDRESS, client_address, enforce
+from app.rate_limit import LOGIN_PER_ADDRESS, client_address, enforce, enforce_codes
 
 
 logger = logging.getLogger(__name__)
@@ -26,7 +27,10 @@ SESSION_KEY = "panel_expires_at"
 
 
 class PlatformAdminAuth(AuthenticationBackend):
-    """The session holds only an expiry time, never an API token."""
+    """The session holds only an expiry time, never an API token.
+
+    The form has no field for the authenticator code: it is typed straight after the password.
+    """
 
     def __init__(self, secret_key: str, session_minutes: int) -> None:
         super().__init__(secret_key)
@@ -39,12 +43,18 @@ class PlatformAdminAuth(AuthenticationBackend):
         try:
             enforce(db, LOGIN_PER_ADDRESS, client_address(request), "panel")
             admin = db.query(PlatformAdmin).filter(PlatformAdmin.email == email).first()
-        except HTTPException:  # too many attempts
+            password, code = password[:-6], password[-6:]
+            if not admin or not verify_password(password, admin.password_hash):
+                return False
+            enforce_codes(db, "sign-in", admin.id, admin.session_version)
+            db.refresh(admin, with_for_update=True)
+            if not two_step.use_app_code(admin, code):
+                return False
+            db.commit()
+        except (HTTPException, two_step.KeyUnreadable):  # an HTTPException means too many attempts
             return False
         finally:
             db.close()
-        if not admin or not verify_password(password, admin.password_hash):
-            return False
         request.session.clear()
         request.session[SESSION_KEY] = time.time() + self.session_seconds
         return True
@@ -67,8 +77,8 @@ class SalonView(ModelView, model=Salon):
 class PlatformAdminView(ModelView, model=PlatformAdmin):
     name = "Platform Admin"
     column_list = [PlatformAdmin.id, PlatformAdmin.email]
-    column_details_exclude_list = [PlatformAdmin.password_hash]
-    form_excluded_columns = [PlatformAdmin.password_hash, PlatformAdmin.session_version]
+    column_details_exclude_list = [PlatformAdmin.password_hash, PlatformAdmin.two_step_secret, PlatformAdmin.recovery_codes]
+    form_excluded_columns = [*column_details_exclude_list, PlatformAdmin.two_step_used, PlatformAdmin.session_version]
 
 
 class SalonAdminView(ModelView, model=SalonAdmin):

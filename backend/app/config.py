@@ -5,6 +5,8 @@ class Settings(BaseSettings):
     database_url: str
     test_database_url: str = ""
     jwt_secret_key: str
+    # The old JWT_SECRET_KEY, for a while after changing it: see "If a secret leaks" in docs/RELEASE.md.
+    two_step_previous_secret: str = ""
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
     google_maps_api_key: str = ""

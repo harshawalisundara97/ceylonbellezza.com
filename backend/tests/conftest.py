@@ -99,4 +99,4 @@ def member_token(salon, role, staff_id=None) -> str:
 
 
 def platform_token() -> str:
-    return _token_for(PlatformAdmin)
+    return _token_for(PlatformAdmin, two_step_secret="set up")  # without it the console stays closed

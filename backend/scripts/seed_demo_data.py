@@ -5,7 +5,8 @@ Run with:
 
 It refuses to run without ALLOW_DEMO_SEED=true or against a remote database.
 Sign-in passwords come from DEMO_PLATFORM_ADMIN_PASSWORD and DEMO_OWNER_PASSWORD
-if they are set. Otherwise random ones are generated and shown once.
+if they are set, and the operator's authenticator key from
+DEMO_PLATFORM_ADMIN_TWO_STEP_KEY. Otherwise random ones are generated and shown once.
 
 All salons, people and contact details below are fictional demo data.
 Gallery images point at the licensed stock photos bundled with the frontend
@@ -17,13 +18,14 @@ import logging
 
 from fastapi.testclient import TestClient
 
+from app import two_step
 from app.auth.dependencies import session_token
 from app.auth.security import hash_password
 from app.config import settings
 from app.database import SessionLocal
 from app.main import app
 from app.models import PlatformAdmin, SalonAdmin
-from scripts.demo_guard import demo_password, require_demo_database
+from scripts.demo_guard import demo_key, demo_password, require_demo_database
 
 PLATFORM_ADMIN_EMAIL = "admin@ceylonbellezza.com"
 
@@ -426,7 +428,7 @@ SALONS = [
 ]
 
 
-def ensure_platform_admin(password: str) -> tuple[str, bool]:
+def ensure_platform_admin(password: str, key: str, key_generated: bool) -> tuple[str, bool]:
     """Return a session token for the platform admin and whether the account was created now."""
     db = SessionLocal()
     try:
@@ -439,6 +441,11 @@ def ensure_platform_admin(password: str) -> tuple[str, bool]:
             print(f"Created platform admin: {PLATFORM_ADMIN_EMAIL}")
         else:
             print(f"Platform admin already exists, password unchanged: {PLATFORM_ADMIN_EMAIL}")
+        if admin.two_step_secret is None:
+            two_step.turn_on(admin, key, step=0)
+            db.commit()
+            if key_generated:
+                print(f"  Generated key for an authenticator app, shown once: {key}")
         return session_token(admin), created
     finally:
         db.close()
@@ -459,7 +466,9 @@ def main() -> None:
     platform_password, platform_generated = demo_password("DEMO_PLATFORM_ADMIN_PASSWORD")
     owner_password, owner_generated = demo_password("DEMO_OWNER_PASSWORD")
 
-    token, platform_created = ensure_platform_admin(platform_password)
+    key, key_generated = demo_key("DEMO_PLATFORM_ADMIN_TWO_STEP_KEY")
+
+    token, platform_created = ensure_platform_admin(platform_password, key, key_generated)
     if platform_created and platform_generated:
         print(f"  Generated password, shown once: {platform_password}")
     logging.getLogger("app").setLevel(logging.WARNING)  # request logs would hide the passwords shown here

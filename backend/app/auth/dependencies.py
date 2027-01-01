@@ -79,14 +79,23 @@ def _with_role(session: SignedIn, role: str, detail: str) -> None:
     if session.role != role:
         raise _unauthorized(detail)
     if session.account.must_change_password:
-        # 428 tells the console to open the change-password page.
+        # 428 tells the console to open the account page.
         raise HTTPException(
             status_code=status.HTTP_428_PRECONDITION_REQUIRED, detail="Please choose your own password first."
         )
 
 
-def get_current_platform_admin(session: SignedIn = Depends(signed_in)) -> dict:
+def get_operator_session(session: SignedIn = Depends(signed_in)) -> SignedIn:
+    """Only for setting up two-step sign-in. Everything else needs `get_current_platform_admin`."""
     _with_role(session, "platform_admin", "Platform admin access required")
+    return session
+
+
+def get_current_platform_admin(session: SignedIn = Depends(get_operator_session)) -> dict:
+    if session.account.two_step_secret is None:
+        raise HTTPException(
+            status_code=status.HTTP_428_PRECONDITION_REQUIRED, detail="Please set up two-step sign-in first."
+        )
     return audit.actor(session.account)
 
 

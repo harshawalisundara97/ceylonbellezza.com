@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import ForeignKey, String, false
+from sqlalchemy import JSON, BigInteger, ForeignKey, String, false
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -30,6 +30,11 @@ class _Account:
 
 class PlatformAdmin(_Account, Base):
     __tablename__ = "platform_admins"
+
+    # Two-step sign-in: see app/two_step.py. No secret means it is not set up yet.
+    two_step_secret: Mapped[str | None] = mapped_column(String(255))
+    two_step_used: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")  # time step of the last code
+    recovery_codes: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
 
 
 class SalonAdmin(_Account, Base):

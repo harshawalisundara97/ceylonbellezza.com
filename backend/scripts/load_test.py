@@ -83,7 +83,7 @@ def fill(db) -> None:
     salon = db.query(Salon).filter(Salon.slug == BUSY).one()
     db.add_all([
         SalonAdmin(email="owner@example.com", password_hash="unusable", salon_id=salon.id, role="owner"),
-        PlatformAdmin(email="operator@example.com", password_hash="unusable"),
+        PlatformAdmin(email="operator@example.com", password_hash="unusable", two_step_secret="unusable"),
     ])
     db.commit()
 

@@ -4,10 +4,11 @@ from pathlib import Path
 import pytest
 from sqlalchemy import text
 
+from app import two_step
 from app.auth.security import hash_password, verify_password
 from app.models import PlatformAdmin, Salon, SalonAdmin
 from scripts import rotate_admin_password, seed_demo_activity, seed_demo_data
-from scripts.demo_guard import demo_password, is_local_database, require_demo_database
+from scripts.demo_guard import demo_key, demo_password, is_local_database, require_demo_database
 from tests.conftest import TestSessionLocal
 
 LOCAL_URL = "postgresql://user:pw@localhost:5432/dev"
@@ -20,6 +21,7 @@ def clean_environment(monkeypatch):
     for name in (
         "ALLOW_DEMO_SEED",
         "DEMO_PLATFORM_ADMIN_PASSWORD",
+        "DEMO_PLATFORM_ADMIN_TWO_STEP_KEY",
         "DEMO_OWNER_PASSWORD",
         "PGHOST",
         "PGHOSTADDR",
@@ -114,6 +116,22 @@ def test_short_demo_password_is_refused_without_showing_it(monkeypatch):
     assert "short-one" not in str(refused.value)
 
 
+def test_demo_key_is_random_or_from_the_environment(monkeypatch):
+    first, generated = demo_key("DEMO_PLATFORM_ADMIN_TWO_STEP_KEY")
+    assert generated is True
+    assert first != demo_key("DEMO_PLATFORM_ADMIN_TWO_STEP_KEY")[0]
+    monkeypatch.setenv("DEMO_PLATFORM_ADMIN_TWO_STEP_KEY", first)
+    assert demo_key("DEMO_PLATFORM_ADMIN_TWO_STEP_KEY") == (first, False)
+
+
+@pytest.mark.parametrize("key", ["not base32!", "GEZDGNBV"])
+def test_bad_demo_key_is_refused_without_showing_it(monkeypatch, key):
+    monkeypatch.setenv("DEMO_PLATFORM_ADMIN_TWO_STEP_KEY", key)
+    with pytest.raises(SystemExit, match="Nothing was changed") as refused:
+        demo_key("DEMO_PLATFORM_ADMIN_TWO_STEP_KEY")
+    assert key not in str(refused.value)
+
+
 def test_no_password_is_written_in_the_scripts():
     for path in Path(seed_demo_data.__file__).parent.glob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
@@ -147,7 +165,12 @@ def test_seeding_creates_working_sign_ins_and_can_run_twice(client, db_session, 
         "/auth/salon-admin/login",
         json={"email": seed_demo_data.SALONS[-1]["admin_email"], "password": owner_password},
     )
-    assert platform_login.status_code == 200
+    key = output.split("authenticator app, shown once: ")[1].splitlines()[0]
+    second_step = client.post(
+        "/auth/platform-admin/code",
+        json={"code_token": platform_login.json()["code_token"], "code": two_step.code_at(key, two_step.current_step())},
+    )
+    assert second_step.status_code == 200
     assert owner_login.status_code == 200
 
     monkeypatch.delenv("DEMO_PLATFORM_ADMIN_PASSWORD")

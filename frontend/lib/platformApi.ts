@@ -50,14 +50,21 @@ export async function platformFetch<T>(path: string, options: RequestInit = {}):
   return response.json();
 }
 
-export async function loginPlatformAdmin(email: string, password: string): Promise<SignInResult> {
-  const response = await fetch(`${API_URL}/auth/platform-admin/login`, {
+/** With two-step sign-in on, the password only gives a `code_token` to send with the code. */
+export type OperatorSignIn = (SignInResult & { code_token: null }) | { code_token: string };
+
+async function signIn<T>(step: string, body: unknown): Promise<T> {
+  const response = await fetch(`${API_URL}/auth/platform-admin/${step}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify(body),
   });
   if (!response.ok) {
     throw new PlatformApiError(response.status, await apiErrorMessage(response, "We couldn't sign you in. Please try again."));
   }
   return response.json();
 }
+
+export const loginPlatformAdmin = (email: string, password: string) => signIn<OperatorSignIn>("login", { email, password });
+
+export const sendOperatorCode = (codeToken: string, code: string) => signIn<SignInResult>("code", { code_token: codeToken, code });

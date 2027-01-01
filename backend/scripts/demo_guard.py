@@ -1,10 +1,13 @@
 """Safety checks shared by the demo seed scripts."""
 
+import base64
 import os
 import secrets
 import sys
 
 from sqlalchemy.engine import make_url
+
+from app.two_step import new_key
 
 ALLOW_FLAG = "ALLOW_DEMO_SEED"
 MIN_PASSWORD_LENGTH = 12
@@ -59,3 +62,17 @@ def demo_password(variable: str) -> tuple[str, bool]:
     if problem:
         sys.exit(f"Refused: {variable} {problem}. Nothing was changed.")
     return password, False
+
+
+def demo_key(variable: str) -> tuple[str, bool]:
+    """Return (authenticator key, generated), from the environment or newly generated."""
+    key = os.environ.get(variable, "")
+    if not key:
+        return new_key(), True
+    try:
+        long_enough = len(base64.b32decode(key)) >= 16
+    except ValueError:
+        long_enough = False
+    if not long_enough:
+        sys.exit(f"Refused: {variable} needs to be 26 or more Base32 characters. Nothing was changed.")
+    return key, False

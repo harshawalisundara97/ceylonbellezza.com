@@ -1,3 +1,5 @@
+import { createHmac } from "node:crypto";
+
 async function fillIn(page, path, email, password) {
   await page.goto(path);
   await page.locator("input[type=email]").fill(email);
@@ -9,5 +11,31 @@ async function fillIn(page, path, email, password) {
 /** Signs a demo salon owner in to the console. */
 export const signIn = (page, email) => fillIn(page, "/admin/login", email, process.env.DEMO_OWNER_PASSWORD);
 
-export const signInOperator = (page) =>
-  fillIn(page, "/platform/login", "admin@ceylonbellezza.com", process.env.DEMO_PLATFORM_ADMIN_PASSWORD);
+/** What an authenticator app shows for this key, or will show `ahead` steps of 30 seconds later. */
+export function authenticatorCode(key, ahead = 0) {
+  const bits = [...key.replace(/=+$/, "")].map((letter) => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(letter).toString(2).padStart(5, "0")).join("");
+  const step = Buffer.alloc(8);
+  step.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + ahead));
+  const digest = createHmac("sha1", Buffer.from(bits.match(/.{8}/g).map((byte) => parseInt(byte, 2)))).update(step).digest();
+  return String((digest.readUInt32BE(digest[19] & 15) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
+
+let operatorToken;
+
+/** Signs in once and keeps the session for later tests: a code works only once. */
+export async function signInOperator(page) {
+  if (operatorToken) {
+    await page.goto("/platform/login");
+    await page.evaluate((token) => localStorage.setItem("cb_platform_token", token), operatorToken);
+    await page.goto("/platform");
+    return;
+  }
+  await page.goto("/platform/login");
+  await page.locator("input[type=email]").fill("admin@ceylonbellezza.com");
+  await page.locator("input[type=password]").fill(process.env.DEMO_PLATFORM_ADMIN_PASSWORD);
+  await page.locator("button[type=submit]").click();
+  await page.getByLabel("Code").fill(authenticatorCode(process.env.DEMO_PLATFORM_ADMIN_TWO_STEP_KEY));
+  await page.locator("button[type=submit]").click();
+  await page.waitForURL("**/platform");
+  operatorToken = await page.evaluate(() => localStorage.getItem("cb_platform_token"));
+}
