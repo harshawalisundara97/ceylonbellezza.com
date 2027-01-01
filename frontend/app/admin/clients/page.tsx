@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Contact } from "lucide-react";
+import { Contact, FileUp } from "lucide-react";
 import { ClientItem, ClientSort, fetchClients } from "@/lib/clientRecords";
 import { formatDate } from "@/lib/salonTime";
 import { PageHeader } from "@/components/ui/PageHeading";
 import SearchInput from "@/components/ui/SearchInput";
 import SegmentedControl from "@/components/ui/SegmentedControl";
+import { useAdminSalon } from "@/components/admin/AdminSalonContext";
+import ImportModal from "@/components/admin/ImportModal";
 import Avatar from "@/components/ui/Avatar";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
@@ -25,6 +27,8 @@ export default function ClientsPage() {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<ClientSort>("recent");
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+  const { salon } = useAdminSalon();
   const [loadingMore, setLoadingMore] = useState(false);
   const latest = useRef(0);
   const detailRef = useRef<HTMLDivElement>(null);
@@ -71,7 +75,10 @@ export default function ClientsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Appointments" title="Clients" description="Everyone who has booked with you. People are recognised by their email address, or by phone number when they gave no email." />
+      <PageHeader eyebrow="Appointments" title="Clients" description="Everyone who has booked with you, and those you bring from a spreadsheet. People are recognised by their email address, or by phone number when they gave no email."
+        actions={salon && salon.your_role !== "stylist" && <Button variant="secondary" onClick={() => setImporting(true)}><FileUp className="h-4 w-4" aria-hidden /> Import</Button>}
+      />
+      {importing && <ImportModal kind="clients" onClose={() => setImporting(false)} onSaved={() => { setImporting(false); load(); }} />}
       {error && <ErrorState message={error} onRetry={() => load()} />}
       {!clients && !error && (
         <div className="grid gap-4 lg:grid-cols-[380px_1fr]">

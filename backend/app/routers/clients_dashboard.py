@@ -30,7 +30,7 @@ PHONE_KEY = func.regexp_replace(func.regexp_replace(ClientRecord.phone, r"\D", "
 
 
 def _summaries(admin: dict, db: Session):
-    """One row for each client with at least one booking this account may see."""
+    """One row for each client. Stylists only get those with a booking they may see."""
     now = datetime.now(timezone.utc)
     completed = Booking.status == "completed"
     ahead = Booking.status.in_(("pending", "confirmed")) & (Booking.scheduled_at >= now)
@@ -47,7 +47,7 @@ def _summaries(admin: dict, db: Session):
             count(Booking.status == "no_show").label("no_shows"),
             func.coalesce(func.sum(case((completed, Booking.price))), 0).label("completed_value"),
         )
-        .join(Booking, Booking.client_record_id == ClientRecord.id)
+        .outerjoin(Booking, Booking.client_record_id == ClientRecord.id)
         .filter(ClientRecord.salon_id == uuid.UUID(admin["salon_id"]))
         .group_by(ClientRecord.id)
     )
@@ -89,7 +89,7 @@ def list_clients(
             matches.append(PHONE_KEY.contains(digits))
         query = query.filter(or_(*matches))
     order = {
-        "recent": func.max(Booking.scheduled_at).desc(),
+        "recent": func.max(Booking.scheduled_at).desc().nulls_last(),  # some came from a spreadsheet
         "visits": func.count(case((Booking.status == "completed", 1))).desc(),
         "name": func.lower(ClientRecord.name),
     }[sort]

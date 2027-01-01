@@ -55,6 +55,8 @@ const ACTION_LABEL: Record<string, string> = {
   "salon.exported": "Downloaded the salon's data",
   "salon.erased": "Deleted salon",
   "client.merged": "Joined two client records",
+  "clients.imported": "Brought clients from a spreadsheet",
+  "services.imported": "Brought services from a spreadsheet",
   "product.created": "Added product",
   "product.changed": "Changed product",
   "product.stock": "Changed stock",

@@ -8,12 +8,12 @@ New session or account: [HANDOVER.md](HANDOVER.md).
 | Status | In development. The live site is a demo, not ready for real clients |
 | Phase | Phases 1 to 10: everything that can be built without the owner is built. Phase 11 has started; 12 to 23 are planned |
 | Current task | None in progress |
-| Last completed task | CBZ-086: New booking requests show in the console |
-| Completed | 67 of 187 (54 of the first 69; CBZ-070 to CBZ-187 were added on 30 December 2026) |
-| Remaining | 120: 23 blocked, 20 waiting for a blocked task, 77 that can be built without the owner |
-| Latest tests | 922 backend tests, 17 site tests, 20 browser tests, lint and build passed on 1 January 2027. The first 17 database updates are rehearsed on a copy (see RELEASE.md); the 18th to 24th (CBZ-078, CBZ-082, CBZ-073, CBZ-074, CBZ-084, CBZ-085, CBZ-086) only in the tests |
+| Last completed task | CBZ-100: Bring clients and services from a spreadsheet |
+| Completed | 68 of 187 (54 of the first 69; CBZ-070 to CBZ-187 were added on 30 December 2026) |
+| Remaining | 119: 23 blocked, 20 waiting for a blocked task, 76 that can be built without the owner |
+| Latest tests | 949 backend tests, 17 site tests, 21 browser tests, lint and build passed on 1 January 2027. The first 17 database updates are rehearsed on a copy (see RELEASE.md); the 18th to 24th (CBZ-078, CBZ-082, CBZ-073, CBZ-074, CBZ-084, CBZ-085, CBZ-086) only in the tests |
 | Latest commit | `git log -1` |
-| Next task | CBZ-070, the first release: needs the owner. After it: CBZ-032 and CBZ-031 with the owner, and **CBZ-100** (bring clients and services from a spreadsheet) is the next to build |
+| Next task | CBZ-070, the first release: needs the owner. After it: CBZ-032 and CBZ-031 with the owner, and **CBZ-101** (booking link kit) is the next to build |
 
 ## How to resume
 
@@ -112,6 +112,8 @@ All statuses agree with the repository: 54 completed, 13 blocked, 2 pending.
 - A time a client chooses online gets its status from `set_first_status` in `app/booking_rules.py`. The limits on false bookings count bookings the
   salon hasn't looked at (`UNSEEN` in `app/models/booking.py`): waiting, or confirmed automatically.
 - What the console asks by itself goes through `quietAdminFetch` in `frontend/lib/adminApi.ts`: it never renews the sign-in or leaves the page.
+- A client record can exist without a booking, since CBZ-100. Nothing records agreement to marketing yet; clients from a spreadsheet must count as
+  not having agreed when CBZ-114 adds it.
 - Attempt limits are stored in the database, so all servers share them.
 - Every request checks the account and its `session_version`, so sessions can be ended at once.
 - Changes by owners and operators go through `backend/app/audit.py` in the same commit as the change.

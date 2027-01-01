@@ -14,10 +14,10 @@ There is no `PROJECT_MAP.md`: the layout is in [README.md](README.md#project-lay
 | Project | Ceylon Bellezza: a salon booking marketplace for Sri Lanka, with a console for salons and one for the operator |
 | Repository | https://github.com/harshawalisundara97/ceylonbellezza.com |
 | Branch | `main`, the only one allowed |
-| Latest code commit | CBZ-086: find it with `git log --grep CBZ-086`, and check its CI run with `gh run list` |
-| Status | 67 of 187 tasks completed. None of the work since 291965f (API) and 492be56 (site) is live, as last checked on 29 December 2026 |
+| Latest code commit | CBZ-100: find it with `git log --grep CBZ-100`, and check its CI run with `gh run list` |
+| Status | 68 of 187 tasks completed. None of the work since 291965f (API) and 492be56 (site) is live, as last checked on 29 December 2026 |
 | In progress | Nothing. No half-finished code |
-| Next task | **CBZ-100**, bring clients and services from a spreadsheet (below) |
+| Next task | **CBZ-101**, booking link kit (below) |
 
 ## Done in the last session
 
@@ -85,16 +85,20 @@ answer, a notice says when a client booked or moved something, and the bookings 
 (`requested_at`). New: `GET /dashboard/bookings/new`, migration `a1c4e7b20024`, `backend/tests/test_new_bookings.py`,
 `frontend/components/admin/NewBookings.tsx`.
 
-Tests run on 1 January 2027: 922 backend tests, 17 site tests and 20 browser tests passed; lint had 0 errors and 42 warnings; the build passed.
+**CBZ-100**, clients and services from a spreadsheet: a CSV file is checked first and each problem is shown by row; nothing is saved unless every row
+is right. Who and what is there already stays as it is. At most 5,000 rows. New: `backend/app/spreadsheet.py`,
+`backend/app/routers/spreadsheet_import.py`, `backend/tests/test_spreadsheet_import.py`, `frontend/components/admin/ImportModal.tsx`,
+`frontend/e2e/import.spec.mjs`. No database change. The client list now also shows clients without a booking, except to stylists.
+
+Tests run on 1 January 2027: 949 backend tests, 17 site tests and 21 browser tests passed; lint had 0 errors and 42 warnings; the build passed.
 Not checked: scanning the picture with a real phone. The codes match the examples of the standard (RFC 6238).
 
-## Next task: CBZ-100, bring clients and services from a spreadsheet
+## Next task: CBZ-101, booking link kit
 
-The requirement is its row in the backlog. Nothing has been built. Clients live in `client_records` (`backend/app/client_records.py` decides which
-bookings belong to one person; imported clients must be matched the same way). Queries stop after 15 seconds and each server has five database
-connections, so 5,000 rows must be saved in batches within one transaction.
+The requirement is its row in the backlog. Nothing has been built. Check first how the two-step QR code is drawn (CBZ-078) before adding anything for
+it. Opening the link is counted by source without personal data: no address, no cookie.
 
-After it, in step 2: CBZ-101. Then step 3 in IMPLEMENTATION_PLAN.md.
+After it, step 2 is done. Then step 3 in IMPLEMENTATION_PLAN.md.
 
 ## Blocked
 

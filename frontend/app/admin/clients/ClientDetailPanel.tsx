@@ -132,7 +132,7 @@ export default function ClientDetailPanel({ clientId, onBack, onChanged }: Clien
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
           <Avatar name={client.name} size="xl" className="ring-white/10" />
           <div className="min-w-0 flex-1">
-            <p className="text-xs text-white/70">Client since {formatDate(client.first_seen, { month: "long", year: "numeric" })}</p>
+            <p className="text-xs text-white/70">{client.first_seen ? `Client since ${formatDate(client.first_seen, { month: "long", year: "numeric" })}` : "No bookings yet"}</p>
             <h2 className="mt-1 break-words font-serif text-[2rem] font-semibold leading-tight">{client.name}</h2>
             <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-white/75">
               <a href={`tel:${client.phone.replace(/\s+/g, "")}`} className="inline-flex items-center gap-1.5 hover:text-white">

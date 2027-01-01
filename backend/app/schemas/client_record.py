@@ -33,7 +33,7 @@ class PossibleDuplicate(BaseModel):
 
 class ClientDetail(ClientListItem):
     notes: str
-    first_seen: datetime
+    first_seen: datetime | None  # None before the first booking
     upcoming: int
     cancelled: int
     no_shows: int

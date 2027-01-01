@@ -16,7 +16,8 @@ export interface ClientItem {
 
 export interface ClientDetail extends ClientItem {
   notes: string;
-  first_seen: string;
+  /** Null before the first booking, for clients who came from a spreadsheet. */
+  first_seen: string | null;
   upcoming: number;
   cancelled: number;
   no_shows: number;

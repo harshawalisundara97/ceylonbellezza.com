@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Archive, ArchiveRestore, Clock3, Pencil, Plus, Scissors, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Clock3, Pencil, FileUp, Plus, Scissors, Trash2 } from "lucide-react";
 import { adminFetch, AdminApiError } from "@/lib/adminApi";
 import { AdminService } from "@/lib/adminData";
 import { fetchServiceCounts } from "@/lib/reports";
 import { formatCurrency } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeading";
 import Badge from "@/components/ui/Badge";
+import ImportModal from "@/components/admin/ImportModal";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Textarea from "@/components/ui/Textarea";
@@ -44,6 +45,8 @@ export default function ServicesPage() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("all");
   const { showToast } = useToast();
+
+  const [importing, setImporting] = useState(false);
 
   const loadServices = useCallback(async () => {
     setServices(await adminFetch<AdminService[]>("/dashboard/services"));
@@ -186,8 +189,14 @@ export default function ServicesPage() {
             ? `${services.length} services in ${categories.length} ${categories.length === 1 ? "category" : "categories"} · ${priceRange}`
             : "Your service menu, as clients see it when booking."
         }
-        actions={<Button onClick={openCreate}><Plus className="h-4 w-4" aria-hidden /> Add service</Button>}
+        actions={
+          <div className="flex gap-2">
+            <Button variant="secondary" onClick={() => setImporting(true)}><FileUp className="h-4 w-4" aria-hidden /> Import</Button>
+            <Button onClick={openCreate}><Plus className="h-4 w-4" aria-hidden /> Add service</Button>
+          </div>
+        }
       />
+      {importing && <ImportModal kind="services" onClose={() => setImporting(false)} onSaved={() => { setImporting(false); load(); }} />}
 
       {error ? (
         <ErrorState message={error} onRetry={load} />
