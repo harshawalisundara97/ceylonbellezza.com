@@ -15,11 +15,17 @@ Choose a quiet hour. Bookings cannot be saved between steps 3 and 4.
 3. **Update the database.** From `backend/`: `alembic current`, then `alembic upgrade head`, then `alembic current`
    again. It must show the newest revision. The steps run as one: if any fails, the database stays exactly as it was. Stop and fix it first.
 4. **Deploy the API** straight after: `vercel --prod` for the API project. New settings are listed below.
-5. **Check the API:** `/health` answers `{"status":"ok"}`, `/salons` lists salons.
+5. **Check the API:** `/health/ready` answers `"status":"ready"` and the new commit, `/salons` lists salons. Any other status
+   names the problem: the database did not answer, or it is not at the revision this code expects (step 3). The commit is
+   `unknown` if the Vercel project does not share its system variables with the code.
 6. **Deploy the site:** `vercel --prod` for the site project. `NEXT_PUBLIC_API_URL` is fixed at build time.
-7. **Check the site:** open the home page, a salon and its free times, and both sign-in pages. Do not create
+7. **Check the site:** run the script below; it only reads. Then open the home page, a salon and its free times, and both sign-in pages. Do not create
    bookings on real salons to test.
 8. Write the live commits in `PROGRESS.md`.
+
+```bash
+cd backend && PYTHONPATH=. .venv/bin/python scripts/check_release.py https://API-ADDRESS https://SITE-ADDRESS
+```
 
 ### First release after commit 291965f
 

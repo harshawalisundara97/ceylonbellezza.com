@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     enable_api_docs: bool = False
     # Vercel sets VERCEL=1 on its servers. It decides whether x-real-ip can be trusted.
     vercel: str = ""
+    # Set by Vercel too. /health/ready shows it, so a release can be checked.
+    vercel_git_commit_sha: str = ""
 
     model_config = SettingsConfigDict(env_file=".env")
 

@@ -5,14 +5,14 @@ Read this first when starting a session. Tasks: [TASK_BACKLOG.md](TASK_BACKLOG.m
 | | |
 |---|---|
 | Status | In development. The live site is a demo, not ready for real clients |
-| Phase | Phases 1 to 10: everything that can be built without the owner is built. Phases 11 to 23 are planned, not started |
+| Phase | Phases 1 to 10: everything that can be built without the owner is built. Phase 11 has started; 12 to 23 are planned |
 | Current task | None in progress |
-| Last completed task | CBZ-059: Promotions and packages |
-| Completed | 54 of 187 (54 of the first 69; CBZ-070 to CBZ-187 were added on 30 December 2026) |
-| Remaining | 133: 23 blocked, 20 waiting for a blocked task, 90 that can be built without the owner |
-| Latest tests | 718 backend tests pass; 17 site tests, lint, types and build passed again on 30 December 2026 after a fix to a development package (minimatch). All 17 database updates are rehearsed: see RELEASE.md |
+| Last completed task | CBZ-071: Readiness check |
+| Completed | 55 of 187 (54 of the first 69; CBZ-070 to CBZ-187 were added on 30 December 2026) |
+| Remaining | 132: 23 blocked, 20 waiting for a blocked task, 89 that can be built without the owner |
+| Latest tests | 731 backend tests, 17 site tests, lint and build passed on 1 January 2027. All 17 database updates are rehearsed: see RELEASE.md |
 | Latest commit | `git log -1` |
-| Next task | CBZ-070, the first release: needs the owner. After it: CBZ-032 and CBZ-031 with the owner, and **CBZ-071** (readiness check) is the next to build |
+| Next task | CBZ-070, the first release: needs the owner. After it: CBZ-032 and CBZ-031 with the owner, and **CBZ-078** (two-step sign-in for operators) is the next to build |
 
 ## How to resume
 
@@ -84,6 +84,7 @@ All statuses agree with the repository: 54 completed, 13 blocked, 2 pending.
 - Products are sold from stock under the salon lock; `request_id` makes a repeated submit return the first receipt.
 - A sale is never edited: a mistake is refunded in full and recorded again. The database refuses one that does not balance.
   Receipt numbers count per salon, under the same salon lock as bookings. No money is moved by the site.
+- `/health/ready` compares the database with `DATABASE_REVISION` in `app/routers/health.py`. Every new migration changes it; a test fails otherwise.
 - Attempt limits are stored in the database, so all servers share them.
 - Every request checks the account and its `session_version`, so sessions can be ended at once.
 - Changes by owners and operators go through `backend/app/audit.py` in the same commit as the change.

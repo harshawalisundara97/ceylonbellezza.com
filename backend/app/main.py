@@ -5,7 +5,7 @@ from app.admin import register_admin
 from app.config import Settings, settings
 from app.observability import ObservabilityMiddleware, configure_logging
 from app.routers import (
-    audit, auth, bookings_dashboard, chat, client_account, client_booking, clients_dashboard, content, gallery, hours, jobs, leads, offers, finance, products, profile, public, reports_dashboard, reports_operator, reviews, sales, salons, search,
+    audit, auth, bookings_dashboard, chat, client_account, client_booking, clients_dashboard, content, gallery, health, hours, jobs, leads, offers, finance, products, profile, public, reports_dashboard, reports_operator, reviews, sales, salons, search,
     services, sign_ins, staff, time_off,
 )
 
@@ -26,6 +26,7 @@ def create_app(settings: Settings) -> FastAPI:
         allow_headers=["*"],
         expose_headers=["X-Request-ID"],
     )
+    app.include_router(health.router)
     app.include_router(leads.router)
     app.include_router(auth.router)
     app.include_router(salons.router)
@@ -58,10 +59,6 @@ def create_app(settings: Settings) -> FastAPI:
     # Must stay after the routers: the panel is mounted at /admin, and the API
     # routes under /admin/salons and /admin/leads have to match first.
     register_admin(app, settings)
-
-    @app.get("/health")
-    def health_check():
-        return {"status": "ok"}
 
     return app
 
