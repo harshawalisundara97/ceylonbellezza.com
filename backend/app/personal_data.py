@@ -15,8 +15,9 @@ from app.booking_rules import lock_salon
 from app.csv_file import csv_file
 from app.database import Base
 from app.models import (
-    AuditEntry, Booking, Client, ClientPackage, ClientRecord, ClientRecordKey, Review, Sale, Salon, SalonAdmin, SalonLead, Service, Staff,
+    AuditEntry, Booking, Client, ClientPackage, ClientRecord, ClientRecordKey, Review, Sale, Salon, SalonAdmin, SalonLead, Service,
 )
+from app.models.booking import with_services
 
 ERASED_NAME = "Deleted client"
 PRIVATE_COLUMNS = {"password_hash", "session_version", "must_change_password", "request_id"}
@@ -29,19 +30,22 @@ class UpcomingBookings(Exception):
 
 def booking_details(db: Session, *conditions) -> list[dict]:
     rows = (
-        db.query(Booking, Salon.name, Service.name, Staff.name, Review)
-        .join(Salon, Salon.id == Booking.salon_id).join(Service, Service.id == Booking.service_id)
-        .outerjoin(Staff, Staff.id == Booking.staff_id).outerjoin(Review, Review.booking_id == Booking.id)
+        db.query(Booking, Salon.name, Review).options(*with_services())
+        .join(Salon, Salon.id == Booking.salon_id).outerjoin(Review, Review.booking_id == Booking.id)
         .filter(*conditions).order_by(Booking.scheduled_at)
     )
     return [
         {
-            "reference": booking.reference, "salon": salon, "service": service, "stylist": stylist,
+            "reference": booking.reference, "salon": salon, "service": booking.service_name, "stylist": booking.staff_name,
+            "services": [
+                {"service": part.service_name, "stylist": part.staff_name, "time": part.starts_at.isoformat(), "price": float(part.price)}
+                for part in booking.services
+            ],
             "time": booking.scheduled_at.isoformat(), "price": float(booking.price), "status": booking.status,
             "name": booking.customer_name, "phone": booking.customer_phone, "email": booking.customer_email, "for": booking.gender,
             "review": {"rating": review.rating, "comment": review.comment, "shown_as": review.author} if review else None,
         }
-        for booking, salon, service, stylist, review in rows
+        for booking, salon, review in rows
     ]
 
 

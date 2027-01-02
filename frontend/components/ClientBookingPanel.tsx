@@ -18,6 +18,7 @@ import { useToast } from "@/components/ui/Toast";
 import Stars from "@/components/ui/Stars";
 import ReviewForm from "./ReviewForm";
 import TimePicker from "./TimePicker";
+import VisitServiceList from "./VisitServiceList";
 import { useT } from "@/lib/i18n/client";
 import { msg, type Translate } from "@/lib/i18n/core";
 
@@ -60,6 +61,7 @@ export default function ClientBookingPanel() {
       setMoving(false);
       setNewTime("");
       setToken(window.location.hash.slice(1));
+      window.scrollTo(0, 0); // the code is no place on the page, so nothing else scrolls there
     };
     read();
     window.addEventListener("hashchange", read);
@@ -143,10 +145,13 @@ export default function ClientBookingPanel() {
     );
   }
 
-  const rows = [
+  const several = booking.services.length > 1;
+  const rows: { label: string; value: React.ReactNode }[] = [
     { label: t("When"), value: t("{when} (Sri Lankan time)", { when: t.when(booking.scheduled_at) }) },
-    { label: t("Service"), value: `${booking.service_name} · ${t("{count} min", { count: booking.duration_minutes })}` },
-    ...(booking.staff_name ? [{ label: t("With"), value: booking.staff_name }] : []),
+    several
+      ? { label: t("Services"), value: <VisitServiceList services={booking.services} /> }
+      : { label: t("Service"), value: `${booking.service_name} · ${t("{count} min", { count: booking.duration_minutes })}` },
+    ...(booking.staff_name && !several ? [{ label: t("With"), value: booking.staff_name }] : []),
     { label: t("Where"), value: booking.salon_address },
     { label: t("Pay at the salon"), value: formatCurrency(booking.price) },
     { label: t("Reference"), value: booking.reference },

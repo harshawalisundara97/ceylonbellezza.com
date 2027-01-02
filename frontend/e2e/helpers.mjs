@@ -11,6 +11,18 @@ async function fillIn(page, path, email, password) {
 /** Signs a demo salon owner in to the console. */
 export const signIn = (page, email) => fillIn(page, "/admin/login", email, process.env.DEMO_OWNER_PASSWORD);
 
+/** Calls the API as the owner who is signed in on this page. */
+export const callAsOwner = (page, path, method = "GET", body) =>
+  page.evaluate(
+    async ([path, method, body]) => {
+      const headers = { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("cb_admin_token")}` };
+      const response = await fetch(`http://localhost:8000/dashboard${path}`, { method, headers, body: JSON.stringify(body) });
+      if (!response.ok) throw new Error(await response.text());
+      return response.json();
+    },
+    [path, method, body]
+  );
+
 /** What an authenticator app shows for this key, or will show `ahead` steps of 30 seconds later. */
 export function authenticatorCode(key, ahead = 0) {
   const bits = [...key.replace(/=+$/, "")].map((letter) => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(letter).toString(2).padStart(5, "0")).join("");

@@ -12,11 +12,11 @@ from app.booking_rules import (
     InvalidTime, SlotUnavailable, change_until, client_limits, ensure_allowed_time, lock_salon, parts_of, place, set_first_status,
 )
 from app.database import get_db
-from app.models import Booking, Review, Salon, Service, Staff
+from app.models import Booking, Review, Salon
 from app.rate_limit import BOOKING, client_address, enforce
 from app.schedule import Schedule, bookable_days, free_times
 from app.schemas.review import OwnReviewRead, ReviewCreateRequest
-from app.schemas.booking import AvailabilityResponse, ClientBookingRead, RescheduleRequest
+from app.schemas.booking import AvailabilityResponse, ClientBookingRead, ClientServiceRead, RescheduleRequest
 
 router = APIRouter(prefix="/booking", tags=["client booking"])
 
@@ -42,7 +42,6 @@ def _can_move(booking: Booking, salon: Salon) -> bool:
 
 def _read(db: Session, booking: Booking) -> ClientBookingRead:
     salon = db.get(Salon, booking.salon_id)
-    staff = db.get(Staff, booking.staff_id) if booking.staff_id else None
     review = db.query(Review).filter(Review.booking_id == booking.id).first()
     return ClientBookingRead(
         reference=booking.reference,
@@ -50,8 +49,9 @@ def _read(db: Session, booking: Booking) -> ClientBookingRead:
         salon_name=salon.name,
         salon_slug=salon.slug if salon.status == "active" else None,
         salon_address=f"{salon.address}, {salon.city}",
-        service_name=db.get(Service, booking.service_id).name,
-        staff_name=staff.name if staff else None,
+        service_name=booking.service_name,
+        staff_name=booking.staff_name,
+        services=[ClientServiceRead.model_validate(part) for part in booking.services],
         scheduled_at=booking.scheduled_at,
         duration_minutes=booking.duration_minutes,
         price=booking.price,

@@ -102,9 +102,18 @@ export interface FreeTimes {
   days: { date: string; times: string[] }[];
 }
 
-export interface BookingCreatePayload {
+/** The same limit as MOST_SERVICES in backend/app/booking_rules.py. */
+export const MOST_SERVICES = 5;
+
+/** One service of a visit. No stylist means anyone who is free. */
+export interface ChosenService {
   service_id: string;
-  staff_id?: string | null;
+  staff_id: string | null;
+}
+
+export interface BookingCreatePayload {
+  /** In the order they are done. */
+  services: ChosenService[];
   scheduled_at: string;
   customer_name: string;
   customer_phone: string;
@@ -129,7 +138,17 @@ export interface Booking {
   status: string;
 }
 
+/** One service of a visit, as its client sees it. */
+export interface ClientService {
+  service_name: string;
+  staff_name: string | null;
+  starts_at: string;
+  duration_minutes: number;
+  price: number;
+}
+
 export interface CreatedBooking extends Booking {
+  services: ClientService[];
   /** Opens the client's own booking page. */
   manage_token: string;
   email_sent: boolean;
@@ -142,8 +161,11 @@ export interface ClientBooking {
   salon_name: string;
   salon_slug: string | null;
   salon_address: string;
+  /** Of every service. */
   service_name: string;
+  /** Everyone who does something. */
   staff_name: string | null;
+  services: ClientService[];
   scheduled_at: string;
   duration_minutes: number;
   price: number;

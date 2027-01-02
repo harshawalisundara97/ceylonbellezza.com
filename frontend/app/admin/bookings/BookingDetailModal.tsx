@@ -17,7 +17,7 @@ import { useAdminSalon } from "@/components/admin/AdminSalonContext";
 import ReceiptModal from "@/components/admin/ReceiptModal";
 import TakePaymentModal from "@/components/admin/TakePaymentModal";
 import { fetchBookingSales, Sale } from "@/lib/sales";
-import MoveBookingModal from "./MoveBookingModal";
+import ChangeBookingModal from "./ChangeBookingModal";
 
 interface BookingDetailModalProps {
   booking: DashboardBooking | null;
@@ -74,6 +74,7 @@ export default function BookingDetailModal({ booking, onClose, onChanged }: Book
       current = false;
     };
   }, [bookingId, canMove]);
+  const paid = sales?.some((sale) => !sale.cancelled) ?? false;
   const unpaid = sales !== null && sales.every((sale) => sale.cancelled);
 
   async function changeStatus(status: BookingStatus) {
@@ -93,6 +94,7 @@ export default function BookingDetailModal({ booking, onClose, onChanged }: Book
   }
 
   const status = booking?.status;
+  const several = (booking?.services.length ?? 0) > 1;
   const isOpen = status === "pending" || status === "confirmed";
   const hasStarted = booking !== null && new Date(booking.scheduled_at) <= new Date();
 
@@ -110,12 +112,12 @@ export default function BookingDetailModal({ booking, onClose, onChanged }: Book
           <Button variant="danger-ghost" className="mr-auto" onClick={() => setConfirmCancel(true)} disabled={updating !== null}>
             <XCircle className="h-4 w-4" aria-hidden /> Cancel booking
           </Button>
-          {canMove && (
-            <Button variant="secondary" onClick={() => setMoving(true)} disabled={updating !== null}>
-              <CalendarClock className="h-4 w-4" aria-hidden /> Move
-            </Button>
-          )}
         </>
+      )}
+      {canMove && (isOpen || (status === "completed" && unpaid)) && (
+        <Button variant="secondary" onClick={() => setMoving(true)} disabled={updating !== null}>
+          <CalendarClock className="h-4 w-4" aria-hidden /> {isOpen ? "Move or change" : "Change services"}
+        </Button>
       )}
       {unpaid && (status === "confirmed" || status === "completed") && (
         <Button variant={status === "completed" ? "primary" : "secondary"} onClick={() => setPaying(true)} disabled={updating !== null}>
@@ -159,8 +161,18 @@ export default function BookingDetailModal({ booking, onClose, onChanged }: Book
                   –{formatTime(booking.ends_at)}
                 </span>
               </DetailRow>
-              <DetailRow icon={Scissors} label="Service">
-                {booking.service_name}
+              <DetailRow icon={Scissors} label={several ? "Services" : "Service"}>
+                {several && (
+                  <ul className="mb-1.5 space-y-1.5">
+                    {booking.services.map((part) => (
+                      <li key={part.id}>
+                        <span className="mr-2 font-mono text-[13px] text-taupe">{formatTime(part.starts_at)}</span>{part.service_name}
+                        <span className="block text-[13px] text-taupe">{part.staff_name ?? "Any available stylist"}, {part.duration_minutes} min, {formatCurrency(part.price)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {several ? "Together" : booking.service_name}
                 <span className="ml-2 text-taupe">
                   {booking.duration_minutes} min · {formatCurrency(booking.price)}
                 </span>
@@ -174,9 +186,11 @@ export default function BookingDetailModal({ booking, onClose, onChanged }: Book
                   ))}
                 </DetailRow>
               )}
-              <DetailRow icon={UserRound} label="With">
-                {booking.staff_name ?? <span className="text-taupe">Any available stylist</span>}
-              </DetailRow>
+              {!several && (
+                <DetailRow icon={UserRound} label="With">
+                  {booking.staff_name ?? <span className="text-taupe">Any available stylist</span>}
+                </DetailRow>
+              )}
               <DetailRow icon={Hash} label="Reference">
                 <span className="font-mono text-[13px]">{booking.reference}</span>
               </DetailRow>
@@ -235,10 +249,11 @@ export default function BookingDetailModal({ booking, onClose, onChanged }: Book
         />
       )}
       {booking && moving && (
-        <MoveBookingModal
+        <ChangeBookingModal
           booking={booking}
+          paid={paid}
           onClose={() => setMoving(false)}
-          onMoved={(moved) => {
+          onChanged={(moved) => {
             setMoving(false);
             onChanged(moved);
             onClose();

@@ -28,7 +28,9 @@ from app.schemas.public import (
     PublicServiceRead,
     PublicStaffRead,
 )
-from app.schemas.booking import AvailabilityResponse, BookingCreated, BookingCreateRequest, BookingRead
+from app.schemas.booking import (
+    AvailabilityResponse, BookingCreated, BookingCreateRequest, BookingRead, ChosenService, ClientServiceRead, FreeTimesRequest,
+)
 from app.schemas.booking_rules import BookingRules
 from app.schemas.hours import DayHours
 from app.schedule import Schedule, bookable_days, free_times
@@ -137,10 +139,17 @@ def list_free_times(
     days: int = Query(default=14, ge=1, le=31),
     db: Session = Depends(get_db),
 ):
-    salon = _bookable_salon(slug, db)
-    parts = check_visit(salon, [(service_id, staff_id)], db)
+    """For one service. Kept for older versions of the site."""
+    choice = ChosenService(service_id=service_id, staff_id=staff_id)
+    return list_free_times_for_visit(slug, FreeTimesRequest(services=[choice], from_date=from_date, days=days), db)
 
-    first, last = bookable_days(from_date, days, client_limits(salon))
+
+@router.post("/{slug}/availability", response_model=AvailabilityResponse)
+def list_free_times_for_visit(slug: str, payload: FreeTimesRequest, db: Session = Depends(get_db)):
+    """When all of these services fit after each other. Changes nothing."""
+    salon = _bookable_salon(slug, db)
+    parts = check_visit(salon, [(choice.service_id, choice.staff_id) for choice in payload.services], db)
+    first, last = bookable_days(payload.from_date, payload.days, client_limits(salon))
     return free_times(Schedule(db, salon, parts, first, last), first, last, client_limits(salon))
 
 
@@ -150,7 +159,7 @@ def create_booking(slug: str, payload: BookingCreateRequest, request: Request, d
         db, BOOKING, client_address(request), message="Too many booking requests. Please wait a while or call the salon."
     )
     salon = _bookable_salon(slug, db)
-    parts = check_visit(salon, [(payload.service_id, payload.staff_id)], db)
+    parts = check_visit(salon, payload.chosen(), db)
 
     try:
         ensure_allowed_time(payload.scheduled_at, client_limits(salon))
@@ -181,6 +190,10 @@ def create_booking(slug: str, payload: BookingCreateRequest, request: Request, d
     email_sent = booking_emails.booking_received(db, booking)
     db.commit()
     db.refresh(booking)
-    created = BookingCreated(**BookingRead.model_validate(booking).model_dump(), manage_token=token_for(booking.id))
+    created = BookingCreated(
+        **BookingRead.model_validate(booking).model_dump(),
+        services=[ClientServiceRead.model_validate(part) for part in booking.services],
+        manage_token=token_for(booking.id),
+    )
     created.email_sent = email_sent
     return created

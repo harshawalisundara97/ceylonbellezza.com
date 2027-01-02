@@ -53,7 +53,8 @@ export interface ClientPackage {
 
 export interface BookingOffers {
   promotions: { id: string; name: string; discount: number }[];
-  packages: ClientPackage[];
+  /** The discount is the price of the one service it pays for. */
+  packages: (ClientPackage & { discount: number })[];
 }
 
 const send = <T>(path: string, method: string, body: unknown) => adminFetch<T>(`/dashboard${path}`, { method, body: JSON.stringify(body) });

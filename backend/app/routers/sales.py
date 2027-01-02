@@ -17,7 +17,7 @@ from app.period import period
 from app.models import Booking, ClientPackage, ClientRecord, Payment, Product, Promotion, Sale, SaleLine, Salon, Service, Staff
 from app.schemas.offer import BookingOffers
 from app.schemas.sale import (
-    CancelRequest, LaterPayment, MethodTotal, MoneyOwed, OwedSale, ProductLine, ReceiptSent, RefundRequest, SaleCreateRequest, SaleRead,
+    BookingExtra, CancelRequest, LaterPayment, MethodTotal, MoneyOwed, OwedSale, ProductLine, ReceiptSent, RefundRequest, SaleCreateRequest, SaleRead,
     SalesPeriod, WriteOffRequest,
 )
 
@@ -42,12 +42,12 @@ def _discount(payload: SaleCreateRequest, subtotal: Decimal) -> Decimal:
     return payload.discount_amount
 
 
-def _offer(payload: SaleCreateRequest, booking: Booking, db: Session) -> tuple[Decimal, str]:
-    """What the promotion or package takes off the service, and its name."""
+def _offer(payload: SaleCreateRequest, booking: Booking, db: Session) -> tuple[list[Decimal], str]:
+    """What the promotion or package takes off each service, and its name."""
     if payload.promotion_id is not None:
-        offer, work_out, kind = db.get(Promotion, payload.promotion_id), offers.promotion_discount, "Promotion"
+        offer, work_out, kind = db.get(Promotion, payload.promotion_id), offers.promotion_discounts, "Promotion"
     else:
-        offer, work_out, kind = db.get(ClientPackage, payload.used_package_id), offers.package_discount, "Package"
+        offer, work_out, kind = db.get(ClientPackage, payload.used_package_id), offers.package_discounts, "Package"
     if offer is None or offer.salon_id != booking.salon_id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"{kind} not found")
     db.refresh(offer)  # it may have ended while this waited for its turn
@@ -101,6 +101,21 @@ def _client(payload: SaleCreateRequest, booking: Booking | None, salon_id: uuid.
     return record
 
 
+def _booked_lines(booking: Booking, extras: list[BookingExtra]) -> list[tuple[SaleLine, Service]]:
+    """A line for each service of the visit, then its extras, all for the stylist who did it."""
+    known = {part.id for part in booking.services}
+    if any(extra.booked_service_id not in {None, *known} for extra in extras):
+        raise _conflict("This booking has just been changed. Close it and open it again.")
+    lines = []
+    for part in booking.services:
+        lines.append((SaleLine(kind="service", name=part.service_name, quantity=1, unit_price=part.price, staff_id=part.staff_id), part.service))
+        lines += [
+            (SaleLine(kind="extra", name=extra.name, quantity=1, unit_price=extra.price, staff_id=part.staff_id), part.service)
+            for extra in extras if (extra.booked_service_id or booking.services[0].id) == part.id
+        ]
+    return lines
+
+
 @router.post("", response_model=SaleRead, status_code=status.HTTP_201_CREATED)
 def record_sale(payload: SaleCreateRequest, admin: dict = Depends(get_current_salon_admin), db: Session = Depends(get_db)):
     salon_id = uuid.UUID(admin["salon_id"])
@@ -110,16 +125,8 @@ def record_sale(payload: SaleCreateRequest, admin: dict = Depends(get_current_sa
     if saved is not None:
         return saved
     booking = _booking_to_pay(payload.booking_id, salon_id, db) if payload.booking_id else None
-    staff_id = booking.staff_id if booking else None
-    lines, earning = [], []  # earning: each line with the service whose rate counts
-    if booking:
-        service = db.get(Service, booking.service_id)
-        lines.append(SaleLine(kind="service", name=service.name, quantity=1, unit_price=booking.price, staff_id=staff_id))
-    lines += [
-        SaleLine(kind="extra", name=extra.name, quantity=1, unit_price=extra.price, staff_id=staff_id) for extra in payload.extras
-    ]
-    if booking:
-        earning = [(item, service) for item in lines]
+    earning = _booked_lines(booking, payload.extras) if booking else []  # each line with the service whose rate counts
+    lines = [item for item, _ in earning] or [SaleLine(kind="extra", name=e.name, quantity=1, unit_price=e.price) for e in payload.extras]
     for chosen in payload.services:
         service = check_choice(db.get(Salon, salon_id), chosen.service_id, chosen.staff_id, db)
         done = [SaleLine(kind="service", name=service.name, quantity=1, unit_price=service.price, staff_id=chosen.staff_id, service_id=service.id)]
@@ -130,10 +137,10 @@ def record_sale(payload: SaleCreateRequest, admin: dict = Depends(get_current_sa
     for position, item in enumerate(lines):
         item.position, item.amount = position, item.unit_price * item.quantity
     subtotal = sum(item.amount for item in lines)
-    off_service, reason = None, payload.discount_reason
+    off, reason = None, payload.discount_reason
     if payload.promotion_id or payload.used_package_id:
-        off_service, reason = _offer(payload, booking, db)
-    discount = _discount(payload, subtotal) if off_service is None else off_service
+        off, reason = _offer(payload, booking, db)
+    discount = _discount(payload, subtotal) if off is None else sum(off)
     total = subtotal - discount
     paid = sum((p.amount for p in payload.payments), Decimal(0))
     client = _client(payload, booking, salon_id, db)
@@ -150,8 +157,10 @@ def record_sale(payload: SaleCreateRequest, admin: dict = Depends(get_current_sa
         promotion_id=payload.promotion_id, used_package_id=payload.used_package_id, lines=lines,
         payments=[Payment(salon_id=salon_id, kind="payment", method=p.method, amount=p.amount) for p in payload.payments],
     )
+    off_each = iter(off or [])
     for item, service in earning:
-        commission.give(sale, item, service, db.get(Staff, item.staff_id) if item.staff_id else None, off_service)
+        taken = None if off is None else next(off_each) if item.kind == "service" else Decimal(0)
+        commission.give(sale, item, service, db.get(Staff, item.staff_id) if item.staff_id else None, taken)
     return receipts.save(db, admin, sale)
 
 

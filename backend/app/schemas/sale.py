@@ -20,6 +20,10 @@ class ExtraLine(BaseModel):
     price: Price
 
 
+class BookingExtra(ExtraLine):
+    booked_service_id: uuid.UUID | None = None  # which service of the visit it goes with. The first one if left out
+
+
 class ServiceLine(BaseModel):
     """A service for someone without a booking, and who did it."""
 
@@ -48,12 +52,12 @@ class SaleCreateRequest(BaseModel):
     # The client pays the rest another day. Without it, payments that don't add up are refused as a mistake.
     rest_later: bool = False
     services: list[ServiceLine] = Field(default=[], max_length=20)
-    extras: list[ExtraLine] = Field(default=[], max_length=20)
+    extras: list[BookingExtra] = Field(default=[], max_length=20)
     products: list[ProductLine] = Field(default=[], max_length=50)
     discount_amount: Money = Decimal(0)
     discount_percent: int = Field(default=0, ge=0, le=100)
     discount_reason: text(100) = ""
-    # Instead of a discount. The server works out what they take off the service.
+    # Instead of a discount. The server works out what they take off each service.
     promotion_id: uuid.UUID | None = None
     used_package_id: uuid.UUID | None = None
     payments: list[PaymentIn] = Field(max_length=10)
@@ -68,7 +72,7 @@ class SaleCreateRequest(BaseModel):
         if any(offers) and self.booking_id is None:
             raise ValueError("Promotions and packages are for bookings")
         if self.booking_id is not None and self.services:
-            raise ValueError("A booking has its own service. Add anything else as an extra")
+            raise ValueError("A booking has its own services. Change them on the booking, or add an extra")
         if self.booking_id is not None and self.client_id is not None:
             raise ValueError("A booking has its own client")
         if self.booking_id is None and not self.products and not self.services:

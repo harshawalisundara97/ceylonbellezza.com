@@ -67,7 +67,8 @@ export interface NewSale {
   /** For someone without a booking. */
   services?: { service_id: string; staff_id: string | null; extras: { name: string; price: string }[] }[];
   products: { product_id: string; quantity: number }[];
-  extras: { name: string; price: string }[];
+  /** Of a visit with several services, each says which one it goes with. */
+  extras: { name: string; price: string; booked_service_id?: string }[];
   discount_amount?: string;
   discount_percent?: number;
   discount_reason: string;

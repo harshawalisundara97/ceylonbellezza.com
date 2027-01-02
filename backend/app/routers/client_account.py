@@ -16,6 +16,7 @@ from app.booking_link import token_for
 from app.database import get_db
 from app.account_emails import send_client_sign_in
 from app.models import Booking, Client, ClientPackage, ClientRecordKey, Salon, Service, client_favourites
+from app.models.booking import with_services
 from app.rate_limit import CLIENT_LINK_PER_ADDRESS, CLIENT_LINK_PER_EMAIL, client_address, enforce
 from app.routers.public import salon_summaries
 from app.schemas.client import (
@@ -132,19 +133,19 @@ def list_bookings(
 ):
     """Every booking made with this email address, signed in or not. Latest appointment first."""
     query = (
-        db.query(Booking, Salon.name, Service.name)
+        db.query(Booking, Salon.name)
+        .options(*with_services())
         .join(Salon, Salon.id == Booking.salon_id)
-        .join(Service, Service.id == Booking.service_id)
         .filter(func.lower(Booking.customer_email) == client.email)
     )
     rows = query.order_by(Booking.scheduled_at.desc(), Booking.id).offset(skip).limit(limit)
     return ClientHistory(
         bookings=[
             ClientHistoryItem(
-                reference=booking.reference, status=booking.status, salon_name=salon_name, service_name=service_name,
+                reference=booking.reference, status=booking.status, salon_name=salon_name, service_name=booking.service_name,
                 scheduled_at=booking.scheduled_at, price=booking.price, token=token_for(booking.id),
             )
-            for booking, salon_name, service_name in rows
+            for booking, salon_name in rows
         ],
         total=query.count(),
     )

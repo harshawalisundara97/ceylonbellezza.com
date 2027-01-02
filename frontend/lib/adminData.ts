@@ -4,9 +4,23 @@ import { FreeTimes } from "./types";
 
 export type BookingStatus = "pending" | "confirmed" | "completed" | "no_show" | "cancelled";
 
+/** One service of a visit, as agreed when it was booked. */
+export interface BookedService {
+  id: string;
+  service_id: string;
+  service_name: string;
+  staff_id: string | null;
+  staff_name: string | null;
+  starts_at: string;
+  ends_at: string;
+  duration_minutes: number;
+  price: number;
+}
+
 export interface DashboardBooking {
   id: string;
   salon_id: string;
+  /** Of the first service. */
   service_id: string;
   staff_id: string | null;
   customer_name: string;
@@ -15,13 +29,17 @@ export interface DashboardBooking {
   gender: string;
   scheduled_at: string;
   ends_at: string;
-  /** Length and price as booked, not as the service is now. */
+  /** Of the whole visit. Length and price as booked, not as the service is now. */
   duration_minutes: number;
   price: number;
   reference: string;
   status: BookingStatus;
+  /** Of every service. */
   service_name: string;
+  /** Everyone who does something. */
   staff_name: string | null;
+  /** In order, straight after each other. */
+  services: BookedService[];
   /** Null for older bookings until the client list is opened. */
   client_record_id: string | null;
 }
@@ -113,11 +131,22 @@ export interface SalonSetup {
 
 export interface SavedBooking extends DashboardBooking {
   email_sent: boolean;
+  /** A visit that had started was changed, and now a stylist has two at once. */
+  overlaps: boolean;
 }
 
-export interface NewSalonBooking {
+/** A service someone picks for a visit. With an id, one the visit already has. */
+export interface VisitChoice {
+  key: number;
+  id?: string;
   service_id: string;
-  staff_id: string | null;
+  /** Empty for anyone who is free. */
+  staff_id: string;
+}
+
+const chosen = (choices: VisitChoice[]) => choices.map(({ id, service_id, staff_id }) => ({ id, service_id, staff_id: staff_id || null }));
+
+export interface NewSalonBooking {
   scheduled_at: string;
   customer_name: string;
   customer_phone: string;
@@ -125,24 +154,59 @@ export interface NewSalonBooking {
   gender: string;
 }
 
-/** Free times as the salon sees them. Give the booking when moving it, so it isn't in its own way. */
-export function fetchSalonFreeTimes(
-  choice: { serviceId: string; staffId: string; bookingId?: string }, from: string, days: number
-): Promise<FreeTimes> {
-  const params = new URLSearchParams({ service_id: choice.serviceId, from_date: from, days: String(days) });
-  if (choice.staffId) params.set("staff_id", choice.staffId);
-  if (choice.bookingId) params.set("booking_id", choice.bookingId);
-  return adminFetch<FreeTimes>(`/dashboard/bookings/availability?${params}`);
+/** Free times as the salon sees them, for all these services. Give the booking when changing it, so it isn't in its own way. */
+export const fetchSalonFreeTimes = (choices: VisitChoice[], from: string, days: number, bookingId?: string) =>
+  adminFetch<FreeTimes>("/dashboard/bookings/availability", {
+    method: "POST",
+    body: JSON.stringify({ services: chosen(choices), booking_id: bookingId, from_date: from, days }),
+  });
+
+export function createSalonBooking(booking: NewSalonBooking, choices: VisitChoice[]) {
+  const [first, ...more] = chosen(choices);
+  return adminFetch<SavedBooking>("/dashboard/bookings", { method: "POST", body: JSON.stringify({ ...booking, ...first, more_services: more }) });
 }
 
-export const createSalonBooking = (booking: NewSalonBooking) =>
-  adminFetch<SavedBooking>("/dashboard/bookings", { method: "POST", body: JSON.stringify(booking) });
-
-export const moveSalonBooking = (id: string, scheduledAt: string, staffId: string) =>
+export const changeSalonBooking = (id: string, scheduledAt: string, choices: VisitChoice[]) =>
   adminFetch<SavedBooking>(`/dashboard/bookings/${id}/move`, {
     method: "POST",
-    body: JSON.stringify({ scheduled_at: scheduledAt, staff_id: staffId || null }),
+    body: JSON.stringify({ scheduled_at: scheduledAt, services: chosen(choices) }),
   });
+
+/** What one stylist does of a visit without a break, for calendars. */
+export interface CalendarBlock {
+  key: string;
+  booking: DashboardBooking;
+  staff_id: string | null;
+  service_name: string;
+  starts_at: string;
+  ends_at: string;
+  duration_minutes: number;
+}
+
+export function calendarBlocks(booking: DashboardBooking): CalendarBlock[] {
+  const blocks: CalendarBlock[] = [];
+  for (const { id, staff_id, service_name, starts_at, ends_at, duration_minutes } of booking.services) {
+    const last = blocks[blocks.length - 1];
+    if (last && last.staff_id === staff_id) {
+      last.service_name += `, ${service_name}`;
+      last.ends_at = ends_at;
+      last.duration_minutes += duration_minutes;
+    } else {
+      blocks.push({ key: id, booking, staff_id, service_name, starts_at, ends_at, duration_minutes });
+    }
+  }
+  return blocks;
+}
+
+/** One row for each stylist, and one for what names nobody. A stylist only gets their own row, so colleagues' parts are left out. */
+export function byStylist(bookings: DashboardBooking[], staff: StaffMember[]) {
+  const blocks = bookings.flatMap(calendarBlocks);
+  const rows = staff
+    .map((member) => ({ id: member.id, name: member.name, photo: member.photo_url, archived: member.archived, blocks: blocks.filter((b) => b.staff_id === member.id) }))
+    .filter((row) => !row.archived || row.blocks.length > 0);
+  const nobody = blocks.filter((b) => !b.staff_id || staff.length === 0); // without the team, they are better shown here than not at all
+  return nobody.length > 0 ? [...rows, { id: "unassigned", name: "Any stylist", photo: null, archived: false, blocks: nobody }] : rows;
+}
 
 export function sortByTime(bookings: DashboardBooking[], direction: "asc" | "desc" = "asc"): DashboardBooking[] {
   const factor = direction === "asc" ? 1 : -1;

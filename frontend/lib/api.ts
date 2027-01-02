@@ -1,6 +1,6 @@
 import { msg } from "./i18n/core";
 import { apiErrorMessage } from "./apiError";
-import { BookingCreatePayload, ClientBooking, CreatedBooking, FreeTimes, LeadCreatePayload, Review, SalonDetail, SalonSearch } from "./types";
+import { BookingCreatePayload, ChosenService, ClientBooking, CreatedBooking, FreeTimes, LeadCreatePayload, Review, SalonDetail, SalonSearch } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -60,24 +60,25 @@ export class BookingError extends Error {
   }
 }
 
-export async function getFreeTimes(
-  slug: string,
-  query: { serviceId: string; staffId: string; from: string; days: number }
-): Promise<FreeTimes> {
-  const params = new URLSearchParams({ service_id: query.serviceId, from_date: query.from, days: String(query.days) });
-  if (query.staffId) params.set("staff_id", query.staffId);
-  const response = await fetch(`${API_URL}/salons/${slug}/availability?${params}`, { cache: "no-store" });
+/** When all of these services fit after each other. */
+export async function getFreeTimes(slug: string, services: ChosenService[], from: string, days: number): Promise<FreeTimes> {
+  const response = await fetch(`${API_URL}/salons/${slug}/availability`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ services, from_date: from, days }),
+  });
   if (!response.ok) {
     throw new Error(`Failed to fetch free times: ${response.status}`);
   }
   return response.json();
 }
 
-export async function createBooking(slug: string, payload: BookingCreatePayload): Promise<CreatedBooking> {
+export async function createBooking(slug: string, { services, ...payload }: BookingCreatePayload): Promise<CreatedBooking> {
+  const [first, ...more] = services;
   const response = await fetch(`${API_URL}/salons/${slug}/bookings`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ ...payload, ...first, more_services: more }),
   });
   if (!response.ok) {
     throw new BookingError(

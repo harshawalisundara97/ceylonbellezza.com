@@ -86,11 +86,15 @@ class UsablePromotion(BaseModel):
     discount: float
 
 
+class UsablePackage(ClientPackageRead):
+    discount: float  # the price of the one service it pays for
+
+
 class BookingOffers(BaseModel):
     """What can be taken off this booking now."""
 
     promotions: list[UsablePromotion]
-    packages: list[ClientPackageRead]
+    packages: list[UsablePackage]
 
 
 class PublicPromotion(BaseModel):

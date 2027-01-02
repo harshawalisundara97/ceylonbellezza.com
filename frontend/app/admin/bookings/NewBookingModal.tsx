@@ -2,8 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { AdminApiError, adminFetch } from "@/lib/adminApi";
-import { AdminService, DashboardBooking, StaffMember, createSalonBooking, fetchSalonFreeTimes } from "@/lib/adminData";
-import { formatCurrency } from "@/lib/format";
+import { AdminService, DashboardBooking, StaffMember, VisitChoice, createSalonBooking, fetchSalonFreeTimes } from "@/lib/adminData";
 import TimePicker from "@/components/TimePicker";
 import Button from "@/components/ui/Button";
 import Field from "@/components/ui/Field";
@@ -11,7 +10,7 @@ import Input, { controlClasses } from "@/components/ui/Input";
 import Modal from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
-import StylistSelect from "./StylistSelect";
+import VisitServices from "./VisitServices";
 
 interface NewBookingModalProps {
   staff: StaffMember[];
@@ -19,16 +18,16 @@ interface NewBookingModalProps {
   onCreated: (booking: DashboardBooking) => void;
 }
 
-const EMPTY = { service_id: "", staff_id: "", scheduled_at: "", customer_name: "", customer_phone: "", customer_email: "", gender: "" };
+const EMPTY = { scheduled_at: "", customer_name: "", customer_phone: "", customer_email: "", gender: "" };
 
 /** For clients who phone or walk in. */
 export default function NewBookingModal({ staff, onClose, onCreated }: NewBookingModalProps) {
   const { showToast } = useToast();
   const [services, setServices] = useState<AdminService[] | null>(null);
   const [form, setForm] = useState(EMPTY);
+  const [choices, setChoices] = useState<VisitChoice[]>([{ key: 0, service_id: "", staff_id: "" }]);
   const [reload, setReload] = useState(0);
   const [saving, setSaving] = useState(false);
-  const { service_id: serviceId, staff_id: staffId } = form;
 
   useEffect(() => {
     adminFetch<AdminService[]>("/dashboard/services")
@@ -37,8 +36,8 @@ export default function NewBookingModal({ staff, onClose, onCreated }: NewBookin
   }, [showToast]);
 
   const loadTimes = useCallback(
-    (from: string, days: number) => fetchSalonFreeTimes({ serviceId, staffId }, from, days),
-    [serviceId, staffId]
+    (from: string, days: number) => fetchSalonFreeTimes(choices, from, days),
+    [choices]
   );
 
   async function save(event: FormEvent) {
@@ -49,7 +48,7 @@ export default function NewBookingModal({ staff, onClose, onCreated }: NewBookin
     }
     setSaving(true);
     try {
-      const booking = await createSalonBooking({ ...form, staff_id: staffId || null });
+      const booking = await createSalonBooking(form, choices);
       showToast(booking.email_sent ? "Booking added. We're emailing the client." : "Booking added", "success");
       onCreated(booking);
     } catch (err) {
@@ -78,26 +77,15 @@ export default function NewBookingModal({ staff, onClose, onCreated }: NewBookin
       }
     >
       <form id="new-booking" onSubmit={save} className="space-y-5">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Service" htmlFor="booking-service">
-            <select
-              id="booking-service"
-              required
-              className={cn(controlClasses, "h-10")}
-              value={serviceId}
-              onChange={(e) => setForm({ ...form, service_id: e.target.value, staff_id: "", scheduled_at: "" })}
-            >
-              <option value="" disabled>{services?.length === 0 ? "Add a service first" : "Choose a service"}</option>
-              {services?.map((s) => (
-                <option key={s.id} value={s.id}>{s.name}, {s.duration_minutes} min, {formatCurrency(s.price)}</option>
-              ))}
-            </select>
-          </Field>
-          <StylistSelect staff={staff} serviceId={serviceId} value={staffId} onChange={(id) => setForm({ ...form, staff_id: id, scheduled_at: "" })} />
-        </div>
-        {serviceId && (
+        <VisitServices
+          choices={choices}
+          onChange={(next) => { setChoices(next); setForm((f) => ({ ...f, scheduled_at: "" })); }}
+          services={services}
+          staff={staff}
+        />
+        {choices.every((choice) => choice.service_id) && (
           <TimePicker
-            key={`${serviceId}|${staffId}|${reload}`}
+            key={`${choices.map((c) => `${c.service_id}:${c.staff_id}`).join("|")}|${reload}`}
             loadTimes={loadTimes}
             value={form.scheduled_at}
             onChange={(startsAt) => setForm((f) => ({ ...f, scheduled_at: startsAt }))}

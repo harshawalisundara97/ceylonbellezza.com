@@ -1,7 +1,8 @@
 """What a promotion or package takes off a booking, and when it doesn't.
 
 The day of the visit decides, not the day it is paid. Uses are counted from the sales that are not cancelled.
-Call `promotion_discount` and `package_discount` with the salon locked, so the last use can't be given twice.
+A visit can have several services, so both answer with what comes off each of them, in order.
+Call `promotion_discounts` and `package_discounts` with the salon locked, so the last use can't be given twice.
 """
 
 import uuid
@@ -13,7 +14,7 @@ from sqlalchemy.orm import Session
 from app import client_records, localtime
 from app.models import Booking, ClientPackage, Package, Promotion, Sale, Service
 from app.schemas.offer import (
-    BookingOffers, ClientPackageRead, PackageRead, PromotionRead, PublicPackage, PublicPromotion, UsablePromotion,
+    BookingOffers, ClientPackageRead, PackageRead, PromotionRead, PublicPackage, PublicPromotion, UsablePackage, UsablePromotion,
 )
 
 CENT = Decimal("0.01")
@@ -38,10 +39,22 @@ def _client_of(db: Session, booking: Booking) -> uuid.UUID | None:
     return booking.client_record_id
 
 
-def promotion_discount(db: Session, promotion: Promotion, booking: Booking) -> Decimal:
+def _shared(off: Decimal, prices: list[Decimal]) -> list[Decimal]:
+    """This amount over these prices, by size. Exact to the cent, and never more than a price."""
+    whole, before, shares = sum(prices), Decimal(0), []
+    for price in prices:
+        up_to = lambda some: (off * some / whole).quantize(CENT, ROUND_HALF_UP) if whole else Decimal(0)
+        shares.append(up_to(before + price) - up_to(before))
+        before += price
+    return shares
+
+
+def promotion_discounts(db: Session, promotion: Promotion, booking: Booking) -> list[Decimal]:
+    """Off every service it is for. An amount comes off once."""
     if promotion.archived:
         raise NotUsable(f"{promotion.name} has ended.")
-    if promotion.service_id not in (None, booking.service_id):
+    prices = [part.price if promotion.service_id in (None, part.service_id) else Decimal(0) for part in booking.services]
+    if promotion.service_id is not None and promotion.service_id not in [part.service_id for part in booking.services]:
         raise NotUsable(f"{promotion.name} is not for this service.")
     if not promotion.first_day <= _visit_day(booking) <= promotion.last_day:
         raise NotUsable(f"{promotion.name} is not for visits on this day.")
@@ -53,15 +66,16 @@ def promotion_discount(db: Session, promotion: Promotion, booking: Booking) -> D
         if theirs.first() is not None:
             raise NotUsable(f"This client has already used {promotion.name}.")
     if promotion.amount is not None:
-        return min(promotion.amount, booking.price)
-    return (booking.price * promotion.percent / 100).quantize(CENT, ROUND_HALF_UP)
+        return _shared(min(promotion.amount, sum(prices)), prices)
+    return _shared((sum(prices) * promotion.percent / 100).quantize(CENT, ROUND_HALF_UP), prices)
 
 
-def package_discount(db: Session, package: ClientPackage, booking: Booking) -> Decimal:
-    """The whole price of the service, if a visit is left."""
+def package_discounts(db: Session, package: ClientPackage, booking: Booking) -> list[Decimal]:
+    """The whole price of its service, if a visit is left. One visit of a package pays for that service once."""
     if package.client_record_id != _client_of(db, booking):
         raise NotUsable("This package belongs to another client.")
-    if package.service_id != booking.service_id:
+    paid_for = next((n for n, part in enumerate(booking.services) if part.service_id == package.service_id), None)
+    if paid_for is None:
         raise NotUsable(f"{package.name} is not for this service.")
     if _visit_day(booking) > package.last_day:
         raise NotUsable(f"{package.name} was only for visits until {package.last_day:%d %B %Y}.")
@@ -69,14 +83,14 @@ def package_discount(db: Session, package: ClientPackage, booking: Booking) -> D
         raise NotUsable(f"{package.name} was refunded.")
     if db.query(Sale).filter(Sale.used_package_id == package.id, ~Sale.cancelled).count() >= package.visits:
         raise NotUsable(f"All {package.visits} visits of {package.name} are used.")
-    return booking.price
+    return [part.price if n == paid_for else Decimal(0) for n, part in enumerate(booking.services)]
 
 
 def for_booking(db: Session, booking: Booking) -> BookingOffers:
-    promotions, packages = [], []
+    promotions, packages = [], {}
     for promotion in db.query(Promotion).filter(Promotion.salon_id == booking.salon_id, ~Promotion.archived).order_by(Promotion.name):
         try:
-            discount = promotion_discount(db, promotion, booking)
+            discount = sum(promotion_discounts(db, promotion, booking))
         except NotUsable:
             continue
         promotions.append(UsablePromotion(id=promotion.id, name=promotion.name, discount=discount))
@@ -84,12 +98,14 @@ def for_booking(db: Session, booking: Booking) -> BookingOffers:
     if client_id is not None:
         for package in db.query(ClientPackage).filter(ClientPackage.client_record_id == client_id).order_by(ClientPackage.last_day):
             try:
-                package_discount(db, package, booking)
+                packages[package.id] = sum(package_discounts(db, package, booking))
             except NotUsable:
                 continue
-            packages.append(package.id)
-        packages = [package for package in of_client(db, booking.salon_id, client_id) if package.id in packages]
-    return BookingOffers(promotions=promotions, packages=packages)
+    usable = [
+        UsablePackage(**package.model_dump(), discount=packages[package.id])
+        for package in (of_client(db, booking.salon_id, client_id) if packages else []) if package.id in packages
+    ]
+    return BookingOffers(promotions=promotions, packages=usable)
 
 
 def of_client(db: Session, salon_id: uuid.UUID, client_id: uuid.UUID) -> list[ClientPackageRead]:

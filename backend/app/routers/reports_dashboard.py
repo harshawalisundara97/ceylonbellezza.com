@@ -10,9 +10,10 @@ from app.auth.dependencies import get_current_salon_admin
 from app.client_records import attach_missing
 from app.csv_file import csv_file
 from app.database import get_db
-from app.models import Booking, Payment, Sale, Service, Staff
+from app.models import Booking, Payment, Sale
+from app.models.booking import with_services
 from app.period import Period, period
-from app.schemas.booking import BookingRead, DashboardBookingRead
+from app.schemas.booking import DashboardBookingRead
 from app.schemas.report import DayCount, MemberLoad, Overview, Report
 
 router = APIRouter(prefix="/dashboard", tags=["reports"])
@@ -34,25 +35,30 @@ def read_report(days: Period = Depends(period), admin: dict = Depends(get_curren
 
 @router.get("/reports/bookings.csv")
 def export_bookings(days: Period = Depends(period), admin: dict = Depends(get_current_salon_admin), db: Session = Depends(get_db)):
-    """For the salon's accounts. Clients are left out: a booking is named by its reference."""
+    """For the salon's accounts, a line for each service. What was paid for the whole visit is on its first line, so sums are right.
+
+    Clients are left out: a booking is named by its reference."""
     signed = case((Payment.kind == "refund", -Payment.amount), else_=Payment.amount)
     paid = (
         db.query(Sale.booking_id, func.sum(signed).label("paid")).join(Payment, Payment.sale_id == Sale.id)
         .filter(Sale.salon_id == uuid.UUID(admin["salon_id"])).group_by(Sale.booking_id).subquery()
     )
     rows = (
-        db.query(Booking, Service.name, Staff.name, paid.c.paid)
-        .join(Service, Service.id == Booking.service_id)
-        .outerjoin(Staff, Staff.id == Booking.staff_id)
+        db.query(Booking, paid.c.paid)
+        .options(*with_services())
         .outerjoin(paid, paid.c.booking_id == Booking.id)
         .filter(Booking.salon_id == uuid.UUID(admin["salon_id"]), days.includes(Booking.scheduled_at))
         .order_by(Booking.scheduled_at, Booking.reference)
     )
     header = ["Reference", "Day", "Time", "Service", "Stylist", "Status", "Price", "Paid"]
     lines = []
-    for booking, service, stylist, amount in rows:
-        when = booking.scheduled_at.astimezone(localtime.SALON_TZ)
-        lines.append([booking.reference, f"{when:%Y-%m-%d}", f"{when:%H:%M}", service, stylist, booking.status, booking.price, amount])
+    for booking, amount in rows:
+        for part in booking.services:
+            when = part.starts_at.astimezone(localtime.SALON_TZ)
+            paid_here = amount if part is booking.services[0] else None
+            lines.append([
+                booking.reference, f"{when:%Y-%m-%d}", f"{when:%H:%M}", part.service_name, part.staff_name, booking.status, part.price, paid_here,
+            ])
     name = f"bookings-{days.first}-to-{days.last}.csv"
     return Response(
         csv_file(header, lines), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{name}"'}
@@ -60,13 +66,7 @@ def export_bookings(days: Period = Depends(period), admin: dict = Depends(get_cu
 
 
 def _bookings(query) -> list[DashboardBookingRead]:
-    return [
-        DashboardBookingRead(
-            **BookingRead.model_validate(booking).model_dump(),
-            service_name=service, staff_name=stylist, client_record_id=booking.client_record_id,
-        )
-        for booking, service, stylist in query
-    ]
+    return [DashboardBookingRead.model_validate(booking) for booking in query]
 
 
 @router.get("/overview", response_model=Overview)
@@ -76,8 +76,7 @@ def read_overview(admin: dict = Depends(get_current_salon_admin), db: Session = 
     today = localtime.today()
     span = lambda first, last: period(today + timedelta(days=first), today + timedelta(days=last))
     listed = (
-        db.query(Booking, Service.name, Staff.name)
-        .join(Service, Service.id == Booking.service_id).outerjoin(Staff, Staff.id == Booking.staff_id)
+        db.query(Booking).options(*with_services())
         .filter(Booking.salon_id == salon_id).order_by(Booking.scheduled_at)
     )
     pending = listed.filter(Booking.status == "pending", Booking.scheduled_at >= span(0, 0).start)

@@ -8,8 +8,8 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
-from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy import func, inspect
+from sqlalchemy.orm import Session, object_session
 
 from app.localtime import today
 from app.models import Booking, BookingService, Salon, Service
@@ -96,6 +96,8 @@ def place(booking: Booking, starts_at: datetime, parts: list[Part]) -> None:
         row.service_id, row.staff_id, row.price = part.service_id, part.staff_id, part.price
         row.starts_at, row.ends_at = time, time + part.length
         time = row.ends_at
+        if inspect(row).persistent:
+            object_session(row).expire(row, ["service", "staff"])  # the names of who and what it was before
     booking.ends_at, booking.price = time, sum(part.price for part in parts)
     booking.service_id, booking.staff_id = parts[0].service_id, parts[0].staff_id
 

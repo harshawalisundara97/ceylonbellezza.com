@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Avatar from "@/components/ui/Avatar";
 import { statusMeta } from "@/components/ui/StatusBadge";
 import { cn } from "@/components/ui/cn";
-import { Availability, DashboardBooking, StaffMember } from "@/lib/adminData";
+import { Availability, DashboardBooking, StaffMember, byStylist } from "@/lib/adminData";
 import { weekday, formatTime, isSameDay, minutesOfDay } from "@/lib/salonTime";
 
 const PX_PER_HOUR = 72;
@@ -59,19 +59,7 @@ export default function DayCalendar({ date, bookings, staff, availability, onSel
   const gridHeight = (endHour - startHour) * PX_PER_HOUR;
   const toPx = (minutes: number) => ((minutes - startHour * 60) / 60) * PX_PER_HOUR;
 
-  const unassigned = bookings.filter((b) => !b.staff_id || !staff.some((s) => s.id === b.staff_id));
-  const columns: Array<{ id: string; name: string; photo: string | null; bookings: DashboardBooking[]; hours?: Availability[] }> = [
-    ...staff.filter((s) => !s.archived || bookings.some((b) => b.staff_id === s.id)).map((s) => ({
-      id: s.id,
-      name: s.name,
-      photo: s.photo_url,
-      bookings: bookings.filter((b) => b.staff_id === s.id),
-      hours: (availability.get(s.id) ?? []).filter((a) => a.day_of_week === weekday(date)),
-    })),
-  ];
-  if (unassigned.length > 0) {
-    columns.push({ id: "__unassigned__", name: "Any stylist", photo: null, bookings: unassigned });
-  }
+  const columns = byStylist(bookings, staff);
 
   const nowMinutes = minutesOfDay(now);
   const showNow = isSameDay(now, date) && nowMinutes >= startHour * 60 && nowMinutes < endHour * 60;
@@ -98,9 +86,9 @@ export default function DayCalendar({ date, bookings, staff, availability, onSel
           </div>
 
           {columns.map((column) => {
-            const working = column.hours ?? [];
-            const knownSchedule = column.id !== "__unassigned__" && (availability.get(column.id)?.length ?? 0) > 0;
-            const active = column.bookings.filter((b) => b.status !== "cancelled").length;
+            const working = (availability.get(column.id) ?? []).filter((a) => a.day_of_week === weekday(date));
+            const knownSchedule = (availability.get(column.id)?.length ?? 0) > 0;
+            const active = new Set(column.blocks.filter((b) => b.booking.status !== "cancelled").map((b) => b.booking.id)).size;
             return (
               <div key={column.id} className="min-w-[220px] flex-1 border-r border-hairline last:border-r-0">
                 <div className="flex h-[68px] items-center gap-3 border-b border-line/80 px-3.5">
@@ -139,15 +127,14 @@ export default function DayCalendar({ date, bookings, staff, availability, onSel
                     </div>
                   ))}
 
-                  {column.bookings.map((booking) => {
-                    const startMin = minutesOfDay(new Date(booking.scheduled_at));
-                    const duration = booking.duration_minutes;
+                  {column.blocks.map(({ key, booking, service_name, starts_at, duration_minutes: duration }) => {
+                    const startMin = minutesOfDay(new Date(starts_at));
                     const top = toPx(startMin);
                     const height = Math.max(26, (duration / 60) * PX_PER_HOUR - 3);
                     const compact = height < 50;
                     return (
                       <button
-                        key={booking.id}
+                        key={key}
                         type="button"
                         onClick={() => onSelectBooking(booking)}
                         className={cn(
@@ -156,11 +143,11 @@ export default function DayCalendar({ date, bookings, staff, availability, onSel
                           BLOCK_TONE[booking.status]
                         )}
                         style={{ top: top + 1, height }}
-                        aria-label={`${formatTime(booking.scheduled_at)} ${booking.customer_name}, ${booking.service_name}, ${statusMeta(booking.status).label}`}
+                        aria-label={`${formatTime(starts_at)} ${booking.customer_name}, ${service_name}, ${statusMeta(booking.status).label}`}
                       >
-                        <span className="font-mono text-[11px] text-taupe no-underline">{formatTime(booking.scheduled_at)}</span>
+                        <span className="font-mono text-[11px] text-taupe no-underline">{formatTime(starts_at)}</span>
                         <span className={cn("block truncate text-[13px] font-semibold", compact && "inline")}>{booking.customer_name}</span>
-                        {!compact && <span className="block truncate text-xs text-taupe">{booking.service_name} · {duration} min</span>}
+                        {!compact && <span className="block truncate text-xs text-taupe">{service_name} · {duration} min</span>}
                       </button>
                     );
                   })}

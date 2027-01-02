@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarCheck2, Check, Clock3, Scissors, UserRound, Wallet } from "lucide-react";
 import { BookingError, createBooking, getFreeTimes } from "@/lib/api";
-import { CreatedBooking, SalonDetail } from "@/lib/types";
+import { CreatedBooking, MOST_SERVICES, SalonDetail } from "@/lib/types";
 import { formatCurrency } from "@/lib/format";
 import { useToast } from "@/components/ui/Toast";
 import Input from "@/components/ui/Input";
@@ -14,14 +14,15 @@ import Avatar from "@/components/ui/Avatar";
 import { cn } from "@/components/ui/cn";
 import { SELECT_SERVICE_EVENT } from "./BookServiceButton";
 import TimePicker from "./TimePicker";
+import VisitServiceList from "./VisitServiceList";
 import { useT } from "@/lib/i18n/client";
 import { msg } from "@/lib/i18n/core";
 
 type Gender = "" | "male" | "female" | "other" | "child";
 
 const EMPTY_FORM = {
-  service_id: "",
-  staff_id: "",
+  /** In the order they are done. An empty stylist means anyone who is free. */
+  choices: [] as { service_id: string; staff_id: string }[],
   scheduled_at: "",
   customer_name: "",
   customer_phone: "",
@@ -64,33 +65,49 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
 
   const loadTimes = useCallback(
     (from: string, days: number) =>
-      getFreeTimes(salon.slug, { serviceId: form.service_id, staffId: form.staff_id, from, days }),
-    [salon.slug, form.service_id, form.staff_id]
+      getFreeTimes(salon.slug, form.choices.map((c) => ({ ...c, staff_id: c.staff_id || null })), from, days),
+    [salon.slug, form.choices]
   );
 
-  /** The free times depend on the service and stylist, so changing either clears the time. */
-  function chooseService(id: string) {
+  /** The free times depend on the services and stylists, so changing any of them clears the time. */
+  function setService(id: string, wanted: boolean) {
     setForm((f) => {
-      const stillOffered = salon.staff.some((s) => s.id === f.staff_id && s.service_ids.includes(id));
-      return { ...f, service_id: id, staff_id: stillOffered ? f.staff_id : "", scheduled_at: "" };
+      const others = f.choices.filter((c) => c.service_id !== id);
+      const has = others.length < f.choices.length;
+      if (has === wanted || (wanted && others.length >= MOST_SERVICES)) return f;
+      return { ...f, choices: wanted ? [...others, { service_id: id, staff_id: "" }] : others, scheduled_at: "" };
     });
   }
+
+  const setStylist = (serviceId: string, staffId: string) =>
+    setForm((f) => ({
+      ...f,
+      choices: f.choices.map((c) => (c.service_id === serviceId ? { ...c, staff_id: staffId } : c)),
+      scheduled_at: "",
+    }));
 
   useEffect(() => {
     function onSelect(event: Event) {
       const id = (event as CustomEvent<string>).detail;
       setConfirmed(null);
-      chooseService(id);
+      setService(id, true);
     }
     window.addEventListener(SELECT_SERVICE_EVENT, onSelect);
     return () => window.removeEventListener(SELECT_SERVICE_EVENT, onSelect);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [salon]);
 
   const rules = salon.booking_rules;
-  const service = salon.services.find((s) => s.id === form.service_id) ?? null;
-  const staff = salon.staff.find((s) => s.id === form.staff_id) ?? null;
-  const team = service ? salon.staff.filter((s) => s.service_ids.includes(service.id)) : [];
+  const chosen = form.choices.flatMap((choice) => {
+    const service = salon.services.find((s) => s.id === choice.service_id);
+    if (!service) return [];
+    const team = salon.staff.filter((s) => s.service_ids.includes(service.id));
+    return [{ service, team, stylist: team.find((s) => s.id === choice.staff_id) ?? null }];
+  });
+  const several = chosen.length > 1;
+  const full = chosen.length >= MOST_SERVICES;
+  const minutes = chosen.reduce((sum, c) => sum + c.service.duration_minutes, 0);
+  const price = chosen.reduce((sum, c) => sum + c.service.price, 0);
+  const withTeam = chosen.filter((c) => c.team.length > 0);
 
   const grouped = useMemo(() => {
     const groups = new Map<string, typeof salon.services>();
@@ -101,14 +118,13 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
-    if (!service) return setError(msg("Choose a service to book."));
+    if (chosen.length === 0) return setError(msg("Choose a service to book."));
     if (!form.scheduled_at) return setError(msg("Choose a time."));
     if (!form.gender) return setError(msg("Tell us who the appointment is for."));
     setSubmitting(true);
     try {
       const booking = await createBooking(salon.slug, {
-        service_id: form.service_id,
-        staff_id: form.staff_id || null,
+        services: form.choices.map((c) => ({ ...c, staff_id: c.staff_id || null })),
         scheduled_at: form.scheduled_at,
         customer_name: form.customer_name,
         customer_phone: form.customer_phone,
@@ -162,10 +178,14 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
               </p>
             </div>
           </div>
-          <dl className="grid gap-px bg-hairline sm:grid-cols-3">
+          <dl className={cn("grid gap-px bg-hairline", confirmed.services.length > 1 ? "sm:grid-cols-2" : "sm:grid-cols-3")}>
             {[
-              { label: t("Service"), value: salon.services.find((s) => s.id === confirmed.service_id)?.name },
-              { label: t("With"), value: salon.staff.find((s) => s.id === confirmed.staff_id)?.name ?? salon.name },
+              ...(confirmed.services.length > 1
+                ? [{ label: t("Services"), value: <VisitServiceList services={confirmed.services} /> }]
+                : [
+                    { label: t("Service"), value: confirmed.services[0].service_name },
+                    { label: t("With"), value: confirmed.services[0].staff_name ?? salon.name },
+                  ]),
               { label: t("When"), value: t.when(confirmed.scheduled_at) },
             ].map((row) => (
               <div key={row.label} className="bg-card px-6 py-4">
@@ -185,7 +205,7 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
     );
   }
 
-  const step1 = Boolean(service);
+  const step1 = chosen.length > 0;
   const step3 = Boolean(form.scheduled_at);
   const step4 = Boolean(form.customer_name && form.customer_phone && form.customer_email && form.gender);
 
@@ -198,24 +218,27 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
         <div className="space-y-8 p-5 sm:p-7">
           {/* 1. Service */}
           <fieldset>
-            <legend className="sr-only">{t("Service")}</legend>
-            <StepTitle n={1} title={t("Choose a service")} done={step1} />
+            <legend className="sr-only">{t("Services")}</legend>
+            <StepTitle n={1} title={salon.services.length > 1 ? t("Choose up to {count} services", { count: Math.min(MOST_SERVICES, salon.services.length) }) : t("Choose a service")} done={step1} />
             <div className="mt-4 space-y-4">
               {grouped.map(([category, items]) => (
                 <div key={category}>
                   <p className="mb-2 text-2xs font-semibold uppercase tracking-[0.14em] text-taupe">{category}</p>
                   <div className="grid gap-2 sm:grid-cols-2">
                     {items.map((s) => {
-                      const active = s.id === form.service_id;
+                      const active = form.choices.some((c) => c.service_id === s.id);
+                      const closed = full && !active;
                       return (
                         <label
                           key={s.id}
                           className={cn(
-                            "flex cursor-pointer items-start gap-3 rounded-md border p-3.5 transition-colors",
-                            active ? "border-accent bg-accent-light/50 ring-1 ring-accent" : "border-line hover:border-accent/40 hover:bg-surface/50"
+                            "flex items-start gap-3 rounded-md border p-3.5 transition-colors",
+                            closed ? "cursor-not-allowed border-hairline bg-surface/50" : "cursor-pointer",
+                            active && "border-accent bg-accent-light/50 ring-1 ring-accent",
+                            !active && !closed && "border-line hover:border-accent/40 hover:bg-surface/50"
                           )}
                         >
-                          <input type="radio" name="service" value={s.id} checked={active} onChange={() => chooseService(s.id)} className="mt-1 accent-accent" />
+                          <input type="checkbox" name="service" value={s.id} checked={active} disabled={closed} onChange={(e) => setService(s.id, e.target.checked)} className="mt-1 accent-accent" />
                           <span className="min-w-0 flex-1">
                             <span className="block text-sm font-medium text-ink">{s.name}</span>
                             <span className="mt-0.5 flex items-center gap-1 text-xs text-taupe"><Clock3 className="h-3 w-3" aria-hidden /> {t("{count} min", { count: s.duration_minutes })}</span>
@@ -228,42 +251,56 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
                 </div>
               ))}
             </div>
+            <div className="text-sm" aria-live="polite">
+              {several && (
+                <>
+                  <p className="mt-4 font-medium text-ink">{t("{count} services, {minutes} min, {price}", { count: chosen.length, minutes, price: formatCurrency(price) })}</p>
+                  <p className="mt-0.5 text-taupe">{t("They follow each other in the order you chose them.")} {full && t("This is the most for one visit.")}</p>
+                </>
+              )}
+            </div>
           </fieldset>
 
-          {/* 2. Stylist */}
-          {team.length > 0 && (
+          {/* 2. Stylist, for each service */}
+          {withTeam.length > 0 && (
             <fieldset>
               <legend className="sr-only">{t("Stylist")}</legend>
               <StepTitle n={2} title={t("Choose who you'd like")} done={step1} />
-              <div className="mt-4 flex flex-wrap gap-2">
-                {[{ id: "", name: t("Anyone available"), photo_url: null as string | null }, ...team].map((m) => {
-                  const active = form.staff_id === m.id;
-                  return (
-                    <label
-                      key={m.id || "any"}
-                      className={cn(
-                        "flex cursor-pointer items-center gap-2.5 rounded-pill border py-1.5 pl-1.5 pr-4 text-sm transition-colors",
-                        active ? "border-accent bg-accent text-white" : "border-line bg-card text-ink hover:border-accent/40"
-                      )}
-                    >
-                      <input type="radio" name="staff" className="sr-only" checked={active} onChange={() => setForm({ ...form, staff_id: m.id, scheduled_at: "" })} />
-                      {m.id ? <Avatar name={m.name} src={m.photo_url} size="sm" className="ring-0" /> : (
-                        <span className={cn("flex h-8 w-8 items-center justify-center rounded-full", active ? "bg-white/15" : "bg-surface")}>
-                          <UserRound className="h-4 w-4" aria-hidden />
-                        </span>
-                      )}
-                      {m.name}
-                    </label>
-                  );
-                })}
-              </div>
+              {withTeam.map(({ service, team, stylist }) => (
+                <div key={service.id} className="mt-4" role="radiogroup" aria-label={t("Stylist for {service}", { service: service.name })}>
+                  {several && <p className="mb-2 text-sm text-taupe">{service.name}</p>}
+                  <div className="flex flex-wrap gap-2">
+                    {[{ id: "", name: t("Anyone available"), photo_url: null as string | null }, ...team].map((m) => {
+                      const active = (stylist?.id ?? "") === m.id;
+                      return (
+                        <label
+                          key={m.id || "any"}
+                          className={cn(
+                            "relative flex cursor-pointer items-center gap-2.5 rounded-pill border py-1.5 pl-1.5 pr-4 text-sm transition-colors",
+                            "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-champagne-dark has-[:focus-visible]:ring-offset-2",
+                            active ? "border-accent bg-accent text-white" : "border-line bg-card text-ink hover:border-accent/40"
+                          )}
+                        >
+                          <input type="radio" name={`staff-${service.id}`} className="sr-only" checked={active} onChange={() => setStylist(service.id, m.id)} />
+                          {m.id ? <Avatar name={m.name} src={m.photo_url} size="sm" className="ring-0" /> : (
+                            <span className={cn("flex h-8 w-8 items-center justify-center rounded-full", active ? "bg-white/15" : "bg-surface")}>
+                              <UserRound className="h-4 w-4" aria-hidden />
+                            </span>
+                          )}
+                          {m.name}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </fieldset>
           )}
 
           {/* 3. When */}
           <fieldset>
             <legend className="sr-only">{t("Date and time")}</legend>
-            <StepTitle n={team.length > 0 ? 3 : 2} title={t("Pick a time")} done={step3} />
+            <StepTitle n={withTeam.length > 0 ? 3 : 2} title={t("Pick a time")} done={step3} />
             <p className="mt-3 text-sm text-taupe">
               {t("Book up to {days} days ahead.", { days: rules.days_ahead })}{" "}
               {rules.notice_hours > 0 && `${t("Book at least {hours} h before the appointment.", { hours: rules.notice_hours })} `}
@@ -271,9 +308,9 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
                 ? t("You can cancel or move your booking online until {hours} h before it starts.", { hours: rules.change_notice_hours })
                 : t("You can cancel or move your booking online until it starts.")}
             </p>
-            {service ? (
+            {chosen.length > 0 ? (
               <TimePicker
-                key={`${form.service_id}|${form.staff_id}|${reload}`}
+                key={`${form.choices.map((c) => `${c.service_id}:${c.staff_id}`).join("|")}|${reload}`}
                 loadTimes={loadTimes}
                 value={form.scheduled_at}
                 onChange={(startsAt) => setForm((f) => ({ ...f, scheduled_at: startsAt }))}
@@ -286,7 +323,7 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
           {/* 4. Details */}
           <fieldset>
             <legend className="sr-only">{t("Your details")}</legend>
-            <StepTitle n={team.length > 0 ? 4 : 3} title={t("Your details")} done={step4} />
+            <StepTitle n={withTeam.length > 0 ? 4 : 3} title={t("Your details")} done={step4} />
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <Field label={t("Full name")} htmlFor="book-name">
                 <Input id="book-name" required autoComplete="name" value={form.customer_name} onChange={(e) => setForm({ ...form, customer_name: e.target.value })} />
@@ -303,7 +340,7 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
                   {GENDER_OPTIONS.map((g) => {
                     const active = form.gender === g.value;
                     return (
-                      <label key={g.value} className={cn("cursor-pointer rounded-pill border px-4 py-1.5 text-sm transition-colors", active ? "border-accent bg-accent text-white" : "border-line text-ink hover:border-accent/40")}>
+                      <label key={g.value} className={cn("relative cursor-pointer rounded-pill border px-4 py-1.5 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-champagne-dark has-[:focus-visible]:ring-offset-2", active ? "border-accent bg-accent text-white" : "border-line text-ink hover:border-accent/40")}>
                         <input type="radio" name="gender" className="sr-only" value={g.value} checked={active} onChange={() => setForm({ ...form, gender: g.value })} />
                         {t(g.label)}
                       </label>
@@ -318,10 +355,10 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
         {/* Summary */}
         <div className="border-t border-line/80 bg-surface/60 p-5 sm:p-7">
           <div className="grid gap-3 text-sm sm:grid-cols-4">
-            <div className="flex items-start gap-2"><Scissors className="mt-0.5 h-4 w-4 text-taupe" aria-hidden /><div><p className="text-xs text-taupe">{t("Service")}</p><p className="font-medium text-ink">{service ? `${service.name} · ${t("{count} min", { count: service.duration_minutes })}` : t("Not chosen yet")}</p></div></div>
-            <div className="flex items-start gap-2"><UserRound className="mt-0.5 h-4 w-4 text-taupe" aria-hidden /><div><p className="text-xs text-taupe">{t("With")}</p><p className="font-medium text-ink">{staff?.name ?? t("Anyone available")}</p></div></div>
+            <div className="flex items-start gap-2"><Scissors className="mt-0.5 h-4 w-4 text-taupe" aria-hidden /><div><p className="text-xs text-taupe">{several ? t("Services") : t("Service")}</p>{chosen.length === 0 && <p className="font-medium text-ink">{t("Not chosen yet")}</p>}{chosen.map(({ service }) => <p key={service.id} className="break-words font-medium text-ink">{`${service.name} · ${t("{count} min", { count: service.duration_minutes })}`}</p>)}</div></div>
+            <div className="flex items-start gap-2"><UserRound className="mt-0.5 h-4 w-4 text-taupe" aria-hidden /><div><p className="text-xs text-taupe">{t("With")}</p><p className="font-medium text-ink">{[...new Set(chosen.map((c) => c.stylist?.name ?? t("Anyone available")))].join(", ") || t("Anyone available")}</p></div></div>
             <div className="flex items-start gap-2"><CalendarCheck2 className="mt-0.5 h-4 w-4 text-taupe" aria-hidden /><div><p className="text-xs text-taupe">{t("When")}</p><p className="font-medium text-ink">{form.scheduled_at ? t.when(form.scheduled_at) : t("Not chosen yet")}</p></div></div>
-            <div className="flex items-start gap-2"><Wallet className="mt-0.5 h-4 w-4 text-taupe" aria-hidden /><div><p className="text-xs text-taupe">{t("Pay at the salon")}</p><p className="font-serif text-xl font-semibold text-ink">{service ? formatCurrency(service.price) : "—"}</p></div></div>
+            <div className="flex items-start gap-2"><Wallet className="mt-0.5 h-4 w-4 text-taupe" aria-hidden /><div><p className="text-xs text-taupe">{t("Pay at the salon")}</p><p className="font-serif text-xl font-semibold text-ink">{chosen.length > 0 ? formatCurrency(price) : "—"}</p></div></div>
           </div>
           {error && <p className="mt-4 rounded-sm border border-danger/20 bg-danger-light px-3.5 py-2.5 text-sm text-danger" role="alert">{t(error)}</p>}
           <div className="mt-5 flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">

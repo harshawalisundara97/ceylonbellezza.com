@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from sqlalchemy import DateTime, ForeignKey, Index, Numeric, String, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, joinedload, mapped_column, relationship, selectinload
 
 from app.database import Base
 
@@ -15,6 +15,11 @@ REFERENCE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ"
 
 def new_reference() -> str:
     return "CB-" + "".join(secrets.choice(REFERENCE_ALPHABET) for _ in range(8))
+
+
+def _minutes(start: datetime, end: datetime) -> int:
+    return round((end - start).total_seconds() / 60)
+
 
 # The last nine digits, however the number was written. Matches app/booking_limits.py.
 PHONE_DIGITS = "right(regexp_replace(customer_phone, '[^0-9]', '', 'g'), 9)"
@@ -92,7 +97,17 @@ class Booking(Base):
 
     @property
     def duration_minutes(self) -> int:
-        return round((self.ends_at - self.scheduled_at).total_seconds() / 60)
+        return _minutes(self.scheduled_at, self.ends_at)
+
+    @property
+    def service_name(self) -> str:
+        """Of every service, in order."""
+        return ", ".join(part.service_name for part in self.services)
+
+    @property
+    def staff_name(self) -> str | None:
+        """Everyone who does something, once each. None for anyone."""
+        return ", ".join(dict.fromkeys(part.staff_name for part in self.services if part.staff_name)) or None
 
 
 class BookingService(Base):
@@ -115,3 +130,26 @@ class BookingService(Base):
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+
+    service: Mapped["Service"] = relationship(viewonly=True)
+    staff: Mapped["Staff | None"] = relationship(viewonly=True)
+
+    @property
+    def service_name(self) -> str:
+        return self.service.name
+
+    @property
+    def staff_name(self) -> str | None:
+        return self.staff.name if self.staff else None
+
+    @property
+    def duration_minutes(self) -> int:
+        return _minutes(self.starts_at, self.ends_at)
+
+
+def with_services():
+    """For queries that read many bookings with the names of their services and stylists."""
+    return (
+        selectinload(Booking.services).joinedload(BookingService.service),
+        selectinload(Booking.services).joinedload(BookingService.staff),
+    )

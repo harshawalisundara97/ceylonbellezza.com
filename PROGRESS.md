@@ -7,23 +7,19 @@ The project's memory between sessions. Rules: [CLAUDE.md](CLAUDE.md). Tasks: [TA
 | Status | In development. The live site is a demo, not ready for real clients |
 | Phase | Phases 1 to 10: everything that can be built without the owner is built. Phases 11 to 13 and 17 are partly built; the rest is planned |
 | Current task | None |
-| Last completed task | CBZ-088: Several services in one visit: rules and storage |
-| Tasks | 189: 74 DONE, 46 READY, 46 BACKLOG, 23 BLOCKED. 72 of the open ones can be built without the owner |
-| Last verified checkpoint | 2 January 2027, CBZ-088. Results: [AUDIT_LOG.md](AUDIT_LOG.md#test-runs) |
+| Last completed task | CBZ-089: Several services in one visit: booking page |
+| Tasks | 190: 76 DONE, 45 READY, 0 IN_PROGRESS, 46 BACKLOG, 23 BLOCKED. 71 of the open ones can be built without the owner |
+| Last verified checkpoint | 2 January 2027, CBZ-089. Results: [AUDIT_LOG.md](AUDIT_LOG.md#test-runs) |
 | Database updates | The first 17 are rehearsed on a copy (see [RELEASE.md](docs/RELEASE.md#rehearsals)); the 18th to 30th only in the tests |
-| Uncommitted work | See `git status`. None known; check `git log origin/main..main` for commits that are not pushed |
-| Next task | **CBZ-090**, several services in one visit: console and payment |
+| Uncommitted work | None. CBZ-090 and CBZ-089 are in one commit. Commits that are not pushed: `git log origin/main..main` |
+| Next task | **CBZ-091**, price options for a service |
 
 ## Resume here
 
-CURRENT TASK: none. NEXT: CBZ-090, several services in one visit: console and payment. STATUS: READY, nothing built yet.
+CURRENT TASK: none. CBZ-090 and CBZ-089 are finished, tested and committed together, because they share files.
 
-The rules and the table exist, and no page or route accepts more than one service yet. Until CBZ-090 and CBZ-089 are done, these still look only at the
-first service of a visit: `record_sale` in `backend/app/routers/sales.py`, `backend/app/offers.py`, `backend/app/booking_emails.py`, the bookings list and
-file, client history, the private link and `booking_details` in `backend/app/personal_data.py`. New routes use `check_visit`, `Schedule.assign` and `place`.
-
-NEXT ACTION: if there are commits that are not pushed (`git log origin/main..main`), ask the owner about that first. Then run `/continue`,
-which starts CBZ-090. The first release (CBZ-070) comes before it in the plan but needs the owner.
+NEXT ACTION: ask the owner whether to push (`git log origin/main..main`), and look at the CI result afterwards. Then run `/continue`, which starts
+CBZ-091. The first release (CBZ-070) comes before it in the plan but needs the owner.
 
 While a task is in progress, this section holds: objective, done, remaining, files changed, decisions, tests run with results, next action.
 
@@ -73,6 +69,8 @@ All statuses agree with the repository: 54 completed, 13 blocked, 2 pending.
 - A booking is a visit: `booking_services` holds its services in order, each with its stylist, times and agreed price, without gaps between them. The booking's own
   end and price are the whole visit's, and its service and stylist are the first ones. Only `place` in `booking_rules.py` changes them. Who is
   busy is read from `booking_services`, so rows put into `bookings` by hand need theirs too.
+- Until a visit starts, a change must fit the calendar. After that its services are a record of what was done: never refused, but the salon is told when
+  a stylist now has two bookings at once. Kept services keep their agreed price. A paid visit keeps its services until the receipt is refunded.
 - Opening hours and stylists' hours are read in `backend/app/schedule.py`. No hours means no online booking.
 - Clients reach a booking by a signed private link. An account is optional: an emailed one-time link proves the address,
   and the bookings made with that address are the history.
@@ -85,8 +83,8 @@ All statuses agree with the repository: 54 completed, 13 blocked, 2 pending.
 - `backend/scripts/load_test.py` holds the response time limits. The volume (300 salons, a million bookings, 5 visitors at once) is an
   assumption, not agreed with the owner. A search that looks at many calendars loads them together (`Calendars` in `app/schedule.py`).
 - Promotions and packages (`app/offers.py`): the day of the visit decides, not the day of payment. Uses are counted from sales that are
-  not `cancelled`, so nothing can drift. Terms never change: end one and add another. A visit paid with a package earns the stylist no
-  commission. Clients see offers on the salon's page, and the salon takes them off when the client pays, not when they book.
+  not `cancelled`, so nothing can drift. Terms never change: end one and add another. A service paid with a package earns the stylist no
+  commission. With several services, a percentage counts for every service it is for, an amount comes off once, and one visit of a package pays for one service. Clients see offers on the salon's page, and the salon takes them off when the client pays, not when they book.
 - Totals come from `app/reports.py`; pages never download bookings to count them. A test holds the console to a second per request
   with 10,000 bookings.
 - Commission is worked out when a sale is saved (`app/commission.py`) and taken back when it is refunded, on that day. Rates are never sent
@@ -139,6 +137,26 @@ All statuses agree with the repository: 54 completed, 13 blocked, 2 pending.
 ## Session history
 
 Newest first. Older work: `git log --grep "CBZ-NNN"`.
+
+### 2 January 2027: CBZ-089, several services in one visit: booking page
+
+- A client picks up to five services, in the order they are done, each with its own stylist or anyone, and sees the total time and price. "Book" beside a
+  service adds it to what was chosen.
+- The confirmation, private link, emails and the copy of personal data show each service with its time and stylist, and its price except in emails.
+- No database update. The API goes live before the site: the page needs `POST /salons/{slug}/availability`. The old address and a booking with one service
+  still work. A calendar file is CBZ-095 and was not built.
+- New: `backend/tests/test_visit_online.py`, `frontend/components/VisitServiceList.tsx`, `frontend/e2e/visit-online.spec.mjs`. Changed most:
+  `frontend/components/BookingForm.tsx`, `backend/app/routers/public.py`.
+- To run the browser tests on a Mac: it has no `base32`, so make the demo authenticator key another way, or every operator test fails.
+
+### 2 January 2027: CBZ-090, several services in one visit: console and payment
+
+- The salon books up to five services at once, and adds, removes or hands over services before or during the visit. Each stylist has their own part in the calendar.
+- The receipt has a line for each service, an extra goes with one of them, and commission, offers and refunds follow each line.
+- The bookings file has a line for each service, with what was paid on the first. A stylist's client totals count only what they did.
+- No database update. The API goes live before the site: the new dialogs need `POST /dashboard/bookings/availability`. Old answers only gained fields.
+- New: `backend/tests/test_visit_changes.py`, `frontend/app/admin/bookings/VisitServices.tsx`, `ChangeBookingModal.tsx` beside it (was `MoveBookingModal.tsx`),
+  `frontend/e2e/visit.spec.mjs`. Changed most: `backend/app/routers/bookings_dashboard.py`, `backend/app/routers/sales.py`, `backend/app/offers.py`, `frontend/lib/adminData.ts`.
 
 ### 2 January 2027: audit log
 

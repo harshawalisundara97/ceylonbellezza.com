@@ -1,4 +1,4 @@
-"""CBZ-088: one visit with several services. No page offers this yet, so visits are made here as a route would make them."""
+"""CBZ-088: one visit with several services. Visits are made here as a route would make them."""
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta

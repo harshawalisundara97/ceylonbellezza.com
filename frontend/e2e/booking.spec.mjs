@@ -79,7 +79,7 @@ test("an owner opens the salon, a client books, the owner confirms and the clien
     await booking.getByRole("button").first().click();
     await expect(owner.getByRole("button", { name: "No-show" })).toBeHidden(); // it hasn't started
     await owner.getByRole("button", { name: "Move" }).click();
-    const move = owner.getByRole("dialog", { name: "Move booking" });
+    const move = owner.getByRole("dialog", { name: "Move or change booking" });
     await move.locator("label:has(input[name=booking-day]:enabled)").nth(1).click();
     await move.locator("label:has(input[name=booking-time]:enabled)").last().click();
     if (process.env.SHOTS) await owner.screenshot({ path: `${process.env.SHOTS}/move.png` });

@@ -8,17 +8,18 @@ from sqlalchemy.orm import Session
 from app import audit
 from app.auth.dependencies import get_current_platform_admin
 from app.database import get_db
-from app.models import Booking, Review, Salon, Service
+from app.models import Booking, Review, Salon
+from app.models.booking import with_services
 from app.schemas.review import PublicReviewPage, PublicReviewRead, ReviewForOperator, ReviewVisibilityRequest
 
 public_router = APIRouter(prefix="/salons", tags=["public"])
 operator_router = APIRouter(prefix="/admin/reviews", tags=["reviews"], dependencies=[Depends(get_current_platform_admin)])
 
 
-def _public(review: Review, service_name: str) -> dict:
+def _public(review: Review, booking: Booking) -> dict:
     return dict(
         id=review.id, author=review.author, rating=review.rating, comment=review.comment,
-        service_name=service_name, created_at=review.created_at,
+        service_name=booking.service_name, created_at=review.created_at,
     )
 
 
@@ -31,9 +32,9 @@ def list_reviews(
 ):
     """Newest first."""
     query = (
-        db.query(Review, Service.name)
+        db.query(Review, Booking)
         .join(Booking, Booking.id == Review.booking_id)
-        .join(Service, Service.id == Booking.service_id)
+        .options(*with_services())
         .join(Salon, Salon.id == Review.salon_id)
         .filter(Salon.slug == slug, Salon.status == "active", ~Review.hidden)
     )
@@ -41,17 +42,17 @@ def list_reviews(
     return PublicReviewPage(reviews=[PublicReviewRead(**_public(*row)) for row in rows], total=query.count())
 
 
-def _for_operator(review: Review, service_name: str, salon: Salon, reference: str) -> ReviewForOperator:
+def _for_operator(review: Review, booking: Booking, salon: Salon) -> ReviewForOperator:
     return ReviewForOperator(
-        **_public(review, service_name), salon_name=salon.name, salon_slug=salon.slug, booking_reference=reference, hidden=review.hidden
+        **_public(review, booking), salon_name=salon.name, salon_slug=salon.slug, booking_reference=booking.reference, hidden=review.hidden
     )
 
 
 def _all(db: Session):
     return (
-        db.query(Review, Service.name, Salon, Booking.reference)
+        db.query(Review, Booking, Salon)
         .join(Booking, Booking.id == Review.booking_id)
-        .join(Service, Service.id == Booking.service_id)
+        .options(*with_services())
         .join(Salon, Salon.id == Review.salon_id)
     )
 
@@ -73,9 +74,9 @@ def set_visibility(
     row = _all(db).filter(Review.id == review_id).first()
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Review not found")
-    review, _, salon, reference = row
+    review, booking, salon = row
     if review.hidden != payload.hidden:
         review.hidden = payload.hidden
-        audit.record(db, admin, "review.hidden" if review.hidden else "review.shown", reference, salon_id=salon.id)
+        audit.record(db, admin, "review.hidden" if review.hidden else "review.shown", booking.reference, salon_id=salon.id)
         db.commit()
     return _for_operator(*row)

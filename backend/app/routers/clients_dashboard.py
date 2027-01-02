@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import case, func, or_
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app import audit, localtime, offers, personal_data, receipts
@@ -13,8 +13,9 @@ from app.auth.dependencies import get_current_salon_admin, get_salon_member, get
 from app.booking_rules import lock_salon
 from app.client_records import attach_missing, phone_key
 from app.database import get_db
-from app.models import Booking, ClientPackage, ClientRecord, ClientRecordKey, Package, Payment, Sale, SaleLine, Service, Staff
-from app.schemas.booking import BookingRead, DashboardBookingRead
+from app.models import Booking, BookingService, ClientPackage, ClientRecord, ClientRecordKey, Package, Payment, Sale, SaleLine, Service, Staff
+from app.models.booking import with_services
+from app.schemas.booking import DashboardBookingRead
 from app.schemas.client_record import (
     ClientBookings, ClientDetail, ClientList, ClientListItem, MergeRequest, NotesRequest, PossibleDuplicate,
 )
@@ -30,7 +31,12 @@ PHONE_KEY = func.regexp_replace(func.regexp_replace(ClientRecord.phone, r"\D", "
 
 
 def _summaries(admin: dict, db: Session):
-    """One row for each client. Stylists only get those with a booking they may see."""
+    """One row for each client. Stylists only get those with a booking they may see, and the value of what they did."""
+    own = only_own_bookings(admin)
+    value = Booking.price if own is None else (
+        select(func.sum(BookingService.price))
+        .where(BookingService.booking_id == Booking.id, BookingService.staff_id == own).correlate(Booking).scalar_subquery()
+    )
     now = datetime.now(timezone.utc)
     completed = Booking.status == "completed"
     ahead = Booking.status.in_(("pending", "confirmed")) & (Booking.scheduled_at >= now)
@@ -45,13 +51,12 @@ def _summaries(admin: dict, db: Session):
             count(ahead).label("upcoming"),
             count(Booking.status == "cancelled").label("cancelled"),
             count(Booking.status == "no_show").label("no_shows"),
-            func.coalesce(func.sum(case((completed, Booking.price))), 0).label("completed_value"),
+            func.coalesce(func.sum(case((completed, value))), 0).label("completed_value"),
         )
         .outerjoin(Booking, Booking.client_record_id == ClientRecord.id)
         .filter(ClientRecord.salon_id == uuid.UUID(admin["salon_id"]))
         .group_by(ClientRecord.id)
     )
-    own = only_own_bookings(admin)
     return query if own is None else query.filter(Booking.done_by(own))
 
 
@@ -125,9 +130,8 @@ def list_client_bookings(
 ):
     """Newest first."""
     query = (
-        db.query(Booking, Service.name, Staff.name)
-        .join(Service, Service.id == Booking.service_id)
-        .outerjoin(Staff, Staff.id == Booking.staff_id)
+        db.query(Booking)
+        .options(*with_services())
         .filter(Booking.salon_id == uuid.UUID(admin["salon_id"]), Booking.client_record_id == client_id)
     )
     own = only_own_bookings(admin)
@@ -135,13 +139,7 @@ def list_client_bookings(
         query = query.filter(Booking.done_by(own))
     rows = query.order_by(Booking.scheduled_at.desc(), Booking.id).offset(skip).limit(limit)
     return ClientBookings(
-        bookings=[
-            DashboardBookingRead(
-                **BookingRead.model_validate(booking).model_dump(),
-                service_name=service_name, staff_name=staff_name, client_record_id=booking.client_record_id,
-            )
-            for booking, service_name, staff_name in rows
-        ],
+        bookings=[DashboardBookingRead.model_validate(booking) for booking in rows],
         total=query.count(),
     )
 

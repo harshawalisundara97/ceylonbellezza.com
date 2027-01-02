@@ -41,6 +41,9 @@ release (CBZ-070), or when `audit` shows that one of the passed areas changed.
 | AUD-005-F1 | Giving back all that was paid on a partly owed sale reversed only the cash in the tax file | CBZ-129 | VERIFIED | A test of that refund in `backend/tests/test_tax.py` failed before the fix and passes |
 | AUD-006-F1 | A stylist chosen for a move could be swapped for another without saying so, if they stopped doing the service at that moment | CBZ-088 | VERIFIED | `test_a_chosen_stylist_is_never_swapped_quietly` |
 | AUD-006-F2 | The test with 10,000 bookings did not cover the new table of services | CBZ-088 | VERIFIED | It now fills that table; old and new code were timed on the same data |
+| AUD-007-F1 | Taking the first service off a visit that had just started gave it a later start, so it counted as not started: it could not be completed and the client was emailed | CBZ-090 | VERIFIED | `test_a_visit_that_has_started_stays_started`, and the same steps in the browser |
+| AUD-007-F2 | A dialog moves the cursor to its first field shortly after it opens, also when someone is already typing in another | CBZ-190 | OPEN | |
+| AUD-008-F1 | On the booking page, nothing showed which choice of "The appointment is for" the keyboard was on | CBZ-089 | VERIFIED | The keyboard test in `frontend/e2e/visit-online.spec.mjs` checks the outline |
 
 ## Audits
 
@@ -54,6 +57,8 @@ Statuses: `COMPLETED`, `PARTIALLY_COMPLETED`, `BLOCKED`, `NEEDS_REVIEW`. Each co
 | AUD-004 | 2 January 2027 | Security and data, baseline | Access to routes, secrets in history, unsafe code, tables in the data copy, leftover notes in the code. At 6ab9da8 | Two findings. `npm audit` could not reach its service from the Mac, so CI's result of 1 January stands | PARTIALLY_COMPLETED: see the areas not inspected |
 | AUD-005 | 1 January 2027 | Code review | The change of CBZ-129 | One finding, fixed | COMPLETED |
 | AUD-006 | 2 January 2027 | Code review | The change of CBZ-088 (6ab9da8) | Two findings, fixed | COMPLETED |
+| AUD-007 | 2 January 2027 | Code review | The change of CBZ-090 (not committed yet, on 4ba1610): routes that book, change and charge, offers, commission, and who may see or do it. Not the rest of the payment code | Two findings, one fixed | COMPLETED |
+| AUD-008 | 2 January 2027 | Code review | The change of CBZ-089 (not committed yet, on 4ba1610): free times and booking for several services, what the client is shown and sent, the booking form. Not the rest of the site | One finding, fixed | COMPLETED |
 
 ## Test runs
 
@@ -61,6 +66,11 @@ Newest first. Full runs and runs that closed a task or finding; a result proves 
 
 | Date | Code | Suite and command | Passed | Failed | Skipped | Notes |
 |---|---|---|---|---|---|---|
+| 2 January 2027 | CBZ-090 and CBZ-089, not committed, on 4ba1610 | Backend, `pytest` | 1117 | 0 | 0 | In one run of nine minutes |
+| 2 January 2027 | CBZ-090 and CBZ-089, not committed, on 4ba1610 | Site: `npm run lint`, `build`, `npm test`, `test:e2e` | 17 and 26 | 0 | 0 | Lint: 0 errors, 44 warnings. A first browser run failed six operator tests, because the key made for it was empty (no `base32` on a Mac). Afterwards the check of AUD-008-F1 was added, and its file passed again |
+| 2 January 2027 | CBZ-090, not committed, on 4ba1610 | Backend, `pytest` in four parts | 1112 | 0 | 0 | Afterwards one unused value was removed, and the 250 tests it touches passed again |
+| 2 January 2027 | CBZ-090, not committed, on 4ba1610 | Site: `npm run lint`, `build`, `npm test`, `test:e2e` | 17 and 24 | 0 | 0 | Lint: 0 errors, 44 warnings. An earlier run of the offers journey failed once: AUD-007-F2 |
+| 2 January 2027 | CBZ-090, not committed, on 4ba1610 | Old and new code on the same 10,000 bookings | – | – | – | Same answers. Overview, a week and clients under 0.05 seconds; a year of bookings about a second, up to three times slower than before |
 | 2 January 2027 | CBZ-088 (6ab9da8) | Backend, `pytest` in four parts | 1077 | 0 | 0 | In the full run the speed test failed on a busy computer (AUD-004-F2). It passed alone, and everything the later changes touch was run again |
 | 2 January 2027 | CBZ-088 (6ab9da8) | Site, `npm run test:e2e` | 23 | 0 | 0 | The accessibility test of public pages failed in the full run, for the same reason, and then passed three times of three. The site's code did not change, so its lint, build and own tests were not repeated |
 | 1 January 2027 | CBZ-129 (c2c3527) | Backend, `pytest` | 1050 | 0 | 0 | The speed test failed in the full run and passed alone (AUD-004-F2) |

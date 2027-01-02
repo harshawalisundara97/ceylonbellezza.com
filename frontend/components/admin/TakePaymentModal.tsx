@@ -37,7 +37,7 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
   const [team, setTeam] = useState<StaffMember[]>([]);
   const [done, setDone] = useState<ChosenService[]>([]);
   const [customer, setCustomer] = useState("");
-  const [extras, setExtras] = useState<{ name: string; price: string }[]>([]);
+  const [extras, setExtras] = useState<{ name: string; price: string; booked_service_id?: string }[]>([]);
   const [discountKind, setDiscountKind] = useState<"amount" | "percent">("amount");
   const [discount, setDiscount] = useState("");
   const [reason, setReason] = useState("");
@@ -85,7 +85,7 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
   const subtotal = Math.round((booking?.price ?? 0) * 100) + serviceCents + productCents + extraCents.reduce<number>((sum, cents) => sum + (cents ?? 0), 0);
   const percent = /^\d{1,3}$/.test(discount.trim()) ? Number(discount) : null;
   // Rounded the way the API does it.
-  const offCents = promotion ? Math.round(promotion.discount * 100) : usedPackage ? Math.round((booking?.price ?? 0) * 100) : null;
+  const offCents = promotion ? Math.round(promotion.discount * 100) : usedPackage ? Math.round(usedPackage.discount * 100) : null;
   const discountCents = offCents !== null ? offCents : !discount.trim() ? 0 : discountKind === "amount" ? toCents(discount) : percent === null ? null : Math.round((subtotal * percent) / 100);
   const total = subtotal - (discountCents ?? 0);
   const nowCents = now === null ? null : toCents(now);
@@ -132,7 +132,7 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
             extras: item.extras.map((extra) => ({ name: extra.name, price: fromCents(toCents(extra.price) ?? 0) })),
           })),
           products: chosen.map((item, i) => ({ product_id: item.product.id, quantity: quantities[i] })),
-          extras: extras.map((extra, i) => ({ name: extra.name, price: fromCents(extraCents[i] ?? 0) })),
+          extras: extras.map((extra, i) => ({ ...extra, price: fromCents(extraCents[i] ?? 0) })),
           ...(offCents !== null ? { promotion_id: promotion?.id, used_package_id: usedPackage?.id } : discountKind === "amount" ? { discount_amount: fromCents(discountCents ?? 0) } : { discount_percent: percent ?? 0 }),
           discount_reason: offCents !== null ? "" : reason,
           payments: payments.filter((p) => p.cents > 0).map((p) => ({ method: p.method, amount: fromCents(p.cents) })),
@@ -144,7 +144,7 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
     }
   }
 
-  const setExtra = (index: number, change: Partial<{ name: string; price: string }>) =>
+  const setExtra = (index: number, change: Partial<(typeof extras)[number]>) =>
     setExtras((all) => all.map((extra, i) => (i === index ? { ...extra, ...change } : extra)));
   const setService = (key: number, change: Partial<ChosenService>) =>
     setDone((all) => all.map((item) => (item.key === key ? { ...item, ...change } : item)));
@@ -172,7 +172,12 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
       <form id="payment-form" className="space-y-5" onSubmit={submit}>
         {error && <p className="rounded-sm border border-danger/20 bg-danger-light px-3.5 py-2.5 text-sm text-danger" role="alert">{error}</p>}
         <div className="space-y-2 text-sm">
-          {booking && <p className="flex justify-between gap-4 font-medium text-ink"><span>{booking.service_name}</span><span className="tabular">{formatMoney(booking.price)}</span></p>}
+          {booking?.services.map((part) => (
+            <p key={part.id} className="flex justify-between gap-4 font-medium text-ink">
+              <span>{part.service_name}{booking.services.length > 1 && part.staff_name && <span className="font-normal text-taupe"> {part.staff_name}</span>}</span>
+              <span className="tabular">{formatMoney(part.price)}</span>
+            </p>
+          ))}
           {done.map((item, n) => {
             const label = `${item.service.name}${done.filter((other) => other.service.id === item.service.id).length > 1 ? ` (${n + 1})` : ""}`;
             return (
@@ -245,6 +250,11 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
               <Button type="button" variant="ghost" size="icon" aria-label={`Remove extra ${i + 1}`} onClick={() => setExtras((all) => all.filter((_, j) => j !== i))}>
                 <Trash2 className="h-4 w-4" />
               </Button>
+              {booking && booking.services.length > 1 && (
+                <Dropdown aria-label={`Extra ${i + 1} goes with`} value={extra.booked_service_id ?? booking.services[0].id} onChange={(e) => setExtra(i, { booked_service_id: e.target.value })}>
+                  {booking.services.map((part) => <option key={part.id} value={part.id}>With {part.service_name}{part.staff_name && `, ${part.staff_name}`}</option>)}
+                </Dropdown>
+              )}
             </div>
           ))}
           {booking && extras.length < 20 && (
@@ -259,7 +269,7 @@ export default function TakePaymentModal({ booking, onClose, onPaid }: TakePayme
           </Field>
         )}
         {offers && offers.promotions.length + offers.packages.length > 0 && (
-          <Field label="Promotion or package" htmlFor="offer" optional hint={usedPackage && "The stylist earns no commission on a visit paid with a package."}>
+          <Field label="Promotion or package" htmlFor="offer" optional hint={usedPackage && "It pays for one service. The stylist earns no commission on it."}>
             <Dropdown id="offer" value={offer} onChange={(e) => setOffer(e.target.value)}>
               <option value="">None</option>
               {offers.packages.map((p) => <option key={p.id} value={p.id}>{p.name}, {p.left} of {p.visits} visits left, until {longDay(p.last_day)}</option>)}

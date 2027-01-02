@@ -14,7 +14,7 @@ from app.booking_rules import change_until
 from app.email import site_link
 from app.localtime import SALON_TZ
 from app.messages import LONGEST, queue
-from app.models import Booking, Sale, Salon, SalonAdmin, Service, Staff
+from app.models import Booking, Sale, Salon, SalonAdmin
 
 
 def _when(starts_at: datetime) -> str:
@@ -23,16 +23,16 @@ def _when(starts_at: datetime) -> str:
 
 
 def _details(db: Session, booking: Booking, salon: Salon) -> dict[str, str]:
-    details = {
-        "Salon": salon.name,
-        "Service": db.get(Service, booking.service_id).name,
-        "When": _when(booking.scheduled_at),
-        "Price": f"Rs. {booking.price:,.0f}, paid at the salon",
-        "Reference": booking.reference,
-    }
-    if booking.staff_id is not None:
-        details["With"] = db.get(Staff, booking.staff_id).name
-    return details
+    details = {"Salon": salon.name, "When": _when(booking.scheduled_at)}
+    if len(booking.services) == 1:
+        details["Service"] = booking.service_name
+        if booking.staff_name:
+            details["With"] = booking.staff_name
+    else:  # a row for each, with the time it starts
+        for part in booking.services:
+            stylist = f" with {part.staff_name}" if part.staff_name else ""
+            details[f"{part.starts_at.astimezone(SALON_TZ):%H:%M}"] = part.service_name + stylist
+    return {**details, "Price": f"Rs. {booking.price:,.0f}, paid at the salon", "Reference": booking.reference}
 
 
 def _to_client(
@@ -116,8 +116,12 @@ def booking_made_by_salon(db: Session, booking: Booking) -> bool:
     )
 
 
-def booking_changed_by_salon(db: Session, booking: Booking, previous_start: datetime) -> bool:
-    if booking.scheduled_at == previous_start:
+def booking_changed_by_salon(db: Session, booking: Booking, previous_start: datetime, other_services: bool = False) -> bool:
+    if other_services:
+        text = "{salon} has changed the services of your appointment."
+        if booking.scheduled_at != previous_start:
+            text += " It also has a new time. It was " + _when(previous_start) + "."
+    elif booking.scheduled_at == previous_start:
         text = "{salon} has changed who you will see. The time stays the same."
     else:
         text = "{salon} has moved your appointment. It was " + _when(previous_start) + ". If the new time doesn't suit you, you can move or cancel it."

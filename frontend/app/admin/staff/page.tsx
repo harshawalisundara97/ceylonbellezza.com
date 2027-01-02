@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Archive, ArchiveRestore, CalendarClock, Clock3, Pencil, Plus, Trash2, UserRound, UsersRound, CheckCheck } from "lucide-react";
 import { adminFetch, AdminApiError } from "@/lib/adminApi";
-import { AdminService, Availability, DashboardBooking, StaffMember, fetchStaffBookings } from "@/lib/adminData";
+import { AdminService, Availability, DashboardBooking, StaffMember, calendarBlocks, fetchStaffBookings } from "@/lib/adminData";
 import { fetchOverview, Overview } from "@/lib/reports";
 import { addDays, weekday, formatDate, formatTime, startOfDay } from "@/lib/salonTime";
 import { PageHeader } from "@/components/ui/PageHeading";
@@ -109,7 +109,7 @@ export default function StaffPage() {
 
   const statsFor = (id: string) => {
     const load = loads.find((l) => l.staff_id === id);
-    return { week: load?.week ?? 0, completed30: load?.completed_30 ?? 0, today: today.filter((b) => b.staff_id === id) };
+    return { week: load?.week ?? 0, completed30: load?.completed_30 ?? 0, today: today.flatMap(calendarBlocks).filter((b) => b.staff_id === id) };
   };
 
   const profileId = profile?.id;
@@ -396,10 +396,10 @@ export default function StaffPage() {
                 ) : (
                   <ul className="mt-2 space-y-2">
                     {profileStats.today.map((b) => (
-                      <li key={b.id} className="flex items-center gap-2 text-sm">
-                        <span className="w-11 font-mono text-[13px] text-ink">{formatTime(b.scheduled_at)}</span>
-                        <span className="min-w-0 flex-1 truncate">{b.customer_name}</span>
-                        <StatusBadge status={b.status} />
+                      <li key={b.key} className="flex items-center gap-2 text-sm">
+                        <span className="w-11 font-mono text-[13px] text-ink">{formatTime(b.starts_at)}</span>
+                        <span className="min-w-0 flex-1 truncate">{b.booking.customer_name}</span>
+                        <StatusBadge status={b.booking.status} />
                       </li>
                     ))}
                   </ul>
