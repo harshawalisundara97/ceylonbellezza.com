@@ -11,6 +11,7 @@ from datetime import timedelta
 
 from sqlalchemy.orm import Session
 
+from app.booking_rules import Part
 from app.localtime import today
 from app.models import Salon, Service
 from app.schedule import Calendars, Schedule
@@ -48,8 +49,8 @@ def _setup(db: Session, salon: Salon, services: list[Service], calendars: Calend
     first_day, team = today(), calendars.team[salon.id]
     nobody, no_time, ready = [], [], False
     for service in services:
-        schedule = Schedule(db, salon, service, first_day, first_day, calendars=calendars)
-        if team and not schedule.qualified:
+        schedule = Schedule(db, salon, [Part.of(service)], first_day, first_day, calendars=calendars)
+        if team and not schedule.has_someone:
             nobody.append(service.name)
         elif not schedule.fits_a_week:
             no_time.append(service.name)

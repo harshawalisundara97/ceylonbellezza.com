@@ -8,7 +8,9 @@ from sqlalchemy.orm import Session
 
 from app import booking_emails, localtime
 from app.booking_link import booking_id_from
-from app.booking_rules import InvalidTime, SlotUnavailable, change_until, client_limits, ensure_allowed_time, lock_salon, set_first_status
+from app.booking_rules import (
+    InvalidTime, SlotUnavailable, change_until, client_limits, ensure_allowed_time, lock_salon, parts_of, place, set_first_status,
+)
 from app.database import get_db
 from app.models import Booking, Review, Salon, Service, Staff
 from app.rate_limit import BOOKING, client_address, enforce
@@ -71,16 +73,10 @@ def _lock_for_change(db: Session, booking: Booking) -> Salon:
 
 
 def _schedule(db: Session, booking: Booking, salon: Salon, first: date, last: date) -> Schedule:
-    """The usual rules, for the length first agreed, as if this booking were not in the way."""
-    return Schedule(
-        db, salon, db.get(Service, booking.service_id), first, last,
-        ignore_booking_id=booking.id, length=booking.ends_at - booking.scheduled_at,
-    )
-
-
-def _same_stylist(schedule: Schedule, booking: Booking):
-    """Keep the stylist, unless they have stopped doing this service."""
-    return booking.staff_id if any(member.id == booking.staff_id for member in schedule.qualified) else None
+    """The usual rules, for the lengths and stylists first agreed, as if this booking were not in the way."""
+    schedule = Schedule(db, salon, parts_of(booking), first, last, ignore_booking_id=booking.id)
+    schedule.keep_stylists()
+    return schedule
 
 
 @router.get("", response_model=ClientBookingRead)
@@ -119,7 +115,7 @@ def list_new_times(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=CANNOT_MOVE)
     first, last = bookable_days(from_date, days, client_limits(salon))
     schedule = _schedule(db, booking, salon, first, last)
-    return free_times(schedule, first, last, _same_stylist(schedule, booking), client_limits(salon), leave_out=booking.scheduled_at)
+    return free_times(schedule, first, last, client_limits(salon), leave_out=booking.scheduled_at)
 
 
 @router.post("/reschedule", response_model=ClientBookingRead)
@@ -139,16 +135,13 @@ def move_booking(
         return _read(db, booking)
 
     day = payload.scheduled_at.astimezone(localtime.SALON_TZ).date()
-    schedule = _schedule(db, booking, salon, day, day)
     try:
-        staff_id = schedule.assign(payload.scheduled_at, _same_stylist(schedule, booking))
+        parts = _schedule(db, booking, salon, day, day).assign(payload.scheduled_at)
     except SlotUnavailable as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
 
     previous_start = booking.scheduled_at
-    booking.staff_id = staff_id
-    booking.scheduled_at = payload.scheduled_at
-    booking.ends_at = payload.scheduled_at + schedule.length
+    place(booking, payload.scheduled_at, parts)
     set_first_status(booking, salon)  # the salon agreed to the old time, not this one
     booking_emails.booking_moved_by_client(db, booking, previous_start)
     db.commit()

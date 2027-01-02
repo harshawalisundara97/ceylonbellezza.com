@@ -150,3 +150,23 @@ def test_receipts_from_before_tax_stay_without_it(alembic_config, old_data):
 
     command.downgrade(alembic_config, "a1c4e7b20028")
     assert _run("SELECT total FROM sales")[0]["total"] == 1500
+
+
+def test_every_booking_becomes_a_visit_with_one_service(alembic_config, old_data):
+    command.upgrade(alembic_config, "a1c4e7b20029")
+    agreed = "SELECT id, salon_id, service_id, staff_id, scheduled_at, ends_at, price FROM bookings ORDER BY id"
+    _run("UPDATE bookings SET price = 999.5, staff_id = NULL WHERE id = '00000000-0000-0000-0000-000000000005'")
+    before = [tuple(row.values()) for row in _run(agreed)]
+
+    command.upgrade(alembic_config, "head")
+
+    lines = "SELECT booking_id, salon_id, service_id, staff_id, starts_at, ends_at, price FROM booking_services WHERE position = 0 ORDER BY booking_id"
+    assert [tuple(row.values()) for row in _run(lines)] == before == [tuple(row.values()) for row in _run(agreed)]
+    assert _run("SELECT count(*) AS n FROM booking_services")[0]["n"] == 2
+
+    _run(
+        "INSERT INTO booking_services (id, salon_id, booking_id, position, service_id, staff_id, starts_at, ends_at, price) "
+        "SELECT gen_random_uuid(), salon_id, booking_id, 1, service_id, staff_id, ends_at, ends_at, 0 FROM booking_services"
+    )
+    command.downgrade(alembic_config, "a1c4e7b20029")
+    assert [tuple(row.values()) for row in _run(agreed)] == before

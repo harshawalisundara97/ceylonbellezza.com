@@ -52,7 +52,7 @@ def _summaries(admin: dict, db: Session):
         .group_by(ClientRecord.id)
     )
     own = only_own_bookings(admin)
-    return query if own is None else query.filter(Booking.staff_id == own)
+    return query if own is None else query.filter(Booking.done_by(own))
 
 
 def _summary(client_id: uuid.UUID, admin: dict, db: Session):
@@ -132,7 +132,7 @@ def list_client_bookings(
     )
     own = only_own_bookings(admin)
     if own is not None:
-        query = query.filter(Booking.staff_id == own)
+        query = query.filter(Booking.done_by(own))
     rows = query.order_by(Booking.scheduled_at.desc(), Booking.id).offset(skip).limit(limit)
     return ClientBookings(
         bookings=[

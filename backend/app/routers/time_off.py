@@ -9,7 +9,7 @@ from app.auth.dependencies import get_current_salon_admin
 from app.booking_rules import lock_salon
 from app.database import get_db
 from app.localtime import SALON_TZ, day_start, today
-from app.models import Booking, Staff, TimeOff
+from app.models import Booking, BookingService, Staff, TimeOff
 from app.schemas.time_off import TimeOffCreated, TimeOffCreateRequest, TimeOffRead
 
 router = APIRouter(prefix="/dashboard/time-off", tags=["time off"])
@@ -33,21 +33,22 @@ def _name(db: Session, staff_id: uuid.UUID | None) -> str:
 
 
 def _affected(db: Session, off: TimeOff) -> list[str]:
-    query = db.query(Booking).filter(
+    """References of visits with a service in that time."""
+    query = db.query(BookingService, Booking.reference).join(Booking, Booking.id == BookingService.booking_id).filter(
         Booking.salon_id == off.salon_id,
         Booking.status.in_(("pending", "confirmed")),
-        Booking.scheduled_at >= day_start(max(off.first_day, today())),
+        BookingService.starts_at >= day_start(max(off.first_day, today())),
     )
     if off.staff_id is not None:
-        query = query.filter(Booking.staff_id == off.staff_id)
+        query = query.filter(BookingService.staff_id == off.staff_id)
     found = []
-    for booking in query.order_by(Booking.scheduled_at):
-        start, end = booking.scheduled_at.astimezone(SALON_TZ), booking.ends_at.astimezone(SALON_TZ)
+    for part, reference in query.order_by(BookingService.starts_at):
+        start, end = part.starts_at.astimezone(SALON_TZ), part.ends_at.astimezone(SALON_TZ)
         if off.last_day is not None and start.date() > off.last_day:
             break
         if off.start_time is None or (f"{start:%H:%M}" < off.end_time and f"{end:%H:%M}" > off.start_time):
-            found.append(booking.reference)
-    return found
+            found.append(reference)
+    return list(dict.fromkeys(found))
 
 
 @router.post("", response_model=TimeOffCreated, status_code=status.HTTP_201_CREATED)

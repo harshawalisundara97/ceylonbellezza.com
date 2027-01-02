@@ -92,7 +92,7 @@ def archive_staff(
         return staff
     if payload.archived:
         upcoming = db.query(Booking.id).filter(
-            Booking.staff_id == staff.id, Booking.status.in_(("pending", "confirmed")), Booking.ends_at > datetime.now(timezone.utc)
+            Booking.done_by(staff.id), Booking.status.in_(("pending", "confirmed")), Booking.ends_at > datetime.now(timezone.utc)
         ).count()
         if upcoming:
             raise HTTPException(
@@ -113,7 +113,7 @@ def delete_staff(
     db: Session = Depends(get_db),
 ):
     staff = _get_owned_staff(staff_id, admin, db)
-    used = (db.query(Booking.id).filter(Booking.staff_id == staff.id), db.query(SaleLine.id).filter(SaleLine.staff_id == staff.id))
+    used = (db.query(Booking.id).filter(Booking.done_by(staff.id)), db.query(SaleLine.id).filter(SaleLine.staff_id == staff.id))
     if any(found.first() is not None for found in used):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

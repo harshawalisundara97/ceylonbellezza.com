@@ -6,12 +6,13 @@ Every route that creates, moves or reopens a booking goes through here.
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.localtime import today
-from app.models import Booking, Salon
+from app.models import Booking, BookingService, Salon, Service
 
 
 # How far ahead a salon can book for its clients, or further if they can themselves.
@@ -20,6 +21,8 @@ BOOKING_HORIZON_DAYS = 90
 MOST_DAYS_AHEAD = 365
 # How long ago an appointment may have started when the salon enters it, for people who walk in.
 WALK_IN_GRACE = timedelta(hours=1)
+# The most services in one visit.
+MOST_SERVICES = 5
 
 # What a booking's status can change to. "completed" and "no_show" also need its start to have passed.
 STATUS_CHANGES = {
@@ -65,6 +68,38 @@ class TimeLimits:
         return today() + timedelta(days=self.days_ahead)
 
 
+@dataclass(frozen=True)
+class Part:
+    """One service of a visit. The next one starts when it ends. No stylist means anyone."""
+
+    service_id: uuid.UUID
+    length: timedelta
+    price: Decimal
+    staff_id: uuid.UUID | None = None
+
+    @classmethod
+    def of(cls, service: Service, staff_id: uuid.UUID | None = None) -> "Part":
+        return cls(service.id, timedelta(minutes=service.duration_minutes), service.price, staff_id)
+
+
+def parts_of(booking: Booking) -> list[Part]:
+    """As agreed when it was booked, whatever the services cost or take now."""
+    return [Part(s.service_id, s.ends_at - s.starts_at, s.price, s.staff_id) for s in booking.services]
+
+
+def place(booking: Booking, starts_at: datetime, parts: list[Part]) -> None:
+    """Give the visit this start and these services. `Schedule.assign` says whether they fit, and who does them."""
+    booking.services = booking.services[: len(parts)] + [BookingService() for _ in parts[len(booking.services):]]
+    booking.scheduled_at = time = starts_at
+    for position, (row, part) in enumerate(zip(booking.services, parts)):
+        row.salon_id, row.position = booking.salon_id, position
+        row.service_id, row.staff_id, row.price = part.service_id, part.staff_id, part.price
+        row.starts_at, row.ends_at = time, time + part.length
+        time = row.ends_at
+    booking.ends_at, booking.price = time, sum(part.price for part in parts)
+    booking.service_id, booking.staff_id = parts[0].service_id, parts[0].staff_id
+
+
 def client_limits(salon: Salon) -> TimeLimits:
     return TimeLimits(timedelta(hours=salon.booking_notice_hours), salon.booking_days_ahead)
 
@@ -108,20 +143,17 @@ def lock_salon(db: Session, salon_id: uuid.UUID) -> None:
     db.query(Salon.id).filter(Salon.id == salon_id).with_for_update(key_share=True).one()
 
 
-def ensure_staff_free(
-    db: Session,
-    staff_id: uuid.UUID,
-    starts_at: datetime,
-    ends_at: datetime,
-    ignore_booking_id: uuid.UUID | None = None,
-) -> None:
-    clash = db.query(Booking.id).filter(
-        Booking.staff_id == staff_id,
-        Booking.status != "cancelled",
-        Booking.scheduled_at < ends_at,
-        Booking.ends_at > starts_at,
-    )
-    if ignore_booking_id is not None:
-        clash = clash.filter(Booking.id != ignore_booking_id)
-    if clash.first() is not None:
-        raise SlotUnavailable("This stylist is already booked at that time. Please choose another time.")
+def ensure_staff_free(db: Session, booking: Booking) -> None:
+    """Whether everyone who does part of this visit still has that time free."""
+    for part in booking.services:
+        if part.staff_id is None:
+            continue
+        clash = db.query(BookingService.id).join(Booking, Booking.id == BookingService.booking_id).filter(
+            BookingService.staff_id == part.staff_id,
+            BookingService.starts_at < part.ends_at,
+            BookingService.ends_at > part.starts_at,
+            Booking.status != "cancelled",
+            Booking.id != booking.id,
+        )
+        if clash.first() is not None:
+            raise SlotUnavailable("This stylist is already booked at that time. Please choose another time.")

@@ -1,12 +1,12 @@
 import uuid
-from datetime import date, timedelta
+from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app import booking_limits, client_records, booking_emails, localtime, offers
-from app.booking_choice import check_choice
+from app.booking_choice import check_visit
 from app.booking_link import token_for
 from app.booking_rules import (
     InvalidTime,
@@ -14,6 +14,7 @@ from app.booking_rules import (
     client_limits,
     ensure_allowed_time,
     lock_salon,
+    place,
     set_first_status,
 )
 from app.database import get_db
@@ -137,10 +138,10 @@ def list_free_times(
     db: Session = Depends(get_db),
 ):
     salon = _bookable_salon(slug, db)
-    service = check_choice(salon, service_id, staff_id, db)
+    parts = check_visit(salon, [(service_id, staff_id)], db)
 
     first, last = bookable_days(from_date, days, client_limits(salon))
-    return free_times(Schedule(db, salon, service, first, last), first, last, staff_id, client_limits(salon))
+    return free_times(Schedule(db, salon, parts, first, last), first, last, client_limits(salon))
 
 
 @router.post("/{slug}/bookings", response_model=BookingCreated, status_code=status.HTTP_201_CREATED)
@@ -149,7 +150,7 @@ def create_booking(slug: str, payload: BookingCreateRequest, request: Request, d
         db, BOOKING, client_address(request), message="Too many booking requests. Please wait a while or call the salon."
     )
     salon = _bookable_salon(slug, db)
-    service = check_choice(salon, payload.service_id, payload.staff_id, db)
+    parts = check_visit(salon, [(payload.service_id, payload.staff_id)], db)
 
     try:
         ensure_allowed_time(payload.scheduled_at, client_limits(salon))
@@ -161,22 +162,18 @@ def create_booking(slug: str, payload: BookingCreateRequest, request: Request, d
     booking_limits.ensure_room(db, salon, payload.customer_phone, payload.customer_email)
     day = payload.scheduled_at.astimezone(localtime.SALON_TZ).date()
     try:
-        staff_id = Schedule(db, salon, service, day, day).assign(payload.scheduled_at, payload.staff_id)
+        parts = Schedule(db, salon, parts, day, day).assign(payload.scheduled_at)
     except SlotUnavailable as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
 
     booking = Booking(
         salon_id=salon.id,
-        service_id=service.id,
-        staff_id=staff_id,
         customer_name=payload.customer_name,
         customer_phone=payload.customer_phone,
         customer_email=payload.customer_email,
         gender=payload.gender.value,
-        scheduled_at=payload.scheduled_at,
-        ends_at=payload.scheduled_at + timedelta(minutes=service.duration_minutes),
-        price=service.price,
     )
+    place(booking, payload.scheduled_at, parts)
     set_first_status(booking, salon)
     client_records.attach(db, booking)
     db.add(booking)

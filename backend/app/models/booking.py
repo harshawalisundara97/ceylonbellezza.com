@@ -3,9 +3,9 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, Index, Numeric, String, text
+from sqlalchemy import DateTime, ForeignKey, Index, Numeric, String, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
 
@@ -23,6 +23,11 @@ UNSEEN = "(status = 'pending' OR (status = 'confirmed' AND confirmed_automatical
 
 
 class Booking(Base):
+    """A visit: one or more services after each other. `services` says who does what and when.
+
+    The service and stylist here are those of the first one; the end and the price are of the whole visit. Only
+    `place` in app/booking_rules.py changes them, so they always agree with `services`."""
+
     __tablename__ = "bookings"
     # Overlaps are checked in app/booking_rules.py; this is a backstop for identical times.
     __table_args__ = (
@@ -65,6 +70,48 @@ class Booking(Base):
         UUID(as_uuid=True), ForeignKey("client_records.id", ondelete="SET NULL", name="fk_bookings_client_record_id"), index=True
     )
 
+    services: Mapped[list["BookingService"]] = relationship(
+        order_by="BookingService.position", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+    def __init__(self, **values):
+        """Given a service, it is a visit with only that one."""
+        super().__init__(**values)
+        if self.service_id is not None and not self.services:
+            self.services = [
+                BookingService(
+                    salon_id=self.salon_id, position=0, service_id=self.service_id, staff_id=self.staff_id,
+                    starts_at=self.scheduled_at, ends_at=self.ends_at, price=self.price,
+                )
+            ]
+
+    @classmethod
+    def done_by(cls, staff_id: uuid.UUID):
+        """For queries: visits in which this stylist does something."""
+        return cls.services.any(BookingService.staff_id == staff_id)
+
     @property
     def duration_minutes(self) -> int:
         return round((self.ends_at - self.scheduled_at).total_seconds() / 60)
+
+
+class BookingService(Base):
+    """One service of a visit, with what was agreed when it was booked."""
+
+    __tablename__ = "booking_services"
+    __table_args__ = (
+        UniqueConstraint("booking_id", "position", name="uq_booking_services_position"),
+        Index("ix_booking_services_salon_starts", "salon_id", "starts_at"),  # who is busy when
+        Index("ix_booking_services_staff", "staff_id", "starts_at"),
+        Index("ix_booking_services_service", "service_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    salon_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("salons.id"))
+    booking_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("bookings.id", ondelete="CASCADE"))
+    position: Mapped[int]
+    service_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("services.id"))
+    staff_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("staff.id"))
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    price: Mapped[Decimal] = mapped_column(Numeric(10, 2))

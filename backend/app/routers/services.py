@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app import audit
 from app.auth.dependencies import get_current_salon_admin, get_salon_member
 from app.database import get_db
-from app.models import Booking, SaleLine, Service, Staff, staff_services
+from app.models import BookingService, SaleLine, Service, Staff, staff_services
 from app.schemas.archive import ArchiveRequest
 from app.schemas.service import ServiceCreateRequest, ServiceRead, ServiceUpdateRequest
 
@@ -83,7 +83,7 @@ def delete_service(
     db: Session = Depends(get_db),
 ):
     service = _get_owned_service(service_id, admin, db)
-    used = (db.query(Booking.id).filter(Booking.service_id == service.id), db.query(SaleLine.id).filter(SaleLine.service_id == service.id))
+    used = (db.query(BookingService.id).filter(BookingService.service_id == service.id), db.query(SaleLine.id).filter(SaleLine.service_id == service.id))
     if any(found.first() is not None for found in used):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

@@ -55,12 +55,12 @@ def _to_client(
 
 def _to_salon(db: Session, booking: Booking, kind: str, subject: str, text: str) -> None:
     salon = db.get(Salon, booking.salon_id)
-    # Owners and managers, and the stylist it is with.
+    # Owners and managers, and the stylists it is with.
     owners = [
         email
         for (email,) in db.query(SalonAdmin.email).filter(
             SalonAdmin.salon_id == salon.id,
-            or_(SalonAdmin.role != "stylist", SalonAdmin.staff_id == booking.staff_id),
+            or_(SalonAdmin.role != "stylist", SalonAdmin.staff_id.in_([s.staff_id for s in booking.services if s.staff_id])),
         )
     ]
     details = {"Client": booking.customer_name, "Phone": booking.customer_phone, **_details(db, booking, salon)}

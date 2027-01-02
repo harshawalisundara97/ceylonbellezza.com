@@ -12,7 +12,7 @@ from app.database import get_db
 from app.models import Salon, Service
 from app.ratings import ratings, rounded
 from app.rate_limit import SEARCH_BY_DAY, client_address, enforce
-from app.booking_rules import MOST_DAYS_AHEAD, client_limits
+from app.booking_rules import MOST_DAYS_AHEAD, Part, client_limits
 from app.localtime import today
 from app.schedule import Calendars, Schedule, has_free_time
 from app.schemas.public import CityCount, PublicSalonSummary, SearchedSalon, SearchedService, SearchResponse
@@ -60,7 +60,7 @@ def _free_that_day(rows: list, day: date, words: list[str], db: Session) -> list
         salon = row.Salon
         matching = services.get((salon.id, "matching"))
         offered = [s for s in services[salon.id] if matching is None or s.id in matching]
-        if offered and salon.has_module("booking") and has_free_time(Schedule(db, salon, offered[0], day, day, calendars=calendars), offered, day, client_limits(salon)):
+        if offered and salon.has_module("booking") and has_free_time(Schedule(db, salon, [Part.of(offered[0])], day, day, calendars=calendars), offered, day, client_limits(salon)):
             found.append(row)
     return found
 

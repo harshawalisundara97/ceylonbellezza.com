@@ -7,6 +7,7 @@ import uuid
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
+from sqlalchemy import text
 
 from app import localtime
 from app.models import Booking, Salon, Service, Staff
@@ -140,6 +141,11 @@ def test_quick_with_ten_thousand_bookings(call, salon, db_session):
         }
         for n in range(10_000)
     ])
+    db_session.execute(text(
+        "INSERT INTO booking_services (id, salon_id, booking_id, position, service_id, staff_id, starts_at, ends_at, price) "
+        "SELECT gen_random_uuid(), salon_id, id, 0, service_id, staff_id, scheduled_at, ends_at, price FROM bookings b "
+        "WHERE NOT EXISTS (SELECT 1 FROM booking_services WHERE booking_id = b.id)"
+    ))
     db_session.commit()
     call("/clients")  # gives the bookings their clients, once
     year = f"?from_date={date.today() - timedelta(days=364)}&to_date={date.today()}"

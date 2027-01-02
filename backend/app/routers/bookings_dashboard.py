@@ -1,4 +1,5 @@
 import uuid
+from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -8,9 +9,10 @@ from sqlalchemy.orm import Session
 
 from app import audit, booking_emails, client_records, localtime
 from app.auth.dependencies import get_current_salon_admin, get_salon_member, only_own_bookings
-from app.booking_choice import check_choice
+from app.booking_choice import check_choice, check_visit
 from app.booking_rules import (
     InvalidTime,
+    Part,
     SlotUnavailable,
     StatusChangeRefused,
     ensure_allowed_time,
@@ -18,6 +20,8 @@ from app.booking_rules import (
     ensure_staff_free,
     ensure_status_change,
     lock_salon,
+    parts_of,
+    place,
 )
 from app.database import get_db
 from app.models import Booking, Salon, Service, Staff
@@ -62,7 +66,7 @@ def list_bookings(
     )
     own = only_own_bookings(admin)
     if own is not None:
-        query = query.filter(Booking.staff_id == own)
+        query = query.filter(Booking.done_by(own))
     if to_date is not None:
         # to_date is inclusive of the whole calendar day, so the exclusive
         # upper bound is midnight of the day *after* to_date.
@@ -72,7 +76,7 @@ def list_bookings(
         query = query.filter(Booking.status == status)
 
     if staff_id is not None:
-        query = query.filter(Booking.staff_id == staff_id)
+        query = query.filter(Booking.done_by(staff_id))
 
     rows = query.order_by(Booking.scheduled_at.desc() if newest_first else Booking.scheduled_at.asc()).limit(limit)
 
@@ -90,7 +94,7 @@ def list_bookings(
 def _get_owned_booking(booking_id: uuid.UUID, admin: dict, db: Session) -> Booking:
     booking = db.get(Booking, booking_id)
     own = only_own_bookings(admin)
-    if booking is None or booking.salon_id != uuid.UUID(admin["salon_id"]) or own not in (None, booking.staff_id):
+    if booking is None or booking.salon_id != uuid.UUID(admin["salon_id"]) or (own and own not in [s.staff_id for s in booking.services]):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking not found")
     return booking
 
@@ -110,13 +114,23 @@ def _read(db: Session, booking: Booking) -> dict:
     }
 
 
-def _assign(schedule: Schedule, starts_at: datetime, staff_id: uuid.UUID | None) -> uuid.UUID | None:
+def _schedule_to_move(
+    db: Session, salon: Salon, booking: Booking, service: Service, staff_id: uuid.UUID | None, first: date, last: date
+) -> Schedule:
+    """As first agreed, as if this booking were not in the way. The chosen stylist is for the first service."""
+    schedule = Schedule(db, salon, parts_of(booking), first, last, ignore_booking_id=booking.id)
+    schedule.keep_stylists()
+    schedule.choose([replace(schedule.parts[0], service_id=service.id, staff_id=staff_id), *schedule.parts[1:]])
+    return schedule
+
+
+def _assign(schedule: Schedule, starts_at: datetime) -> list[Part]:
     if not schedule.takes_bookings:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="Add your opening hours on the Team page before making bookings."
         )
     try:
-        return schedule.assign(starts_at, staff_id)
+        return schedule.assign(starts_at)
     except SlotUnavailable as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
 
@@ -148,7 +162,7 @@ def count_new_bookings(
             Booking.salon_id == uuid.UUID(admin["salon_id"]),
             Booking.scheduled_at > datetime.now(timezone.utc),
             text(UNSEEN),
-            *([Booking.staff_id == own] if (own := only_own_bookings(admin)) else []),
+            *([Booking.done_by(own)] if (own := only_own_bookings(admin)) else []),
         )
         .one()
     )
@@ -172,12 +186,11 @@ def list_free_times(
         salon, service_id, staff_id, db, allow_archived_service=booking is not None and booking.service_id == service_id
     )
     first, last = bookable_days(from_date, days, salon_limits(salon))
-    schedule = Schedule(
-        db, salon, service, first, last,
-        ignore_booking_id=booking.id if booking else None,
-        length=booking.ends_at - booking.scheduled_at if booking else None,
-    )
-    return free_times(schedule, first, last, staff_id, salon_limits(salon))
+    if booking:
+        schedule = _schedule_to_move(db, salon, booking, service, staff_id, first, last)
+    else:
+        schedule = Schedule(db, salon, [Part.of(service, staff_id)], first, last)
+    return free_times(schedule, first, last, salon_limits(salon))
 
 
 @router.post("", response_model=SalonBookingCreated, status_code=status.HTTP_201_CREATED)
@@ -187,24 +200,20 @@ def create_booking(
     db: Session = Depends(get_db),
 ):
     salon = db.get(Salon, uuid.UUID(admin["salon_id"]))
-    service = check_choice(salon, payload.service_id, payload.staff_id, db)
+    parts = check_visit(salon, [(payload.service_id, payload.staff_id)], db)
     day = _check_time(payload.scheduled_at, salon)
 
     lock_salon(db, salon.id)
-    staff_id = _assign(Schedule(db, salon, service, day, day), payload.scheduled_at, payload.staff_id)
+    parts = _assign(Schedule(db, salon, parts, day, day), payload.scheduled_at)
     booking = Booking(
         salon_id=salon.id,
-        service_id=service.id,
-        staff_id=staff_id,
         customer_name=payload.customer_name,
         customer_phone=payload.customer_phone,
         customer_email=payload.customer_email,
         gender=payload.gender.value,
-        scheduled_at=payload.scheduled_at,
-        ends_at=payload.scheduled_at + timedelta(minutes=service.duration_minutes),
-        price=service.price,
         status="confirmed",  # the salon made it, so there is nothing left to agree
     )
+    place(booking, payload.scheduled_at, parts)
     client_records.attach(db, booking)
     db.add(booking)
     db.flush()
@@ -232,24 +241,20 @@ def move_booking(
     db.refresh(booking)
     if booking.status not in ("pending", "confirmed"):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Only pending or confirmed bookings can be moved.")
-    schedule = Schedule(
-        db, salon, service, day, day, ignore_booking_id=booking.id, length=booking.ends_at - booking.scheduled_at
-    )
-    previous_start, previous_staff_id = booking.scheduled_at, booking.staff_id
-    staff_id = _assign(schedule, payload.scheduled_at, payload.staff_id)
-    if payload.scheduled_at == previous_start and staff_id == previous_staff_id:
+    schedule = _schedule_to_move(db, salon, booking, service, payload.staff_id, day, day)
+    previous_start, previous = booking.scheduled_at, parts_of(booking)
+    parts = _assign(schedule, payload.scheduled_at)
+    if payload.scheduled_at == previous_start and parts == previous:
         return _read(db, booking)
 
-    booking.staff_id = staff_id
-    booking.scheduled_at = payload.scheduled_at
-    booking.ends_at = payload.scheduled_at + schedule.length
+    place(booking, payload.scheduled_at, parts)
     booking.status = "confirmed"  # the salon chose this time
     names = {member.id: member.name for member in schedule.team}
     changes = {}
     if booking.scheduled_at != previous_start:
         changes["time"] = [f"{t.astimezone(localtime.SALON_TZ):%Y-%m-%d %H:%M}" for t in (previous_start, booking.scheduled_at)]
-    if staff_id != previous_staff_id:
-        changes["stylist"] = [names.get(previous_staff_id, ""), names.get(staff_id, "")]
+    if parts != previous:
+        changes["stylist"] = [", ".join(names.get(part.staff_id, "") for part in found) for found in (previous, parts)]
     audit.record(db, admin, "booking.moved", booking.reference, changes)
     ahead = booking.scheduled_at > datetime.now(timezone.utc)
     email_sent = ahead and booking_emails.booking_changed_by_salon(db, booking, previous_start)
@@ -276,9 +281,9 @@ def update_booking_status(
             ensure_status_change(previous, payload.status, booking.scheduled_at)
         except StatusChangeRefused as exc:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
-    if payload.status != "cancelled" and previous == "cancelled" and booking.staff_id is not None:
+    if payload.status != "cancelled" and previous == "cancelled":
         try:
-            ensure_staff_free(db, booking.staff_id, booking.scheduled_at, booking.ends_at, booking.id)
+            ensure_staff_free(db, booking)
         except SlotUnavailable as exc:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     booking.status = payload.status

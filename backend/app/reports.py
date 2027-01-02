@@ -10,7 +10,7 @@ from decimal import Decimal
 from sqlalchemy import Date, case, cast, func
 from sqlalchemy.orm import Session
 
-from app.models import Booking, Payment, Sale, SaleLine, Service, Staff
+from app.models import Booking, BookingService, Payment, Sale, SaleLine, Service, Staff
 from app.period import Period
 from app.schemas.report import ReportDay, ReportRow
 
@@ -26,6 +26,7 @@ BOOKED = count_if(Booking.status != "cancelled")  # a missing booking has no sta
 COMPLETED = count_if(Booking.status == "completed")
 NO_SHOWS = count_if(Booking.status == "no_show")
 VALUE = func.coalesce(func.sum(case((Booking.status == "completed", Booking.price))), 0)
+EARNED = func.coalesce(func.sum(case((Booking.status == "completed", BookingService.price))), 0)  # of one service or stylist
 
 
 def _in(salon_id: uuid.UUID, days: Period):
@@ -91,7 +92,10 @@ def _rows(query, walked_in) -> list[ReportRow]:
 
 
 def by_service(db: Session, salon_id: uuid.UUID, days: Period) -> list[ReportRow]:
-    query = db.query(Service.id, Service.name, BOOKED, COMPLETED, NO_SHOWS, VALUE).join(Booking, Booking.service_id == Service.id)
+    query = (
+        db.query(Service.id, Service.name, BOOKED, COMPLETED, NO_SHOWS, EARNED)
+        .join(BookingService, BookingService.service_id == Service.id).join(Booking, Booking.id == BookingService.booking_id)
+    )
     walked_in = (
         _walked_in(db, salon_id, days, Service.id, Service.name, func.count(), SOLD)
         .join(Service, Service.id == SaleLine.service_id).group_by(Service.id)
@@ -100,7 +104,12 @@ def by_service(db: Session, salon_id: uuid.UUID, days: Period) -> list[ReportRow
 
 
 def by_staff(db: Session, salon_id: uuid.UUID, days: Period) -> list[ReportRow]:
-    query = db.query(Staff.id, Staff.name, BOOKED, COMPLETED, NO_SHOWS, VALUE).select_from(Booking).outerjoin(Staff, Staff.id == Booking.staff_id)
+    """A visit counts once for each stylist who did part of it, with the value of that part."""
+    visits = [func.count(case((Booking.status.in_(those), Booking.id)).distinct()) for those in (STATUSES[:4], ["completed"], ["no_show"])]
+    query = (
+        db.query(Staff.id, Staff.name, *visits, EARNED).select_from(Booking)
+        .join(BookingService, BookingService.booking_id == Booking.id).outerjoin(Staff, Staff.id == BookingService.staff_id)
+    )
     walked_in = _walked_in(db, salon_id, days, Staff.id, Staff.name, VISITS, SOLD).outerjoin(Staff, Staff.id == SaleLine.staff_id).group_by(Staff.id)
     return _rows(query.filter(_in(salon_id, days)).group_by(Staff.id), walked_in)
 

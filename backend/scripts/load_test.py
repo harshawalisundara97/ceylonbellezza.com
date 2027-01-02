@@ -69,6 +69,8 @@ FILL = [
                 CAST(:last AS timestamptz) - (n / 9) * interval '1 day' + (n % 9) * interval '30 minutes' AS start
          FROM staff JOIN salons ON salons.id = staff.salon_id, generate_series(0, 3399) n WHERE n < 1100 OR slug = :busy
        ) visits""",
+    """INSERT INTO booking_services (id, salon_id, booking_id, position, service_id, staff_id, starts_at, ends_at, price)
+       SELECT gen_random_uuid(), salon_id, id, 0, service_id, staff_id, scheduled_at, ends_at, price FROM bookings""",
     """INSERT INTO reviews (id, booking_id, salon_id, author, rating, comment, created_at)
        SELECT gen_random_uuid(), id, salon_id, 'Client', 3 + floor(random() * 3)::int, '', scheduled_at FROM bookings WHERE status = 'completed' AND random() < 0.1""",
     "ANALYZE",
