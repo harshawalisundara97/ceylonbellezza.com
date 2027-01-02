@@ -23,6 +23,7 @@ BookingStatus = Literal["pending", "confirmed", "completed", "no_show", "cancell
 class ChosenService(BaseModel):
     service_id: uuid.UUID
     staff_id: uuid.UUID | None = None  # None for anyone who is free
+    option_id: uuid.UUID | None = None  # needed when the service has options
 
 
 class BookingCreateRequest(ChosenService):
@@ -33,12 +34,12 @@ class BookingCreateRequest(ChosenService):
     customer_email: EmailStr
     gender: Gender
 
-    def chosen(self) -> list[tuple[uuid.UUID, uuid.UUID | None]]:
-        return [(choice.service_id, choice.staff_id) for choice in (self, *self.more_services)]
+    def chosen(self) -> list[ChosenService]:
+        return [self, *self.more_services]
 
 
 class KeptOrNewService(ChosenService):
-    id: uuid.UUID | None = None  # of a service the visit already has: it keeps its length and price
+    id: uuid.UUID | None = None  # of a service the visit already has: it keeps its option, length and price
 
 
 class SalonBookingCreateRequest(BookingCreateRequest):

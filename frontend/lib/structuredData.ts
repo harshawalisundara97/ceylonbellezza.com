@@ -26,9 +26,11 @@ export function salonStructuredData(salon: SalonDetail): string {
     })),
     aggregateRating:
       salon.rating !== null ? { "@type": "AggregateRating", ratingValue: salon.rating, reviewCount: salon.review_count } : undefined,
-    makesOffer: salon.services.map((service) => ({
-      "@type": "Offer", price: service.price, priceCurrency: "LKR", itemOffered: { "@type": "Service", name: service.name },
-    })),
+    makesOffer: salon.services.flatMap(({ name, price, options }) =>
+      (options.length > 0 ? options.map((option) => ({ name: `${name} (${option.name})`, price: option.price })) : [{ name, price }]).map((offer) => ({
+        "@type": "Offer", price: offer.price, priceCurrency: "LKR", itemOffered: { "@type": "Service", name: offer.name },
+      }))
+    ),
   };
   // Salons write some of this, and "</script>" in a name must not end the tag.
   return JSON.stringify(data).replace(/</g, "\\u003c");

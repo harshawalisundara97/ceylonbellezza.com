@@ -15,7 +15,7 @@ from app.models import AuditEntry, PlatformAdmin, SalonAdmin
 MAX_VALUE = 100
 
 
-def _short(value) -> str:
+def short(value) -> str:
     text = str(value)
     return text if len(text) <= MAX_VALUE else text[:MAX_VALUE] + "…"
 
@@ -27,7 +27,7 @@ def changed_fields(row) -> dict[str, list[str]]:
     for column in state.mapper.column_attrs:
         history = state.attrs[column.key].load_history()
         if history.added and history.deleted and history.added[0] != history.deleted[0]:
-            found[column.key] = [_short(history.deleted[0]), _short(history.added[0])]
+            found[column.key] = [short(history.deleted[0]), short(history.added[0])]
     return found
 
 

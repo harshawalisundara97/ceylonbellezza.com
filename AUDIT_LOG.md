@@ -45,6 +45,7 @@ release (CBZ-070), or when `audit` shows that one of the passed areas changed.
 | AUD-007-F2 | A dialog moves the cursor to its first field shortly after it opens, also when someone is already typing in another | CBZ-190 | OPEN | |
 | AUD-008-F1 | On the booking page, nothing showed which choice of "The appointment is for" the keyboard was on | CBZ-089 | VERIFIED | The keyboard test in `frontend/e2e/visit-online.spec.mjs` checks the outline |
 | AUD-008-F2 | Unused and undefined names in three Python files were pushed: CI's `ruff` check was missing from the checks in CLAUDE.md, so nobody ran it first. Nothing was broken in use | CBZ-089 | VERIFIED | CI's own command failed on f53dcf1 and passes after the fix. It is now in the list |
+| AUD-009-F1 | The log of a changed service rounded an option's price to six digits, so Rs. 12,345.67 became 12345.7 | CBZ-091 | VERIFIED | Found before it was committed. `test_who_may_change_options_and_the_log` uses that price |
 
 ## Audits
 
@@ -60,6 +61,7 @@ Statuses: `COMPLETED`, `PARTIALLY_COMPLETED`, `BLOCKED`, `NEEDS_REVIEW`. Each co
 | AUD-006 | 2 January 2027 | Code review | The change of CBZ-088 (6ab9da8) | Two findings, fixed | COMPLETED |
 | AUD-007 | 2 January 2027 | Code review | The change of CBZ-090 (not committed yet, on 4ba1610): routes that book, change and charge, offers, commission, and who may see or do it. Not the rest of the payment code | Two findings, one fixed | COMPLETED |
 | AUD-008 | 2 January 2027 | Code review | The change of CBZ-089 (not committed yet, on 4ba1610): free times and booking for several services, what the client is shown and sent, the booking form. Not the rest of the site | Two findings, fixed; the second came from CI | COMPLETED |
+| AUD-009 | 2 January 2027 | Code review | The change of CBZ-091 (not committed yet, on c712670): saving options, booking, moving and selling them, what is shown and logged, the database update. Not the rest of the payment code or the site | One finding, fixed | COMPLETED |
 
 ## Test runs
 
@@ -67,6 +69,9 @@ Newest first. Full runs and runs that closed a task or finding; a result proves 
 
 | Date | Code | Suite and command | Passed | Failed | Skipped | Notes |
 |---|---|---|---|---|---|---|
+| 2 January 2027 | CBZ-091, not committed, on c712670 | Backend, `ruff` and `pytest` in four parts at once | 1140 | 0 | 0 | The run before it was stopped: the computer was overloaded and many tests gave errors, whose text was not seen |
+| 2 January 2027 | CBZ-091, not committed, on c712670 | Site: `npm run lint`, `build`, `npm test`, `test:e2e` | 17 and 27 | 0 | 0 | Lint: 0 errors, 44 warnings. In the full browser run the new test failed once: it measured a colour that was still changing (34 ms at most). It now waits, and passed alone. Repeated four times, the last was refused by the limit of three bookings for one person |
+| 2 January 2027 | c712670 | [CI 53267123085](https://github.com/harshawalisundara97/ceylonbellezza.com/actions/runs/53267123085), all jobs | 1117, 17 and 26 | 0 | 0 | |
 | 2 January 2027 | f53dcf1 with AUD-008-F2 fixed | Backend, `ruff` and `pytest` in four parts at once | 1117 | 0 | 0 | The 7 migration tests first failed because of how the parts were given their database, and passed with the normal address |
 | 2 January 2027 | f53dcf1 | [CI 53263666057](https://github.com/harshawalisundara97/ceylonbellezza.com/actions/runs/53263666057) | 17 and 26 | Backend job | – | Stopped at `ruff`, before the backend tests: AUD-008-F2. The other four jobs passed |
 | 2 January 2027 | CBZ-090 and CBZ-089, not committed, on 4ba1610 | Backend, `pytest` | 1117 | 0 | 0 | In one run of nine minutes |

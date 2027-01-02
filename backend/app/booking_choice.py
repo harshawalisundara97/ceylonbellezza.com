@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.booking_rules import MOST_SERVICES, Part
 from app.models import Salon, Service, Staff
+from app.schemas.booking import ChosenService
 
 
 def check_choice(
@@ -32,8 +33,21 @@ def check_choice(
     return service
 
 
-def check_visit(salon: Salon, chosen: list[tuple[uuid.UUID, uuid.UUID | None]], db: Session) -> list[Part]:
-    """The services of a new visit, in order, each with its stylist or None for anyone."""
+def choose(salon: Salon, choice: ChosenService, db: Session) -> Part:
+    """A service for a new booking or sale, as it is offered now. One with options needs one of them."""
+    service = check_choice(salon, choice.service_id, choice.staff_id, db)
+    if service.options and choice.option_id is None:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"Choose an option for {service.name}.")
+    option = next((option for option in service.options if option.id == choice.option_id), None)
+    if choice.option_id is not None and option is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"That option of {service.name} is no longer offered. Please choose again."
+        )
+    return Part.of(service, choice.staff_id, option)
+
+
+def check_visit(salon: Salon, chosen: list[ChosenService], db: Session) -> list[Part]:
+    """The services of a new visit, in order."""
     if not 1 <= len(chosen) <= MOST_SERVICES:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"Choose between 1 and {MOST_SERVICES} services.")
-    return [Part.of(check_choice(salon, service_id, staff_id, db), staff_id) for service_id, staff_id in chosen]
+    return [choose(salon, choice, db) for choice in chosen]

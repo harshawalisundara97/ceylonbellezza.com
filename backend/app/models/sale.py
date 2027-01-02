@@ -91,7 +91,7 @@ class SaleLine(Base):
     sale_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("sales.id", ondelete="CASCADE"), index=True)
     position: Mapped[int]
     kind: Mapped[str] = mapped_column(String(20))  # service, extra, product or package
-    name: Mapped[str] = mapped_column(String(150))  # copied, so renaming a service leaves receipts alone
+    name: Mapped[str] = mapped_column(String(255))  # copied, so renaming a service leaves receipts alone
     quantity: Mapped[int]
     unit_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))

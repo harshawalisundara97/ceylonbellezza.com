@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.schemas.booking import ChosenService
 from app.schemas.fields import line, text
 
 PaymentMethod = Literal["cash", "card", "bank_transfer", "other"]
@@ -24,11 +25,9 @@ class BookingExtra(ExtraLine):
     booked_service_id: uuid.UUID | None = None  # which service of the visit it goes with. The first one if left out
 
 
-class ServiceLine(BaseModel):
+class ServiceLine(ChosenService):
     """A service for someone without a booking, and who did it."""
 
-    service_id: uuid.UUID
-    staff_id: uuid.UUID | None = None
     extras: list[ExtraLine] = Field(default=[], max_length=10)
 
 

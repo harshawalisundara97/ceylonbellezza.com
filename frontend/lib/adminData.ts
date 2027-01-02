@@ -1,6 +1,6 @@
 import { adminFetch } from "./adminApi";
 import { addDays, startOfDay, toIsoDate } from "./salonTime";
-import { FreeTimes } from "./types";
+import { FreeTimes, ServiceOption } from "./types";
 
 export type BookingStatus = "pending" | "confirmed" | "completed" | "no_show" | "cancelled";
 
@@ -59,11 +59,36 @@ export interface AdminService {
   name: string;
   description: string;
   category: string;
+  /** With options, the lowest price and the shortest length among them. */
   price: number;
   duration_minutes: number;
+  /** Empty, or at least two. */
+  options: ServiceOption[];
   /** No longer offered. Kept for past bookings. */
   archived: boolean;
 }
+
+/** Something that can be booked or sold: a service, or one option of it. */
+export interface MenuItem {
+  key: string;
+  service: AdminService;
+  option_id: string | null;
+  name: string;
+  price: number;
+  duration_minutes: number;
+}
+
+export const menuKey = (serviceId: string, optionId?: string | null) => (optionId ? `${serviceId}:${optionId}` : serviceId);
+
+/** What a salon offers now. A service with options is there once for each of them. */
+export const menuItems = (services: AdminService[]): MenuItem[] =>
+  services.filter((service) => !service.archived).flatMap<MenuItem>((service) =>
+    service.options.length === 0
+      ? [{ key: service.id, service, option_id: null, name: service.name, price: service.price, duration_minutes: service.duration_minutes }]
+      : service.options.map(({ id, name, price, duration_minutes }) => ({
+          key: menuKey(service.id, id), service, option_id: id, name: `${service.name} (${name})`, price, duration_minutes,
+        }))
+  );
 
 export const BOOKING_STATUSES: BookingStatus[] = ["pending", "confirmed", "completed", "no_show", "cancelled"];
 
@@ -140,11 +165,13 @@ export interface VisitChoice {
   key: number;
   id?: string;
   service_id: string;
+  /** Of a new service that has options. */
+  option_id?: string | null;
   /** Empty for anyone who is free. */
   staff_id: string;
 }
 
-const chosen = (choices: VisitChoice[]) => choices.map(({ id, service_id, staff_id }) => ({ id, service_id, staff_id: staff_id || null }));
+const chosen = (choices: VisitChoice[]) => choices.map(({ id, service_id, option_id, staff_id }) => ({ id, service_id, option_id, staff_id: staff_id || null }));
 
 export interface NewSalonBooking {
   scheduled_at: string;

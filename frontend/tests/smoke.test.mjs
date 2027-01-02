@@ -21,7 +21,7 @@ const SALON = {
   longitude: null,
   template_settings: {},
   starting_price: 1500,
-  services: [{ id: "2", name: "Haircut", description: null, category: "Hair", price: 1500, duration_minutes: 30 }],
+  services: [{ id: "2", name: "Haircut", description: null, category: "Hair", price: 1500, duration_minutes: 30, options: [] }],
   staff: [],
   gallery: [],
   content: {},

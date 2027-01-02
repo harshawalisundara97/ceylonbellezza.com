@@ -14,6 +14,7 @@ from app.models import Booking, BookingService, Salon, TimeOff
 from app.period import period
 from app.routers.bookings_dashboard import _schedule_to_move
 from app.schedule import Schedule
+from app.schemas.booking import ChosenService
 from tests.conftest import TestSessionLocal, member_token, owner_token
 from tests.test_schedule import DAY, World, at
 
@@ -30,8 +31,9 @@ class Visits(World):
         """Each choice is a service, or a service with a stylist."""
         db = db or self.db
         salon = db.get(Salon, self.salon.id)
-        pairs = [(c[0].id, c[1].id) if isinstance(c, tuple) else (c.id, None) for c in chosen]
-        parts = check_visit(salon, pairs, db)
+        pairs = [c if isinstance(c, tuple) else (c, None) for c in chosen]
+        choices = [ChosenService(service_id=service.id, staff_id=member and member.id) for service, member in pairs]
+        parts = check_visit(salon, choices, db)
         lock_salon(db, salon.id)
         parts = Schedule(db, salon, parts, DAY, DAY).assign(at(clock))
         booking = Booking(
@@ -136,7 +138,7 @@ def test_the_same_service_twice(salon, pair):
 @pytest.mark.parametrize("number", [0, 6])
 def test_one_to_five_services(salon, number):
     with pytest.raises(HTTPException) as refused:
-        check_visit(salon.salon, [(salon.cut.id, None)] * number, salon.db)
+        check_visit(salon.salon, [ChosenService(service_id=salon.cut.id)] * number, salon.db)
     assert refused.value.status_code == 422
 
 

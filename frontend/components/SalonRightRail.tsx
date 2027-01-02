@@ -16,7 +16,7 @@ export default async function SalonRightRail({ salon }: { salon: SalonDetail }) 
   const t = await getT();
   const prices = salon.services.map((s) => s.price);
   const startingPrice = prices.length > 0 ? Math.min(...prices) : null;
-  const durations = salon.services.map((s) => s.duration_minutes);
+  const durations = salon.services.flatMap((s) => [s, ...s.options].map((way) => way.duration_minutes));
 
   return (
     <aside className="flex flex-col gap-4 lg:sticky lg:top-36">

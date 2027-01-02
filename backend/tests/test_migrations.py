@@ -152,6 +152,37 @@ def test_receipts_from_before_tax_stay_without_it(alembic_config, old_data):
     assert _run("SELECT total FROM sales")[0]["total"] == 1500
 
 
+def test_bookings_and_receipts_from_before_options_stay_as_they_were(alembic_config, old_data):
+    command.upgrade(alembic_config, "a1c4e7b20030")
+    agreed = "SELECT id, service_id, staff_id, starts_at, ends_at, price FROM booking_services ORDER BY id"
+    before = [tuple(row.values()) for row in _run(agreed)]
+    assert len(before) == 2
+    menu = "SELECT name, price, duration_minutes FROM services"
+
+    command.upgrade(alembic_config, "head")
+    assert [tuple(row.values()) for row in _run(agreed)] == before
+    assert {row["option_name"] for row in _run("SELECT option_name FROM booking_services")} == {None}
+    assert [tuple(row.values()) for row in _run(menu)] == [("Cut", 1500, 45)]
+
+    _run(
+        "INSERT INTO service_options (id, salon_id, service_id, position, name, price, duration_minutes) "
+        "SELECT gen_random_uuid(), salon_id, id, 0, 'Long', 2500, 60 FROM services"
+    )
+    _run("UPDATE booking_services SET option_name = 'Long'")
+    _run(
+        "INSERT INTO sales (id, salon_id, number, customer_name, subtotal, discount, discount_reason, total, created_at) VALUES "
+        "('00000000-0000-0000-0000-000000000006', '00000000-0000-0000-0000-000000000001', 1, 'A', 1500, 0, '', 1500, now())"
+    )
+    _run(
+        "INSERT INTO sale_lines (id, sale_id, position, kind, name, quantity, unit_price, amount) VALUES "
+        "(gen_random_uuid(), '00000000-0000-0000-0000-000000000006', 0, 'service', repeat('x', 213), 1, 1500, 1500)"
+    )
+    command.downgrade(alembic_config, "a1c4e7b20030")
+    assert [tuple(row.values()) for row in _run(agreed)] == before
+    assert [tuple(row.values()) for row in _run(menu)] == [("Cut", 1500, 45)]
+    assert _run("SELECT length(name) AS n FROM sale_lines")[0]["n"] == 150
+
+
 def test_every_booking_becomes_a_visit_with_one_service(alembic_config, old_data):
     command.upgrade(alembic_config, "a1c4e7b20029")
     agreed = "SELECT id, salon_id, service_id, staff_id, scheduled_at, ends_at, price FROM bookings ORDER BY id"

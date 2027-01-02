@@ -6,7 +6,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import Float, and_, case, cast, func, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_db
 from app.models import Salon, Service
@@ -144,11 +144,12 @@ def search(
         squashed = _has_words(Service.name + " " + Service.category, words)
         for service in (
             db.query(Service)
+            .options(selectinload(Service.options))
             .filter(Service.salon_id.in_([row.Salon.id for row in rows]), ~Service.archived, or_(wanted, squashed))
             .order_by(squashed.desc(), Service.price, Service.name)
         ):
             if len(matches[service.salon_id]) < MATCHES_SHOWN:
-                matches[service.salon_id].append(SearchedService(name=service.name, price=float(service.price)))
+                matches[service.salon_id].append(SearchedService(name=service.name, price=float(service.price), has_options=service.has_options))
 
     lowest, highest = active.with_entities(func.min(prices.c.lowest), func.max(prices.c.lowest)).one()
     cities = active.with_entities(Salon.city, func.count(Salon.id)).group_by(Salon.city).order_by(Salon.city)

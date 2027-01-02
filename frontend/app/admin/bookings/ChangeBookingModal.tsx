@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { AdminApiError, adminFetch } from "@/lib/adminApi";
-import { AdminService, DashboardBooking, StaffMember, VisitChoice, changeSalonBooking, fetchSalonFreeTimes } from "@/lib/adminData";
+import { AdminService, DashboardBooking, StaffMember, VisitChoice, changeSalonBooking, fetchSalonFreeTimes, menuKey } from "@/lib/adminData";
 import { formatWhen } from "@/lib/salonTime";
 import TimePicker from "@/components/TimePicker";
 import Button from "@/components/ui/Button";
@@ -99,7 +99,7 @@ export default function ChangeBookingModal({ booking, paid, onClose, onChanged }
         </p>
         {booking.status !== "completed" && complete && (
           <TimePicker
-            key={`${choices.map((c) => `${c.id ?? c.service_id}:${c.staff_id}`).join("|")}|${reload}`}
+            key={`${choices.map((c) => `${c.id ?? menuKey(c.service_id, c.option_id)}:${c.staff_id}`).join("|")}|${reload}`}
             loadTimes={loadTimes}
             value={time}
             onChange={setTime}

@@ -52,7 +52,7 @@ def test_by_service(add, names, search):
     assert names(q="HAIR cut") == ["Alpha", "Beta"]
     assert names(q="facial") == ["Alpha"]
     assert names(q="massage") == []
-    assert search(q="facial").json()["salons"][0]["matching_services"] == [{"name": "Facial", "price": 4000}]
+    assert search(q="facial").json()["salons"][0]["matching_services"] == [{"name": "Facial", "price": 4000, "has_options": False}]
 
 
 def test_by_name_city_and_service_together(add, names, search):

@@ -13,7 +13,7 @@ export interface SearchedSalon extends SalonSummary {
   rating: number | null;
   review_count: number;
   /** A few services that match the words searched for. */
-  matching_services: { name: string; price: number }[];
+  matching_services: { name: string; price: number; has_options: boolean }[];
   /** Null without a shared location, or for a salon without a position. */
   distance_km: number | null;
 }
@@ -29,13 +29,24 @@ export interface SalonSearch {
   highest_price: number | null;
 }
 
+/** One way to have a service, such as "Long hair". */
+export interface ServiceOption {
+  id: string;
+  name: string;
+  price: number;
+  duration_minutes: number;
+}
+
 export interface Service {
   id: string;
   name: string;
   description: string;
   category: string;
+  /** With options, the lowest price and the shortest length among them. */
   price: number;
   duration_minutes: number;
+  /** Empty, or at least two: clients then choose one. */
+  options: ServiceOption[];
 }
 
 export interface Staff {
@@ -109,6 +120,8 @@ export const MOST_SERVICES = 5;
 export interface ChosenService {
   service_id: string;
   staff_id: string | null;
+  /** Needed when the service has options. */
+  option_id: string | null;
 }
 
 export interface BookingCreatePayload {

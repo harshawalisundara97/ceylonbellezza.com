@@ -22,7 +22,7 @@ type Gender = "" | "male" | "female" | "other" | "child";
 
 const EMPTY_FORM = {
   /** In the order they are done. An empty stylist means anyone who is free. */
-  choices: [] as { service_id: string; staff_id: string }[],
+  choices: [] as { service_id: string; option_id: string | null; staff_id: string }[],
   scheduled_at: "",
   customer_name: "",
   customer_phone: "",
@@ -75,14 +75,14 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
       const others = f.choices.filter((c) => c.service_id !== id);
       const has = others.length < f.choices.length;
       if (has === wanted || (wanted && others.length >= MOST_SERVICES)) return f;
-      return { ...f, choices: wanted ? [...others, { service_id: id, staff_id: "" }] : others, scheduled_at: "" };
+      return { ...f, choices: wanted ? [...others, { service_id: id, option_id: null, staff_id: "" }] : others, scheduled_at: "" };
     });
   }
 
-  const setStylist = (serviceId: string, staffId: string) =>
+  const setChoice = (serviceId: string, change: { option_id: string } | { staff_id: string }) =>
     setForm((f) => ({
       ...f,
-      choices: f.choices.map((c) => (c.service_id === serviceId ? { ...c, staff_id: staffId } : c)),
+      choices: f.choices.map((c) => (c.service_id === serviceId ? { ...c, ...change } : c)),
       scheduled_at: "",
     }));
 
@@ -101,12 +101,20 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
     const service = salon.services.find((s) => s.id === choice.service_id);
     if (!service) return [];
     const team = salon.staff.filter((s) => s.service_ids.includes(service.id));
-    return [{ service, team, stylist: team.find((s) => s.id === choice.staff_id) ?? null }];
+    const option = service.options.find((o) => o.id === choice.option_id) ?? null;
+    const { price, duration_minutes: minutes } = option ?? service; // until an option is chosen, the lowest
+    return [{
+      service, option, price, minutes, team,
+      name: option ? `${service.name} (${option.name})` : service.name,
+      stylist: team.find((s) => s.id === choice.staff_id) ?? null,
+    }];
   });
   const several = chosen.length > 1;
   const full = chosen.length >= MOST_SERVICES;
-  const minutes = chosen.reduce((sum, c) => sum + c.service.duration_minutes, 0);
-  const price = chosen.reduce((sum, c) => sum + c.service.price, 0);
+  const minutes = chosen.reduce((sum, c) => sum + c.minutes, 0);
+  const price = chosen.reduce((sum, c) => sum + c.price, 0);
+  const undecided = chosen.find((c) => c.service.options.length > 0 && !c.option)?.service;
+  const fromPrice = undecided ? t("From {price}", { price: formatCurrency(price) }) : formatCurrency(price);
   const withTeam = chosen.filter((c) => c.team.length > 0);
 
   const grouped = useMemo(() => {
@@ -119,6 +127,7 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
     event.preventDefault();
     setError(null);
     if (chosen.length === 0) return setError(msg("Choose a service to book."));
+    if (undecided) return setError(msg("Choose an option for each service that has them."));
     if (!form.scheduled_at) return setError(msg("Choose a time."));
     if (!form.gender) return setError(msg("Tell us who the appointment is for."));
     setSubmitting(true);
@@ -205,7 +214,7 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
     );
   }
 
-  const step1 = chosen.length > 0;
+  const step1 = chosen.length > 0 && !undecided;
   const step3 = Boolean(form.scheduled_at);
   const step4 = Boolean(form.customer_name && form.customer_phone && form.customer_email && form.gender);
 
@@ -229,22 +238,35 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
                       const active = form.choices.some((c) => c.service_id === s.id);
                       const closed = full && !active;
                       return (
-                        <label
+                        <div
                           key={s.id}
                           className={cn(
-                            "flex items-start gap-3 rounded-md border p-3.5 transition-colors",
-                            closed ? "cursor-not-allowed border-hairline bg-surface/50" : "cursor-pointer",
+                            "rounded-md border transition-colors",
+                            closed && "border-hairline bg-surface/50",
                             active && "border-accent bg-accent-light/50 ring-1 ring-accent",
                             !active && !closed && "border-line hover:border-accent/40 hover:bg-surface/50"
                           )}
                         >
-                          <input type="checkbox" name="service" value={s.id} checked={active} disabled={closed} onChange={(e) => setService(s.id, e.target.checked)} className="mt-1 accent-accent" />
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-sm font-medium text-ink">{s.name}</span>
-                            <span className="mt-0.5 flex items-center gap-1 text-xs text-taupe"><Clock3 className="h-3 w-3" aria-hidden /> {t("{count} min", { count: s.duration_minutes })}</span>
-                          </span>
-                          <span className="text-sm font-semibold text-ink">{formatCurrency(s.price)}</span>
-                        </label>
+                          <label className={cn("flex items-start gap-3 p-3.5", closed ? "cursor-not-allowed" : "cursor-pointer")}>
+                            <input type="checkbox" name="service" value={s.id} checked={active} disabled={closed} onChange={(e) => setService(s.id, e.target.checked)} className="mt-1 accent-accent" />
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-sm font-medium text-ink">{s.name}</span>
+                              <span className="mt-0.5 flex items-center gap-1 text-xs text-taupe"><Clock3 className="h-3 w-3" aria-hidden /> {s.options.length > 0 ? t("{count} options", { count: s.options.length }) : t("{count} min", { count: s.duration_minutes })}</span>
+                            </span>
+                            <span className="text-sm font-semibold text-ink">{s.options.length > 0 ? t("From {price}", { price: formatCurrency(s.price) }) : formatCurrency(s.price)}</span>
+                          </label>
+                          {active && s.options.length > 0 && (
+                            <div role="radiogroup" aria-label={t("Option for {service}", { service: s.name })} className="space-y-1 border-t border-accent/20 px-3.5 py-2.5">
+                              {s.options.map((o) => (
+                                <label key={o.id} className="flex cursor-pointer items-start gap-3 py-1 text-sm text-ink">
+                                  <input type="radio" name={`option-${s.id}`} checked={form.choices.some((c) => c.option_id === o.id)} onChange={() => setChoice(s.id, { option_id: o.id })} className="mt-1 accent-accent" />
+                                  <span className="min-w-0 flex-1 break-words">{o.name} <span className="text-xs text-taupe">{t("{count} min", { count: o.duration_minutes })}</span></span>
+                                  <span className="shrink-0 font-medium">{formatCurrency(o.price)}</span>
+                                </label>
+                              ))}
+                            </div>
+                          )}
+                        </div>
                       );
                     })}
                   </div>
@@ -254,7 +276,7 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
             <div className="text-sm" aria-live="polite">
               {several && (
                 <>
-                  <p className="mt-4 font-medium text-ink">{t("{count} services, {minutes} min, {price}", { count: chosen.length, minutes, price: formatCurrency(price) })}</p>
+                  <p className="mt-4 font-medium text-ink">{undecided ? t("Choose an option for {service}.", { service: undecided.name }) : t("{count} services, {minutes} min, {price}", { count: chosen.length, minutes, price: formatCurrency(price) })}</p>
                   <p className="mt-0.5 text-taupe">{t("They follow each other in the order you chose them.")} {full && t("This is the most for one visit.")}</p>
                 </>
               )}
@@ -281,7 +303,7 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
                             active ? "border-accent bg-accent text-white" : "border-line bg-card text-ink hover:border-accent/40"
                           )}
                         >
-                          <input type="radio" name={`staff-${service.id}`} className="sr-only" checked={active} onChange={() => setStylist(service.id, m.id)} />
+                          <input type="radio" name={`staff-${service.id}`} className="sr-only" checked={active} onChange={() => setChoice(service.id, { staff_id: m.id })} />
                           {m.id ? <Avatar name={m.name} src={m.photo_url} size="sm" className="ring-0" /> : (
                             <span className={cn("flex h-8 w-8 items-center justify-center rounded-full", active ? "bg-white/15" : "bg-surface")}>
                               <UserRound className="h-4 w-4" aria-hidden />
@@ -308,15 +330,15 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
                 ? t("You can cancel or move your booking online until {hours} h before it starts.", { hours: rules.change_notice_hours })
                 : t("You can cancel or move your booking online until it starts.")}
             </p>
-            {chosen.length > 0 ? (
+            {step1 ? (
               <TimePicker
-                key={`${form.choices.map((c) => `${c.service_id}:${c.staff_id}`).join("|")}|${reload}`}
+                key={`${form.choices.map((c) => `${c.service_id}:${c.option_id}:${c.staff_id}`).join("|")}|${reload}`}
                 loadTimes={loadTimes}
                 value={form.scheduled_at}
                 onChange={(startsAt) => setForm((f) => ({ ...f, scheduled_at: startsAt }))}
               />
             ) : (
-              <p className="mt-4 text-sm text-taupe">{t("Choose a service first to see the free times.")}</p>
+              <p className="mt-4 text-sm text-taupe">{undecided ? t("Choose an option for {service} to see the free times.", { service: undecided.name }) : t("Choose a service first to see the free times.")}</p>
             )}
           </fieldset>
 
@@ -355,10 +377,10 @@ export default function BookingForm({ salon }: { salon: SalonDetail }) {
         {/* Summary */}
         <div className="border-t border-line/80 bg-surface/60 p-5 sm:p-7">
           <div className="grid gap-3 text-sm sm:grid-cols-4">
-            <div className="flex items-start gap-2"><Scissors className="mt-0.5 h-4 w-4 text-taupe" aria-hidden /><div><p className="text-xs text-taupe">{several ? t("Services") : t("Service")}</p>{chosen.length === 0 && <p className="font-medium text-ink">{t("Not chosen yet")}</p>}{chosen.map(({ service }) => <p key={service.id} className="break-words font-medium text-ink">{`${service.name} · ${t("{count} min", { count: service.duration_minutes })}`}</p>)}</div></div>
+            <div className="flex items-start gap-2"><Scissors className="mt-0.5 h-4 w-4 text-taupe" aria-hidden /><div><p className="text-xs text-taupe">{several ? t("Services") : t("Service")}</p>{chosen.length === 0 && <p className="font-medium text-ink">{t("Not chosen yet")}</p>}{chosen.map((c) => <p key={c.service.id} className="break-words font-medium text-ink">{c.service === undecided ? c.name : `${c.name} · ${t("{count} min", { count: c.minutes })}`}</p>)}</div></div>
             <div className="flex items-start gap-2"><UserRound className="mt-0.5 h-4 w-4 text-taupe" aria-hidden /><div><p className="text-xs text-taupe">{t("With")}</p><p className="font-medium text-ink">{[...new Set(chosen.map((c) => c.stylist?.name ?? t("Anyone available")))].join(", ") || t("Anyone available")}</p></div></div>
             <div className="flex items-start gap-2"><CalendarCheck2 className="mt-0.5 h-4 w-4 text-taupe" aria-hidden /><div><p className="text-xs text-taupe">{t("When")}</p><p className="font-medium text-ink">{form.scheduled_at ? t.when(form.scheduled_at) : t("Not chosen yet")}</p></div></div>
-            <div className="flex items-start gap-2"><Wallet className="mt-0.5 h-4 w-4 text-taupe" aria-hidden /><div><p className="text-xs text-taupe">{t("Pay at the salon")}</p><p className="font-serif text-xl font-semibold text-ink">{chosen.length > 0 ? formatCurrency(price) : "—"}</p></div></div>
+            <div className="flex items-start gap-2"><Wallet className="mt-0.5 h-4 w-4 text-taupe" aria-hidden /><div><p className="text-xs text-taupe">{t("Pay at the salon")}</p><p className="font-serif text-xl font-semibold text-ink">{chosen.length > 0 ? fromPrice : "—"}</p></div></div>
           </div>
           {error && <p className="mt-4 rounded-sm border border-danger/20 bg-danger-light px-3.5 py-2.5 text-sm text-danger" role="alert">{t(error)}</p>}
           <div className="mt-5 flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">

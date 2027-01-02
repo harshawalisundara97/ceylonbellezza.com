@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { AdminApiError, adminFetch } from "@/lib/adminApi";
-import { AdminService, DashboardBooking, StaffMember, VisitChoice, createSalonBooking, fetchSalonFreeTimes } from "@/lib/adminData";
+import { AdminService, DashboardBooking, StaffMember, VisitChoice, createSalonBooking, fetchSalonFreeTimes, menuKey } from "@/lib/adminData";
 import TimePicker from "@/components/TimePicker";
 import Button from "@/components/ui/Button";
 import Field from "@/components/ui/Field";
@@ -85,7 +85,7 @@ export default function NewBookingModal({ staff, onClose, onCreated }: NewBookin
         />
         {choices.every((choice) => choice.service_id) && (
           <TimePicker
-            key={`${choices.map((c) => `${c.service_id}:${c.staff_id}`).join("|")}|${reload}`}
+            key={`${choices.map((c) => `${menuKey(c.service_id, c.option_id)}:${c.staff_id}`).join("|")}|${reload}`}
             loadTimes={loadTimes}
             value={form.scheduled_at}
             onChange={(startsAt) => setForm((f) => ({ ...f, scheduled_at: startsAt }))}

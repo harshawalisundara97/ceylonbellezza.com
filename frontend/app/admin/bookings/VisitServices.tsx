@@ -1,5 +1,5 @@
 import { Plus, Trash2 } from "lucide-react";
-import { AdminService, BookedService, StaffMember, VisitChoice } from "@/lib/adminData";
+import { AdminService, BookedService, StaffMember, VisitChoice, menuItems, menuKey } from "@/lib/adminData";
 import { MOST_SERVICES } from "@/lib/types";
 import { formatCurrency } from "@/lib/format";
 import Button from "@/components/ui/Button";
@@ -23,10 +23,11 @@ interface VisitServicesProps {
 
 /** The services of one visit, straight after each other, each with its stylist. */
 export default function VisitServices({ choices, onChange, services, staff, booked = [], started, paid }: VisitServicesProps) {
+  const menu = menuItems(services ?? []);
   const details = choices.map((choice) => {
     const kept = booked.find((row) => row.id === choice.id);
-    const service = services?.find((s) => s.id === choice.service_id);
-    return { kept, name: kept?.service_name ?? service?.name, minutes: (kept ?? service)?.duration_minutes ?? 0, price: (kept ?? service)?.price ?? 0 };
+    const item = menu.find((other) => other.key === menuKey(choice.service_id, choice.option_id));
+    return { kept, name: kept?.service_name ?? item?.name, minutes: (kept ?? item)?.duration_minutes ?? 0, price: (kept ?? item)?.price ?? 0 };
   });
   const set = (index: number, change: Partial<VisitChoice>) => onChange(choices.map((choice, i) => (i === index ? { ...choice, ...change } : choice)));
   const several = choices.length > 1;
@@ -49,12 +50,15 @@ export default function VisitServices({ choices, onChange, services, staff, book
                   id={`service-${choice.key}`}
                   required
                   className={cn(controlClasses, "h-10")}
-                  value={choice.service_id}
-                  onChange={(e) => set(i, { service_id: e.target.value, staff_id: "" })}
+                  value={menuKey(choice.service_id, choice.option_id)}
+                  onChange={(e) => {
+                    const item = menu.find((other) => other.key === e.target.value);
+                    if (item) set(i, { service_id: item.service.id, option_id: item.option_id, staff_id: "" });
+                  }}
                 >
                   <option value="" disabled>{services?.length === 0 ? "Add a service first" : "Choose a service"}</option>
-                  {services?.filter((s) => !s.archived).map((s) => (
-                    <option key={s.id} value={s.id}>{s.name}, {s.duration_minutes} min, {formatCurrency(s.price)}</option>
+                  {menu.map((item) => (
+                    <option key={item.key} value={item.key}>{item.name}, {item.duration_minutes} min, {formatCurrency(item.price)}</option>
                   ))}
                 </select>
               </Field>

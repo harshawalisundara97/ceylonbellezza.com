@@ -7,19 +7,19 @@ The project's memory between sessions. Rules: [CLAUDE.md](CLAUDE.md). Tasks: [TA
 | Status | In development. The live site is a demo, not ready for real clients |
 | Phase | Phases 1 to 10: everything that can be built without the owner is built. Phases 11 to 13 and 17 are partly built; the rest is planned |
 | Current task | None |
-| Last completed task | CBZ-089: Several services in one visit: booking page |
-| Tasks | 190: 76 DONE, 45 READY, 0 IN_PROGRESS, 46 BACKLOG, 23 BLOCKED. 71 of the open ones can be built without the owner |
-| Last verified checkpoint | 2 January 2027, CBZ-089. Results: [AUDIT_LOG.md](AUDIT_LOG.md#test-runs) |
-| Database updates | The first 17 are rehearsed on a copy (see [RELEASE.md](docs/RELEASE.md#rehearsals)); the 18th to 30th only in the tests |
-| Uncommitted work | None. CBZ-090 and CBZ-089 are in one commit. Commits that are not pushed: `git log origin/main..main` |
-| Next task | **CBZ-091**, price options for a service |
+| Last completed task | CBZ-091: Price options for a service |
+| Tasks | 190: 77 DONE, 44 READY, 0 IN_PROGRESS, 46 BACKLOG, 23 BLOCKED. 70 of the open ones can be built without the owner |
+| Last verified checkpoint | 2 January 2027, CBZ-091. Results: [AUDIT_LOG.md](AUDIT_LOG.md#test-runs) |
+| Database updates | The first 17 are rehearsed on a copy (see [RELEASE.md](docs/RELEASE.md#rehearsals)); the 18th to 31st only in the tests |
+| Uncommitted work | None. Commits that are not pushed: `git log origin/main..main` |
+| Next task | **CBZ-107**, the first of step 4 in the plan |
 
 ## Resume here
 
-CURRENT TASK: none. CBZ-090 and CBZ-089 are finished, tested and committed together, because they share files.
+CURRENT TASK: none. CBZ-091 is finished and tested.
 
-NEXT ACTION: ask the owner whether to push (`git log origin/main..main`), and look at the CI result afterwards. Then run `/continue`, which starts
-CBZ-091. The first release (CBZ-070) comes before it in the plan but needs the owner.
+NEXT ACTION: look at the CI result of the commit of CBZ-091. Then run `/continue`,
+which starts CBZ-107. The first release (CBZ-070) comes before it in the plan but needs the owner.
 
 While a task is in progress, this section holds: objective, done, remaining, files changed, decisions, tests run with results, next action.
 
@@ -69,6 +69,9 @@ All statuses agree with the repository: 54 completed, 13 blocked, 2 pending.
 - A booking is a visit: `booking_services` holds its services in order, each with its stylist, times and agreed price, without gaps between them. The booking's own
   end and price are the whole visit's, and its service and stylist are the first ones. Only `place` in `booking_rules.py` changes them. Who is
   busy is read from `booking_services`, so rows put into `bookings` by hand need theirs too.
+- A service can have 2 to 10 price options (`service_options`). Its own price and length are then the lowest price and the shortest length among them, set by the API, so
+  searches, the setup checklist and "From" prices need not look at options. Booking or selling it needs an option. The booking copies the option's name,
+  price and length, so options are changed or removed freely instead of archived. A package for a service counts for every option of it.
 - Until a visit starts, a change must fit the calendar. After that its services are a record of what was done: never refused, but the salon is told when
   a stylist now has two bookings at once. Kept services keep their agreed price. A paid visit keeps its services until the receipt is refunded.
 - Opening hours and stylists' hours are read in `backend/app/schedule.py`. No hours means no online booking.
@@ -137,6 +140,19 @@ All statuses agree with the repository: 54 completed, 13 blocked, 2 pending.
 ## Session history
 
 Newest first. Older work: `git log --grep "CBZ-NNN"`.
+
+### 2 January 2027: CBZ-091, price options for a service
+
+- An owner gives a service options such as "Short hair" and "Long hair", each with its own price and length. Clients see "From", choose one, and only then see
+  the times that fit it. The salon chooses one for a booking or a walk-in sale.
+- Emails, the calendar, history, receipts and files show the option, as in "Cut (Long hair)". Bookings already made keep what was agreed.
+- Spreadsheets with services have no options yet: they are added afterwards on the services page.
+- For the owner to decide: a package for a service pays for its most expensive option too.
+- Release order: database, API, then the site. The new site needs the `options` that the new API sends. Undoing the database update keeps bookings, their prices
+  and lengths, and loses the options and their names in bookings.
+- New: `ServiceOption` in `backend/app/models/service.py`, migration `a1c4e7b20031`, `backend/tests/test_service_options.py`,
+  `frontend/components/admin/OptionsEditor.tsx`, `frontend/e2e/service-options.spec.mjs`. Changed most: `backend/app/booking_choice.py` (`choose`),
+  `backend/app/routers/services.py`, `frontend/components/BookingForm.tsx`, `frontend/lib/adminData.ts` (`menuItems`).
 
 ### 2 January 2027: CBZ-089, several services in one visit: booking page
 

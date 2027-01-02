@@ -10,11 +10,12 @@ from sqlalchemy.orm import Session
 
 from app import audit, booking_emails, cash, client_records, commission, localtime, offers, receipts, tax
 from app.auth.dependencies import get_current_salon_admin
-from app.booking_choice import check_choice
+from app.booking_choice import choose
 from app.booking_rules import lock_salon
 from app.database import get_db
 from app.period import period
 from app.models import Booking, ClientPackage, ClientRecord, Payment, Product, Promotion, Sale, SaleLine, Salon, Service, Staff
+from app.models.service import name_with_option
 from app.schemas.offer import BookingOffers
 from app.schemas.sale import (
     BookingExtra, CancelRequest, LaterPayment, MethodTotal, MoneyOwed, OwedSale, ProductLine, ReceiptSent, RefundRequest, SaleCreateRequest, SaleRead,
@@ -128,8 +129,10 @@ def record_sale(payload: SaleCreateRequest, admin: dict = Depends(get_current_sa
     earning = _booked_lines(booking, payload.extras) if booking else []  # each line with the service whose rate counts
     lines = [item for item, _ in earning] or [SaleLine(kind="extra", name=e.name, quantity=1, unit_price=e.price) for e in payload.extras]
     for chosen in payload.services:
-        service = check_choice(db.get(Salon, salon_id), chosen.service_id, chosen.staff_id, db)
-        done = [SaleLine(kind="service", name=service.name, quantity=1, unit_price=service.price, staff_id=chosen.staff_id, service_id=service.id)]
+        part = choose(db.get(Salon, salon_id), chosen, db)
+        service = db.get(Service, part.service_id)
+        name = name_with_option(service.name, part.option_name)
+        done = [SaleLine(kind="service", name=name, quantity=1, unit_price=part.price, staff_id=chosen.staff_id, service_id=service.id)]
         done += [SaleLine(kind="extra", name=e.name, quantity=1, unit_price=e.price, staff_id=chosen.staff_id) for e in chosen.extras]
         lines += done
         earning += [(item, service) for item in done]

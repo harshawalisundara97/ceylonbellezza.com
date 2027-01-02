@@ -33,11 +33,22 @@ export default async function ServiceList({ services, bookable }: { services: Se
                   <div className="min-w-0 flex-1">
                     <p className="font-medium text-ink">{service.name}</p>
                     {service.description && <p className="mt-0.5 text-sm text-taupe">{service.description}</p>}
-                    <p className="mt-1 inline-flex items-center gap-1 text-xs text-taupe">
-                      <Clock3 className="h-3 w-3" aria-hidden /> {t("{count} min", { count: service.duration_minutes })}
-                    </p>
+                    {service.options.length > 0 ? (
+                      <ul className="mt-1.5 max-w-sm space-y-1 text-sm text-taupe">
+                        {service.options.map((option) => (
+                          <li key={option.id} className="flex justify-between gap-3">
+                            <span className="min-w-0 break-words text-ink">{option.name} <span className="text-xs text-taupe">{t("{count} min", { count: option.duration_minutes })}</span></span>
+                            <span className="shrink-0">{formatCurrency(option.price)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="mt-1 inline-flex items-center gap-1 text-xs text-taupe">
+                        <Clock3 className="h-3 w-3" aria-hidden /> {t("{count} min", { count: service.duration_minutes })}
+                      </p>
+                    )}
                   </div>
-                  <p className="font-serif text-xl font-semibold text-ink">{formatCurrency(service.price)}</p>
+                  <p className="font-serif text-xl font-semibold text-ink">{service.options.length > 0 ? t("From {price}", { price: formatCurrency(service.price) }) : formatCurrency(service.price)}</p>
                   {bookable && <BookServiceButton serviceId={service.id} serviceName={service.name} />}
                 </li>
               ))}

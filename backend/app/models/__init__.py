@@ -17,7 +17,7 @@ from app.models.offer import ClientPackage, Package, Promotion
 from app.models.product import Product
 from app.models.sale import Payment, RefundCommission, Sale, SaleLine
 from app.models.salon import Salon, SalonHours
-from app.models.service import Service
+from app.models.service import Service, ServiceOption
 from app.models.staff import Staff, StaffAvailability, staff_services, TimeOff
 from app.models.tax import TaxSetting
 
@@ -27,6 +27,7 @@ __all__ = [
     "SalonAdmin",
     "PlatformAdmin",
     "Service",
+    "ServiceOption",
     "Staff",
     "StaffAvailability",
     "staff_services",

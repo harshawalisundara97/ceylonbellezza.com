@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app import audit, booking_emails, client_records, localtime
 from app.auth.dependencies import get_current_salon_admin, get_salon_member, only_own_bookings
-from app.booking_choice import check_choice, check_visit
+from app.booking_choice import check_choice, check_visit, choose
 from app.booking_rules import (
     InvalidTime,
     Part,
@@ -116,14 +116,14 @@ def _parts(db: Session, salon: Salon, chosen: list[KeptOrNewService], booking: B
     parts = []
     for choice in chosen:
         if choice.id is None:
-            parts.append(Part.of(check_choice(salon, choice.service_id, choice.staff_id, db), choice.staff_id))
+            parts.append(choose(salon, choice, db))
             continue
         row = rows.pop(choice.id, None)  # each one once
         if row is None or row.service_id != choice.service_id:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This booking has just been changed. Close it and open it again.")
         if not (started and choice.staff_id == row.staff_id):  # who did it may have left since
             check_choice(salon, choice.service_id, choice.staff_id, db, allow_archived_service=True)
-        parts.append(Part(row.service_id, row.ends_at - row.starts_at, row.price, choice.staff_id))
+        parts.append(Part(row.service_id, row.ends_at - row.starts_at, row.price, choice.staff_id, row.option_name))
     return parts
 
 
@@ -288,7 +288,7 @@ def move_booking(
         parts = _assign(schedule, starts_at)
     if starts_at == previous_start and parts == previous:
         return _read(booking)
-    other_services = [(part.service_id, part.price) for part in parts] != [(part.service_id, part.price) for part in previous]
+    other_services = [replace(part, staff_id=None) for part in parts] != [replace(part, staff_id=None) for part in previous]
     if other_services:
         _ensure_unpaid(db, booking)
 

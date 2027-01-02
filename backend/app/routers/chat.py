@@ -12,7 +12,7 @@ import anthropic
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import case, func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.config import settings
 from app.database import get_db
@@ -93,7 +93,7 @@ def _find_salons(db: Session, words: dict[str, int]) -> list[Salon]:
 
 
 def _describe(salon: Salon, services: list[Service]) -> str:
-    shown = ", ".join(f"{_sanitize(s.name)} ({_sanitize(s.category)}, Rs. {s.price})" for s in services[:SERVICES_PER_SALON])
+    shown = ", ".join(f"{_sanitize(s.name)} ({_sanitize(s.category)}, {'from ' if s.options else ''}Rs. {s.price})" for s in services[:SERVICES_PER_SALON])
     more = f", and {len(services) - SERVICES_PER_SALON} more" if len(services) > SERVICES_PER_SALON else ""
     return f"- {_sanitize(salon.name)} ({_sanitize(salon.category)}, {_sanitize(salon.city)}): {shown or 'no services listed'}{more}"
 
@@ -114,6 +114,7 @@ def build_system_prompt(db: Session, words: dict[str, int]) -> str:
     services: dict = {salon.id: [] for salon in salons}
     for service in (
         db.query(Service)
+        .options(selectinload(Service.options))
         .filter(Service.salon_id.in_(services), ~Service.archived)
         .order_by(case((found, 0), else_=1), Service.price, Service.name)
     ):

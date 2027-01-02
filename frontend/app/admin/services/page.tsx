@@ -8,6 +8,7 @@ import { fetchServiceCounts } from "@/lib/reports";
 import { formatCurrency } from "@/lib/format";
 import { PageHeader } from "@/components/ui/PageHeading";
 import Badge from "@/components/ui/Badge";
+import OptionsEditor, { OptionDraft, optionsProblem } from "@/components/admin/OptionsEditor";
 import ImportModal from "@/components/admin/ImportModal";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
@@ -22,7 +23,7 @@ import ErrorState from "@/components/ui/ErrorState";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
 
-const EMPTY_FORM = { name: "", description: "", category: "", price: "", duration_minutes: "" };
+const EMPTY_FORM = { name: "", description: "", category: "", price: "", duration_minutes: "", options: [] as OptionDraft[] };
 const DURATION_PRESETS = [15, 30, 45, 60, 90, 120];
 
 function titleCase(s: string) {
@@ -102,19 +103,41 @@ export default function ServicesPage() {
       category: service.category,
       price: String(service.price),
       duration_minutes: String(service.duration_minutes),
+      options: service.options.map((option, key) => ({
+        key, id: option.id, name: option.name, price: String(option.price), duration_minutes: String(option.duration_minutes),
+      })),
     });
     setFormErrors({});
     setFormOpen(true);
   }
 
+  /** The price and length that are there become the first option. */
+  const addOptions = () =>
+    setForm((f) => ({
+      ...f,
+      options: [
+        { key: 0, name: "", price: f.price, duration_minutes: f.duration_minutes },
+        { key: 1, name: "", price: "", duration_minutes: "" },
+      ],
+    }));
+
+  /** One way to have a service is no choice, so its price and length are then the service's own. */
+  const changeOptions = (options: OptionDraft[]) =>
+    setForm((f) => (options.length > 1 ? { ...f, options } : { ...f, options: [], price: options[0].price, duration_minutes: options[0].duration_minutes }));
+
   function validate() {
     const errors: Record<string, string> = {};
     if (!form.name.trim()) errors.name = "Give the service a name.";
     if (!form.category.trim()) errors.category = "Choose or type a category.";
-    const price = Number(form.price);
-    if (form.price === "" || Number.isNaN(price) || price < 0) errors.price = "Enter a price of 0 or more.";
-    const dur = Number(form.duration_minutes);
-    if (form.duration_minutes === "" || !Number.isInteger(dur) || dur <= 0) errors.duration_minutes = "Enter the length in whole minutes.";
+    if (form.options.length > 0) {
+      const problem = optionsProblem(form.options);
+      if (problem) errors.options = problem;
+    } else {
+      const price = Number(form.price);
+      if (form.price === "" || Number.isNaN(price) || price < 0) errors.price = "Enter a price of 0 or more.";
+      const dur = Number(form.duration_minutes);
+      if (form.duration_minutes === "" || !Number.isInteger(dur) || dur <= 0) errors.duration_minutes = "Enter the length in whole minutes.";
+    }
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
   }
@@ -123,12 +146,17 @@ export default function ServicesPage() {
     event.preventDefault();
     if (!validate()) return;
     setSaving(true);
+    const options = form.options.map(({ id, name, price, duration_minutes }) => ({
+      id, name: name.trim(), price: Number(price), duration_minutes: Number(duration_minutes),
+    }));
     const payload = {
       name: form.name.trim(),
       description: form.description.trim(),
       category: form.category.trim().toLowerCase(),
-      price: Number(form.price),
-      duration_minutes: Number(form.duration_minutes),
+      // With options, the API takes these from them.
+      price: options[0]?.price ?? Number(form.price),
+      duration_minutes: options[0]?.duration_minutes ?? Number(form.duration_minutes),
+      options,
     };
     try {
       if (editingId) {
@@ -176,7 +204,7 @@ export default function ServicesPage() {
   }
 
   const priceRange = services.length
-    ? `${formatCurrency(Math.min(...services.map((s) => s.price)))} – ${formatCurrency(Math.max(...services.map((s) => s.price)))}`
+    ? `${formatCurrency(Math.min(...services.map((s) => s.price)))} – ${formatCurrency(Math.max(...services.flatMap((s) => [s, ...s.options].map((way) => way.price))))}`
     : null;
 
   return (
@@ -257,12 +285,17 @@ export default function ServicesPage() {
                           <div className="min-w-0 flex-1">
                             <p className="font-medium text-ink">{s.name} {s.archived && <Badge variant="neutral">Archived</Badge>}</p>
                             {s.description && <p className="mt-0.5 line-clamp-2 text-[13px] text-taupe">{s.description}</p>}
+                            {s.options.length > 0 && (
+                              <p className="mt-0.5 break-words text-[13px] text-ink">
+                                {s.options.map((o) => `${o.name} ${formatCurrency(o.price)}, ${o.duration_minutes} min`).join(" · ")}
+                              </p>
+                            )}
                             <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-taupe">
-                              <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" aria-hidden /> {s.duration_minutes} min</span>
+                              <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" aria-hidden /> {s.options.length > 0 && "from "}{s.duration_minutes} min</span>
                               <span>{count > 0 ? `Booked ${count}× in the last 90 days` : "No bookings in the last 90 days"}</span>
                             </p>
                           </div>
-                          <p className="font-serif text-2xl font-semibold text-ink sm:w-32 sm:text-right">{formatCurrency(s.price)}</p>
+                          <p className="font-serif text-2xl font-semibold text-ink sm:w-40 sm:text-right">{s.options.length > 0 && <span className="font-sans text-xs font-normal text-taupe">from </span>}{formatCurrency(s.price)}</p>
                           <div className="flex gap-1">
                             <Button variant="ghost" size="sm" onClick={() => openEdit(s)}>
                               <Pencil className="h-3.5 w-3.5" aria-hidden /> Edit
@@ -309,29 +342,38 @@ export default function ServicesPage() {
               ))}
             </datalist>
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Price (Rs.)" htmlFor="svc-price" error={formErrors.price}>
-              <Input id="svc-price" type="number" inputMode="decimal" min={0} step="50" value={form.price} aria-invalid={!!formErrors.price} onChange={(e) => setForm({ ...form, price: e.target.value })} placeholder="2500" />
-            </Field>
-            <Field label="Length (minutes)" htmlFor="svc-duration" error={formErrors.duration_minutes}>
-              <Input id="svc-duration" type="number" inputMode="numeric" min={5} step="5" value={form.duration_minutes} aria-invalid={!!formErrors.duration_minutes} onChange={(e) => setForm({ ...form, duration_minutes: e.target.value })} placeholder="45" />
-            </Field>
-          </div>
-          <div className="-mt-1 flex flex-wrap gap-1.5" aria-label="Common lengths">
-            {DURATION_PRESETS.map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => setForm({ ...form, duration_minutes: String(d) })}
-                className={cn(
-                  "rounded-pill border px-2.5 py-0.5 font-mono text-xs transition-colors",
-                  form.duration_minutes === String(d) ? "border-accent bg-accent-light text-accent" : "border-line text-taupe hover:border-accent/40 hover:text-ink"
-                )}
-              >
-                {d} min
-              </button>
-            ))}
-          </div>
+          {form.options.length > 0 ? (
+            <OptionsEditor options={form.options} onChange={changeOptions} error={formErrors.options} />
+          ) : (
+            <>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Price (Rs.)" htmlFor="svc-price" error={formErrors.price}>
+                <Input id="svc-price" type="number" inputMode="decimal" min={0} step="50" value={form.price} aria-invalid={!!formErrors.price} onChange={(e) => setForm({ ...form, price: e.target.value })} placeholder="2500" />
+              </Field>
+              <Field label="Length (minutes)" htmlFor="svc-duration" error={formErrors.duration_minutes}>
+                <Input id="svc-duration" type="number" inputMode="numeric" min={5} step="5" value={form.duration_minutes} aria-invalid={!!formErrors.duration_minutes} onChange={(e) => setForm({ ...form, duration_minutes: e.target.value })} placeholder="45" />
+              </Field>
+            </div>
+            <div className="-mt-1 flex flex-wrap gap-1.5" aria-label="Common lengths">
+              {DURATION_PRESETS.map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setForm({ ...form, duration_minutes: String(d) })}
+                  className={cn(
+                    "rounded-pill border px-2.5 py-0.5 font-mono text-xs transition-colors",
+                    form.duration_minutes === String(d) ? "border-accent bg-accent-light text-accent" : "border-line text-taupe hover:border-accent/40 hover:text-ink"
+                  )}
+                >
+                  {d} min
+                </button>
+              ))}
+            </div>
+            <Button type="button" variant="ghost" size="sm" onClick={addOptions}>
+              <Plus className="h-3.5 w-3.5" aria-hidden /> Add price options, such as short and long hair
+            </Button>
+            </>
+          )}
           <Field label="Description" htmlFor="svc-desc" optional>
             <Textarea id="svc-desc" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="What's included, products used, who it's for…" />
           </Field>

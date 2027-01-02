@@ -182,7 +182,7 @@ export default function OffersPage() {
             <Field label="Service" htmlFor="offer-service">
               <Dropdown id="offer-service" value={form.service} onChange={set("service")}>
                 {adding === "promotion" && <option value="">Every service</option>}
-                {services.map((service) => <option key={service.id} value={service.id}>{service.name}, {formatMoney(service.price)}</option>)}
+                {services.map((service) => <option key={service.id} value={service.id}>{service.name}, {service.options.length > 0 && "from "}{formatMoney(service.price)}</option>)}
               </Dropdown>
             </Field>
             {adding === "package" ? (

@@ -353,7 +353,7 @@ export default function AdminDashboardPage() {
                             <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
                               <span className="truncate font-medium text-ink">{s.name}</span>
                               <span className="shrink-0 text-xs text-taupe">
-                                <span className="font-mono text-ink">{s.booked}</span> {s.booked === 1 ? "booking" : "bookings"}{svc ? ` · ${formatCurrency(svc.price)}` : ""}
+                                <span className="font-mono text-ink">{s.booked}</span> {s.booked === 1 ? "booking" : "bookings"}{svc ? ` · ${svc.options.length > 0 ? "from " : ""}${formatCurrency(svc.price)}` : ""}
                               </span>
                             </div>
                             <div className="h-2 overflow-hidden rounded-pill bg-surface">

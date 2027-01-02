@@ -39,7 +39,7 @@ export default function SearchResultCard({ salon }: { salon: SearchedSalon }) {
           {salon.matching_services.length > 0 && (
             <ul className="mt-3 space-y-0.5 text-sm text-ink">
               {salon.matching_services.map((service, i) => (
-                <li key={i}>{service.name} <span className="text-taupe">{formatCurrency(service.price)}</span></li>
+                <li key={i}>{service.name} <span className="text-taupe">{service.has_options ? t("From {price}", { price: formatCurrency(service.price) }) : formatCurrency(service.price)}</span></li>
               ))}
             </ul>
           )}

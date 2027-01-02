@@ -3,7 +3,7 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app import booking_limits, client_records, booking_emails, localtime, offers
 from app.booking_choice import check_visit
@@ -71,7 +71,7 @@ def list_active_salons(db: Session = Depends(get_db)):
 def get_salon_by_slug(slug: str, db: Session = Depends(get_db)):
     salon = _active_salon(slug, db)
 
-    services = db.query(Service).filter(Service.salon_id == salon.id, ~Service.archived).all()
+    services = db.query(Service).options(selectinload(Service.options)).filter(Service.salon_id == salon.id, ~Service.archived).all()
     staff = db.query(Staff).filter(Staff.salon_id == salon.id, ~Staff.archived).all()
     gallery = (
         db.query(GalleryItem).filter(GalleryItem.salon_id == salon.id).all() if salon.has_module("gallery") else []
@@ -148,7 +148,7 @@ def list_free_times(
 def list_free_times_for_visit(slug: str, payload: FreeTimesRequest, db: Session = Depends(get_db)):
     """When all of these services fit after each other. Changes nothing."""
     salon = _bookable_salon(slug, db)
-    parts = check_visit(salon, [(choice.service_id, choice.staff_id) for choice in payload.services], db)
+    parts = check_visit(salon, payload.services, db)
     first, last = bookable_days(payload.from_date, payload.days, client_limits(salon))
     return free_times(Schedule(db, salon, parts, first, last), first, last, client_limits(salon))
 

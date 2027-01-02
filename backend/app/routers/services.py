@@ -1,25 +1,51 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app import audit
 from app.auth.dependencies import get_current_salon_admin, get_salon_member
 from app.database import get_db
-from app.models import BookingService, SaleLine, Service, Staff, staff_services
+from app.models import BookingService, SaleLine, Service, ServiceOption, Staff, staff_services
 from app.schemas.archive import ArchiveRequest
-from app.schemas.service import ServiceCreateRequest, ServiceRead, ServiceUpdateRequest
+from app.schemas.service import OptionIn, ServiceRead, ServiceUpdateRequest, ServiceWithOptionsRequest
 
 router = APIRouter(prefix="/dashboard/services", tags=["services"])
 
 
+def _set_options(service: Service, wanted: list[OptionIn]) -> None:
+    """Options that are not in the list go. Bookings made with them keep what was agreed."""
+    known = {option.id: option for option in service.options}
+    kept = []
+    for position, new in enumerate(wanted):
+        option = known.pop(new.id, None) if new.id else None  # each one once
+        if new.id and option is None:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This service has just been changed. Close it and open it again.")
+        option = option or ServiceOption(id=uuid.uuid4(), salon_id=service.salon_id)
+        option.position, option.name, option.price, option.duration_minutes = position, new.name, new.price, new.duration_minutes
+        kept.append(option)
+    service.options = kept
+
+
+def _use_lowest(service: Service) -> None:
+    if service.options:
+        service.price = min(option.price for option in service.options)
+        service.duration_minutes = min(option.duration_minutes for option in service.options)
+
+
+def _in_words(service: Service) -> str:
+    return ", ".join(f"{o.name} {o.price:.2f} ({o.duration_minutes} min)" for o in service.options)
+
+
 @router.post("", response_model=ServiceRead, status_code=status.HTTP_201_CREATED)
 def create_service(
-    payload: ServiceCreateRequest,
+    payload: ServiceWithOptionsRequest,
     admin: dict = Depends(get_current_salon_admin),
     db: Session = Depends(get_db),
 ):
-    service = Service(salon_id=uuid.UUID(admin["salon_id"]), **payload.model_dump())
+    service = Service(salon_id=uuid.UUID(admin["salon_id"]), **payload.model_dump(exclude={"options"}))
+    _set_options(service, payload.options)
+    _use_lowest(service)
     db.add(service)
     db.flush()
     # Everyone performs a new service until the owner says otherwise on the Team page.
@@ -33,7 +59,7 @@ def create_service(
 
 @router.get("", response_model=list[ServiceRead])
 def list_services(admin: dict = Depends(get_salon_member), db: Session = Depends(get_db)):
-    return db.query(Service).filter(Service.salon_id == uuid.UUID(admin["salon_id"])).all()
+    return db.query(Service).options(selectinload(Service.options)).filter(Service.salon_id == uuid.UUID(admin["salon_id"])).all()
 
 
 def _get_owned_service(service_id: uuid.UUID, admin: dict, db: Session) -> Service:
@@ -51,9 +77,16 @@ def update_service(
     db: Session = Depends(get_db),
 ):
     service = _get_owned_service(service_id, admin, db)
-    for field, value in payload.model_dump().items():
+    before = _in_words(service)
+    for field, value in payload.model_dump(exclude={"options"}).items():
         setattr(service, field, value)
-    audit.record(db, admin, "service.changed", service.name, audit.changed_fields(service))
+    if payload.options is not None:
+        _set_options(service, payload.options)
+    _use_lowest(service)
+    changes = audit.changed_fields(service)
+    if _in_words(service) != before:
+        changes["options"] = [audit.short(before), audit.short(_in_words(service))]
+    audit.record(db, admin, "service.changed", service.name, changes)
     db.commit()
     db.refresh(service)
     return service

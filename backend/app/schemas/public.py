@@ -5,6 +5,7 @@ from pydantic import BaseModel
 from app.schemas.booking_rules import BookingRules
 from app.schemas.hours import DayHours
 from app.schemas.offer import PublicPackage, PublicPromotion
+from app.schemas.service import OptionRead
 
 
 class PublicSalonSummary(BaseModel):
@@ -21,7 +22,8 @@ class PublicSalonSummary(BaseModel):
 
 class SearchedService(BaseModel):
     name: str
-    price: float
+    price: float  # the lowest, when it has options
+    has_options: bool
 
 
 class SearchedSalon(PublicSalonSummary):
@@ -52,8 +54,9 @@ class PublicServiceRead(BaseModel):
     name: str
     description: str
     category: str
-    price: float
+    price: float  # with options, the lowest price and the shortest length
     duration_minutes: int
+    options: list[OptionRead]
 
     model_config = {"from_attributes": True}
 

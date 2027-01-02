@@ -9,6 +9,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship, selectinload
 
 from app.database import Base
+from app.models.service import name_with_option
 
 if TYPE_CHECKING:
     from app.models.service import Service
@@ -135,13 +136,14 @@ class BookingService(Base):
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    option_name: Mapped[str | None] = mapped_column(String(60))  # as it was called then. None for a service without options
 
     service: Mapped["Service"] = relationship(viewonly=True)
     staff: Mapped["Staff | None"] = relationship(viewonly=True)
 
     @property
     def service_name(self) -> str:
-        return self.service.name
+        return name_with_option(self.service.name, self.option_name)
 
     @property
     def staff_name(self) -> str | None:

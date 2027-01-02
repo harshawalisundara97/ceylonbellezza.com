@@ -12,7 +12,7 @@ from sqlalchemy import func, inspect
 from sqlalchemy.orm import Session, object_session
 
 from app.localtime import today
-from app.models import Booking, BookingService, Salon, Service
+from app.models import Booking, BookingService, Salon, Service, ServiceOption
 
 
 # How far ahead a salon can book for its clients, or further if they can themselves.
@@ -76,15 +76,18 @@ class Part:
     length: timedelta
     price: Decimal
     staff_id: uuid.UUID | None = None
+    option_name: str | None = None
 
     @classmethod
-    def of(cls, service: Service, staff_id: uuid.UUID | None = None) -> "Part":
-        return cls(service.id, timedelta(minutes=service.duration_minutes), service.price, staff_id)
+    def of(cls, service: Service, staff_id: uuid.UUID | None = None, option: ServiceOption | None = None) -> "Part":
+        """Without an option, a service that has them counts as its shortest and cheapest."""
+        chosen = option or service
+        return cls(service.id, timedelta(minutes=chosen.duration_minutes), chosen.price, staff_id, option and option.name)
 
 
 def parts_of(booking: Booking) -> list[Part]:
     """As agreed when it was booked, whatever the services cost or take now."""
-    return [Part(s.service_id, s.ends_at - s.starts_at, s.price, s.staff_id) for s in booking.services]
+    return [Part(s.service_id, s.ends_at - s.starts_at, s.price, s.staff_id, s.option_name) for s in booking.services]
 
 
 def place(booking: Booking, starts_at: datetime, parts: list[Part]) -> None:
@@ -93,7 +96,7 @@ def place(booking: Booking, starts_at: datetime, parts: list[Part]) -> None:
     booking.scheduled_at = time = starts_at
     for position, (row, part) in enumerate(zip(booking.services, parts)):
         row.salon_id, row.position = booking.salon_id, position
-        row.service_id, row.staff_id, row.price = part.service_id, part.staff_id, part.price
+        row.service_id, row.staff_id, row.price, row.option_name = part.service_id, part.staff_id, part.price, part.option_name
         row.starts_at, row.ends_at = time, time + part.length
         time = row.ends_at
         if inspect(row).persistent:

@@ -65,7 +65,7 @@ export interface NewSale {
   /** The client pays the rest another day. */
   rest_later?: boolean;
   /** For someone without a booking. */
-  services?: { service_id: string; staff_id: string | null; extras: { name: string; price: string }[] }[];
+  services?: { service_id: string; option_id: string | null; staff_id: string | null; extras: { name: string; price: string }[] }[];
   products: { product_id: string; quantity: number }[];
   /** Of a visit with several services, each says which one it goes with. */
   extras: { name: string; price: string; booked_service_id?: string }[];
