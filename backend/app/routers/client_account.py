@@ -15,7 +15,7 @@ from app.auth.security import create_access_token, decode_access_token
 from app.booking_link import token_for
 from app.database import get_db
 from app.account_emails import send_client_sign_in
-from app.models import Booking, Client, ClientPackage, ClientRecordKey, Salon, Service, client_favourites
+from app.models import Booking, Client, ClientPackage, ClientRecordKey, Salon, client_favourites
 from app.models.booking import with_services
 from app.rate_limit import CLIENT_LINK_PER_ADDRESS, CLIENT_LINK_PER_EMAIL, client_address, enforce
 from app.routers.public import salon_summaries

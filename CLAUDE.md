@@ -61,6 +61,7 @@ One fact in one place: link instead of copying. Don't add documents that repeat 
 - New behaviour and fixes come with tests. If a related feature you touch has none, add them.
 - Before a task is `DONE`, and before any push, run everything and show the results:
   - `cd backend && pytest` (needs its own test database, see [README](README.md#tests))
+  - `cd backend && pipx run ruff==0.17.8 check --select E9,F app scripts tests alembic` (the version in `ci.yml`)
   - `cd frontend && npm run lint && npm run build && npm test`
   - `npm run test:e2e` when pages, sign-in or booking changed
   - `python3 scripts/tasks.py check`

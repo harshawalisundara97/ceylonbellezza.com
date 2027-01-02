@@ -13,7 +13,7 @@ from app.auth.dependencies import get_current_salon_admin, get_salon_member, get
 from app.booking_rules import lock_salon
 from app.client_records import attach_missing, phone_key
 from app.database import get_db
-from app.models import Booking, BookingService, ClientPackage, ClientRecord, ClientRecordKey, Package, Payment, Sale, SaleLine, Service, Staff
+from app.models import Booking, BookingService, ClientPackage, ClientRecord, ClientRecordKey, Package, Payment, Sale, SaleLine
 from app.models.booking import with_services
 from app.schemas.booking import DashboardBookingRead
 from app.schemas.client_record import (
