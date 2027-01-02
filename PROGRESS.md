@@ -18,8 +18,7 @@ The project's memory between sessions. Rules: [CLAUDE.md](CLAUDE.md). Tasks: [TA
 
 CURRENT TASK: none. CBZ-091 is finished and tested.
 
-NEXT ACTION: look at the CI result of the commit of CBZ-091. Then run `/continue`,
-which starts CBZ-107. The first release (CBZ-070) comes before it in the plan but needs the owner.
+NEXT ACTION: run `/continue`, which starts CBZ-107. Every GitHub check passed on the commit of CBZ-091 (a1fdf65). The first release (CBZ-070) comes before it in the plan but needs the owner.
 
 While a task is in progress, this section holds: objective, done, remaining, files changed, decisions, tests run with results, next action.
 

@@ -69,6 +69,7 @@ Newest first. Full runs and runs that closed a task or finding; a result proves 
 
 | Date | Code | Suite and command | Passed | Failed | Skipped | Notes |
 |---|---|---|---|---|---|---|
+| 2 January 2027 | CBZ-091 (a1fdf65) | [CI 53272517144](https://github.com/harshawalisundara97/ceylonbellezza.com/actions/runs/53272517144), all jobs | 1140, 17 and 27 | 0 | 0 | |
 | 2 January 2027 | CBZ-091, not committed, on c712670 | Backend, `ruff` and `pytest` in four parts at once | 1140 | 0 | 0 | The run before it was stopped: the computer was overloaded and many tests gave errors, whose text was not seen |
 | 2 January 2027 | CBZ-091, not committed, on c712670 | Site: `npm run lint`, `build`, `npm test`, `test:e2e` | 17 and 27 | 0 | 0 | Lint: 0 errors, 44 warnings. In the full browser run the new test failed once: it measured a colour that was still changing (34 ms at most). It now waits, and passed alone. Repeated four times, the last was refused by the limit of three bookings for one person |
 | 2 January 2027 | c712670 | [CI 53267123085](https://github.com/harshawalisundara97/ceylonbellezza.com/actions/runs/53267123085), all jobs | 1117, 17 and 26 | 0 | 0 | |
