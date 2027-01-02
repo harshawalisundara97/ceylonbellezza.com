@@ -9,7 +9,7 @@ If no idea is written above, ask for it and stop. Otherwise follow the rules in 
 code, change the task in progress, commit or push.** If you are in the middle of a task, go back to it afterwards.
 
 1. Understand what is wanted and why. Look at the code when it matters: what exists already, what is missing.
-2. Search TASK.md, `DONE` tasks included, for the same or a related task.
+2. Search TASK.md, `DONE` tasks included, and the findings in AUDIT_LOG.md for the same or a related task.
    - Already finished: say so with its ID and add nothing, unless something is really missing.
    - Needed to make an open task complete: extend that task's row. Keep its ID and status.
    - Extends the `IN_PROGRESS` task: only if that task is incomplete without it. Otherwise make a new task.

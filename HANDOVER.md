@@ -5,7 +5,7 @@ This repository is public: never put secrets, live addresses of the database, or
 
 1. Have the latest `main` from https://github.com/harshawalisundara97/ceylonbellezza.com, the only branch.
 2. Set up the computer (below).
-3. Open the folder in Claude Code and run `/continue`. It reads [CLAUDE.md](CLAUDE.md), [PROGRESS.md](PROGRESS.md) and [TASK.md](TASK.md), checks the code and goes on.
+3. Open the folder in Claude Code and run `/continue`. It reads [CLAUDE.md](CLAUDE.md), [AUDIT_LOG.md](AUDIT_LOG.md), [PROGRESS.md](PROGRESS.md) and [TASK.md](TASK.md), checks the code and goes on.
 
 Before leaving an account: let Claude write the state into PROGRESS.md, then commit and push. What isn't pushed stays on that computer.
 

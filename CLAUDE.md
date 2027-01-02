@@ -8,6 +8,7 @@ earlier conversation. It is **public**, so never put secrets, live addresses or 
 | [TASK.md](TASK.md) | The only task queue: every task, its status and acceptance criteria |
 | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | The order tasks are built in, and why |
 | [PROGRESS.md](PROGRESS.md) | Where work stopped, what to do next, blockers, technical decisions, history |
+| [AUDIT_LOG.md](AUDIT_LOG.md) | What was audited and tested, what was found, what was never inspected |
 | [HANDOVER.md](HANDOVER.md) | Starting on a new computer or account |
 | [README.md](README.md) | What the product is, project layout, how to run and test it |
 | [docs/RELEASE.md](docs/RELEASE.md) | The pipeline, releasing, backups, recovery |
@@ -38,7 +39,7 @@ One fact in one place: link instead of copying. Don't add documents that repeat 
   4. Only when they pass: set it `DONE`, set tasks it unblocks to `READY`, update PROGRESS.md, and give a checkpoint.
   5. Go on to the next task without being asked. Stop when told to, when blocked, or near the session's limit.
 - Blocked: write why in TASK.md and PROGRESS.md, then take the next one. Never start a `BLOCKED` or `BACKLOG` task.
-- An improvement the task needs to be complete belongs to that task. An independent one becomes a new task, and is not started.
+- An improvement the task needs to be complete belongs to that task. An independent one becomes a new task, and is not started. Issues: section 7.
 - A task in the queue is a plan, not permission to build it out of turn. `/idea` only adds to the queue.
 - Run `python3 scripts/tasks.py check` after editing TASK.md. CI runs it too.
 
@@ -63,6 +64,7 @@ One fact in one place: link instead of copying. Don't add documents that repeat 
   - `cd frontend && npm run lint && npm run build && npm test`
   - `npm run test:e2e` when pages, sign-in or booking changed
   - `python3 scripts/tasks.py check`
+- While building, run only the tests the change touches. An old result counts only for unchanged code and environment.
 - Never say a check passed without running it. If one can't be run, say so.
 - CI ([ci.yml](.github/workflows/ci.yml)) runs all of these on every push to `main`. After a push, look at its result; a red run is fixed
   before new work. Never weaken a check to make it pass.
@@ -85,3 +87,22 @@ remaining risks. Without permission to commit, list each finished task's files i
 - `/continue` picks up the work from these files.
 
 Both are in `.claude/commands/`. If a Claude app uses `/continue` for its own feature, write "Follow .claude/commands/continue.md".
+
+## 7. Audits, tests and issues
+
+[AUDIT_LOG.md](AUDIT_LOG.md) is the record for every session. The owner never has to turn a finding into a task.
+
+- **Before any audit or review**, read its areas and findings and run `python3 scripts/tasks.py audit`. Inspect only what was never inspected, what changed
+  since, and what those changes touch. A new session is no reason to repeat one.
+- Repeat a passed area only for a reason, and write it down: a security problem, a critical fix, or a change to sign-in, permissions, the database,
+  dependencies, API answers, deployment or architecture; a failed test; an incident.
+- **Every issue found in any work** (tests, reviews, CI, browser, deployment, documents) is recorded at once, without asking:
+  1. Confirm it with evidence. If that is not possible, make it a task to find out, and never call it a bug.
+  2. Look for it in TASK.md and AUDIT_LOG.md. One cause is one task, however many symptoms.
+  3. If the task in progress is wrong or unsafe without the fix, fix it there. Otherwise add a task as `/idea` does, and go on with the current one.
+  4. Add the finding to AUDIT_LOG.md with its task, and the audit's ID to the task.
+- A finding becomes `VERIFIED`, and its task `DONE`, only after the original case was tried again. Until then it is `FIXED_UNVERIFIED`.
+- After an audit: a row under Audits, and the state, commit and scope of its areas. Write the scope that was really checked. If the code is not
+  committed yet, say so and set the commit later.
+- After a full run, or one that closes a finding: a row under Test runs, failures included.
+- Keep it short, and never delete history.

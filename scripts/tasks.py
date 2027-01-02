@@ -1,12 +1,14 @@
-"""Checks the task queue in TASK.md and finds the next task. Needs only Python 3.9 or newer.
+"""Checks the task queue in TASK.md and the findings in AUDIT_LOG.md, and finds the next task. Needs only Python 3.9 or newer.
 
-    python3 scripts/tasks.py check              problems in TASK.md, used by CI
+    python3 scripts/tasks.py check              problems in both files, used by CI
     python3 scripts/tasks.py next               the task to work on now
     python3 scripts/tasks.py next-id            the first unused ID
     python3 scripts/tasks.py position CBZ-129   place among the unfinished tasks
+    python3 scripts/tasks.py audit              audited areas, and what changed in them since
 """
 
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -14,6 +16,8 @@ ROOT = Path(__file__).resolve().parent.parent
 COLUMNS = ["id", "task", "priority", "category", "needs", "criteria", "tests", "status", "commit"]
 PRIORITIES = ["Critical", "High", "Medium", "Low"]
 STATUSES = ["BACKLOG", "READY", "IN_PROGRESS", "BLOCKED", "DONE"]
+AREA_STATES = ["PASSED", "PARTIAL", "ISSUES", "NOT_INSPECTED"]
+FINDING_STATES = ["OPEN", "FIXED_UNVERIFIED", "VERIFIED"]
 
 
 def read_tasks(text):
@@ -64,6 +68,58 @@ def problems(tasks, progress):
     return found
 
 
+def audit_rows(log, heading):
+    section = log.partition(f"\n## {heading}\n")[2].partition("\n## ")[0]
+    rows = [line.strip().strip("|").split("|") for line in section.splitlines() if line.startswith("|")]
+    return [[cell.strip() for cell in row] for row in rows[2:]]
+
+
+def audit_problems(log, tasks, text):
+    found = []
+    status = {task["id"]: task["status"] for task in tasks}
+    audits = {row[0] for row in audit_rows(log, "Audits")}
+    findings = audit_rows(log, "Findings")
+    names = [row[0] for row in findings]
+    if not audits or not findings or not audit_rows(log, "Areas"):
+        found.append("AUDIT_LOG.md: a table is missing or empty")
+    found += [f"{name} is used more than once" for name in sorted(set(names)) if names.count(name) > 1]
+    for name, _, task, state, *proof in findings:
+        if name.rpartition("-F")[0] not in audits:
+            found.append(f"{name}: no such audit")
+        if task not in status:
+            found.append(f"{name}: needs the ID of its task")
+        if state not in FINDING_STATES:
+            found.append(f"{name}: unknown state '{state}'")
+        if state != "VERIFIED" and status.get(task) == "DONE":
+            found.append(f"{name} is {state}, but {task} is DONE")
+        if state == "VERIFIED" and not "".join(proof):
+            found.append(f"{name}: how was it verified?")
+    found += [f"AUDIT_LOG.md, {row[0]}: unknown state '{row[1]}'" for row in audit_rows(log, "Areas") if row[1] not in AREA_STATES]
+    found += [f"{name} is named in TASK.md, but not in AUDIT_LOG.md" for name in sorted(set(re.findall(r"AUD-\d+", text)) - audits)]
+    return found
+
+
+def git(*arguments):
+    return subprocess.run(["git", *arguments], cwd=ROOT, capture_output=True, text=True)
+
+
+def show_areas(log):
+    """Files changed since the commit each area was checked at, uncommitted ones included."""
+    for area, state, commit, files, *_ in audit_rows(log, "Areas"):
+        print(f"{state}: {area}")
+        paths = re.findall(r"`([^`]+)`", files)
+        if state == "NOT_INSPECTED" or not paths:
+            continue
+        changed = git("diff", "--name-only", commit, "--", *paths)
+        if changed.returncode:
+            print(f"    commit {commit} is not here, so what changed is unknown")
+            continue
+        new = git("ls-files", "--others", "--exclude-standard", "--", *paths).stdout
+        names = sorted({*changed.stdout.split("\n"), *new.split("\n")} - {""})
+        if names:
+            print(f"    changed since {commit}: {len(names)} files: {', '.join(names[:6])}{' ...' if len(names) > 6 else ''}")
+
+
 def in_order(tasks, plan):
     """Unfinished tasks: the one in progress, then the build order, then by phase and priority. Blocked and waiting ones come last."""
     section = plan.partition("## Build order")[2].partition("\n## ")[0]
@@ -98,9 +154,13 @@ def main(arguments):
     tasks = read_tasks(text)
     add_phases(tasks, text)
     command = arguments[0] if arguments else ""
+    log = (ROOT / "AUDIT_LOG.md").read_text(encoding="utf-8")
+    if command == "audit":
+        show_areas(log)
+        return 0
     if command == "check":
-        found = problems(tasks, progress)
-        print("\n".join(found) or f"TASK.md is in order: {len(tasks)} tasks")
+        found = problems(tasks, progress) + audit_problems(log, tasks, text)
+        print("\n".join(found) or f"TASK.md and AUDIT_LOG.md are in order: {len(tasks)} tasks")
         for status in STATUSES:
             print(f"  {status}: {sum(task['status'] == status for task in tasks)}")
         return 1 if found else 0

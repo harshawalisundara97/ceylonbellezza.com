@@ -7,22 +7,23 @@ The project's memory between sessions. Rules: [CLAUDE.md](CLAUDE.md). Tasks: [TA
 | Status | In development. The live site is a demo, not ready for real clients |
 | Phase | Phases 1 to 10: everything that can be built without the owner is built. Phases 11 to 13 and 17 are partly built; the rest is planned |
 | Current task | None |
-| Last completed task | CBZ-129: Tax on receipts |
-| Tasks | 187: 73 DONE, 42 READY, 49 BACKLOG, 23 BLOCKED. 71 of the open ones can be built without the owner |
-| Last verified checkpoint | 1 January 2027, CBZ-129: 1050 backend, 17 site and 23 browser tests, lint (0 errors) and build passed on the owner's Mac |
-| Database updates | The first 17 are rehearsed on a copy (see [RELEASE.md](docs/RELEASE.md#rehearsals)); the 18th to 29th only in the tests |
+| Last completed task | CBZ-088: Several services in one visit: rules and storage |
+| Tasks | 189: 74 DONE, 46 READY, 46 BACKLOG, 23 BLOCKED. 72 of the open ones can be built without the owner |
+| Last verified checkpoint | 2 January 2027, CBZ-088. Results: [AUDIT_LOG.md](AUDIT_LOG.md#test-runs) |
+| Database updates | The first 17 are rehearsed on a copy (see [RELEASE.md](docs/RELEASE.md#rehearsals)); the 18th to 30th only in the tests |
 | Uncommitted work | See `git status`. None known; check `git log origin/main..main` for commits that are not pushed |
-| Next task | **CBZ-088**, several services in one visit: rules and storage |
+| Next task | **CBZ-090**, several services in one visit: console and payment |
 
 ## Resume here
 
-CURRENT TASK: none. NEXT: CBZ-088, several services in one visit: rules and storage. STATUS: READY, nothing built yet.
+CURRENT TASK: none. NEXT: CBZ-090, several services in one visit: console and payment. STATUS: READY, nothing built yet.
 
-A booking holds one service, stylist, price and end time today. Read `backend/app/models/booking.py`, `backend/app/booking_rules.py`,
-`backend/app/schedule.py` and `backend/app/routers/sales.py` first.
+The rules and the table exist, and no page or route accepts more than one service yet. Until CBZ-090 and CBZ-089 are done, these still look only at the
+first service of a visit: `record_sale` in `backend/app/routers/sales.py`, `backend/app/offers.py`, `backend/app/booking_emails.py`, the bookings list and
+file, client history, the private link and `booking_details` in `backend/app/personal_data.py`. New routes use `check_visit`, `Schedule.assign` and `place`.
 
-NEXT ACTION: if CBZ-129 is not pushed yet, ask the owner about that first. Then run `/continue`, which starts CBZ-088. The
-first release (CBZ-070) comes before it in the plan but needs the owner.
+NEXT ACTION: if there are commits that are not pushed (`git log origin/main..main`), ask the owner about that first. Then run `/continue`,
+which starts CBZ-090. The first release (CBZ-070) comes before it in the plan but needs the owner.
 
 While a task is in progress, this section holds: objective, done, remaining, files changed, decisions, tests run with results, next action.
 
@@ -69,6 +70,9 @@ All statuses agree with the repository: 54 completed, 13 blocked, 2 pending.
 - All booking rules live in `backend/app/booking_rules.py`. Routes never check availability themselves.
 - Bookings for one salon are serialised by locking the salon row, so two requests cannot take the same time.
 - A booking keeps its own end time and price, so changing a service later does not alter existing bookings.
+- A booking is a visit: `booking_services` holds its services in order, each with its stylist, times and agreed price, without gaps between them. The booking's own
+  end and price are the whole visit's, and its service and stylist are the first ones. Only `place` in `booking_rules.py` changes them. Who is
+  busy is read from `booking_services`, so rows put into `bookings` by hand need theirs too.
 - Opening hours and stylists' hours are read in `backend/app/schedule.py`. No hours means no online booking.
 - Clients reach a booking by a signed private link. An account is optional: an emailed one-time link proves the address,
   and the bookings made with that address are the history.
@@ -135,6 +139,19 @@ All statuses agree with the repository: 54 completed, 13 blocked, 2 pending.
 ## Session history
 
 Newest first. Older work: `git log --grep "CBZ-NNN"`.
+
+### 2 January 2027: audit log
+
+`AUDIT_LOG.md` now records audits, findings and test runs; the rules are in section 7 of CLAUDE.md. `scripts/tasks.py check` also checks the findings, and
+`scripts/tasks.py audit` lists what changed since each area was checked. The first checks found CBZ-188 and CBZ-189.
+
+### 2 January 2027: CBZ-088, several services in one visit: rules and storage
+
+- A visit fits only if every service fits its stylist's hours, time off and bookings. "Anyone" prefers the person who can do most of the visit.
+- Moving keeps what was agreed for each service, and its stylist while they still do it. Reopening checks every stylist. Every stylist of a visit sees it.
+- Reports give each service and stylist their own part. They were identical before the database update, after it and after undoing it, on 745 demo bookings.
+- New: `BookingService` in `backend/app/models/booking.py`, migration `a1c4e7b20030`, `backend/tests/test_visits.py`. Changed most:
+  `backend/app/schedule.py`, `backend/app/booking_rules.py`, `backend/app/routers/bookings_dashboard.py`, `backend/app/reports.py`.
 
 ### 1 January 2027: CBZ-129, tax on receipts
 
