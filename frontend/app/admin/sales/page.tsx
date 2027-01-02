@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Plus, ReceiptText } from "lucide-react";
+import { Download, Plus, ReceiptText } from "lucide-react";
 import { formatMoney } from "@/lib/format";
 import { formatTime, formatWhen } from "@/lib/salonTime";
 import { fetchOwed, fetchSales, methodLabel, MoneyOwed as Owed, Sale, SalesPeriod } from "@/lib/sales";
+import { downloadTaxReceipts, fetchTax } from "@/lib/tax";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import EmptyState from "@/components/ui/EmptyState";
@@ -12,6 +13,7 @@ import ErrorState from "@/components/ui/ErrorState";
 import { PageHeader } from "@/components/ui/PageHeading";
 import Skeleton from "@/components/ui/Skeleton";
 import StatCard from "@/components/ui/StatCard";
+import { useToast } from "@/components/ui/Toast";
 import MoneyOwed from "@/components/admin/MoneyOwed";
 import PeriodPicker, { lastDays } from "@/components/admin/PeriodPicker";
 import ReceiptModal from "@/components/admin/ReceiptModal";
@@ -24,6 +26,9 @@ export default function SalesPage() {
   const [error, setError] = useState<string | null>(null);
   const [selling, setSelling] = useState(false);
   const [open, setOpen] = useState<Sale | null>(null);
+  const [hasTax, setHasTax] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const { showToast } = useToast();
 
   const load = useCallback(async () => {
     setError(null);
@@ -40,13 +45,33 @@ export default function SalesPage() {
     load();
   }, [load]);
 
+  useEffect(() => {
+    fetchTax().then((tax) => setHasTax(tax.entries.length > 0)).catch(() => {}); // only the button is missing then
+  }, []);
+
+  async function downloadTax() {
+    setDownloading(true);
+    try {
+      await downloadTaxReceipts(days);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Couldn't make the file. Try again.", "error");
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow="Money"
         title="Sales"
         description="What you recorded as paid. To take a payment for a booking, open it and choose Take payment."
-        actions={<Button onClick={() => setSelling(true)}><Plus className="h-4 w-4" aria-hidden /> New sale</Button>}
+        actions={
+          <>
+            {hasTax && <Button variant="secondary" loading={downloading} onClick={downloadTax}><Download className="h-4 w-4" aria-hidden /> Tax on these days</Button>}
+            <Button onClick={() => setSelling(true)}><Plus className="h-4 w-4" aria-hidden /> New sale</Button>
+          </>
+        }
       />
       {owed && owed.sales.length > 0 && !error && <MoneyOwed owed={owed} onOpen={setOpen} />}
       <PeriodPicker value={days} onChange={setDays} />

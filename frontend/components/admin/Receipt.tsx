@@ -20,6 +20,7 @@ export default function Receipt({ sale, salon }: { sale: Sale; salon: SalonProfi
         <div>
           <p className="font-serif text-2xl font-semibold leading-tight">{salon.name}</p>
           <p className="text-taupe">{salon.address}, {salon.city}{salon.phone && `, ${salon.phone}`}</p>
+          {sale.tax_rate > 0 && <p className="text-taupe">Tax registration number {sale.tax_number}</p>}
         </div>
       )}
       <p className="text-taupe">Receipt {sale.number}, {formatDate(sale.created_at, { day: "numeric", month: "long", year: "numeric" })}, {formatTime(sale.created_at)}{sale.customer_name && <br />}{sale.customer_name}</p>
@@ -31,6 +32,7 @@ export default function Receipt({ sale, salon }: { sale: Sale; salon: SalonProfi
       </div>
       <div className="space-y-1.5 border-t border-line pt-3">
         <Row label="Total" amount={formatMoney(sale.total)} strong />
+        {sale.tax_rate > 0 && <Row label={`Tax in the total (${sale.tax_rate}%)`} amount={formatMoney(sale.tax)} />}
         {sale.payments.map((payment, i) => (
           <Row
             key={i}
@@ -38,6 +40,7 @@ export default function Receipt({ sale, salon }: { sale: Sale; salon: SalonProfi
             amount={payment.kind === "payment" ? formatMoney(payment.amount) : `− ${formatMoney(payment.amount)}`}
           />
         ))}
+        {sale.tax_back > 0 && <Row label={sale.refunded > 0 ? "Tax in the refund" : "Tax taken back"} amount={`− ${formatMoney(sale.tax_back)}`} />}
         {sale.owed > 0 && <Row label="Still to pay" amount={formatMoney(sale.owed)} strong />}
         {sale.written_off > 0 && <Row label="Not paid" amount={formatMoney(sale.written_off)} />}
       </div>

@@ -19,6 +19,7 @@ from app.models.sale import Payment, RefundCommission, Sale, SaleLine
 from app.models.salon import Salon, SalonHours
 from app.models.service import Service
 from app.models.staff import Staff, StaffAvailability, staff_services, TimeOff
+from app.models.tax import TaxSetting
 
 __all__ = [
     "Salon",
@@ -55,4 +56,5 @@ __all__ = [
     "Sale",
     "SaleLine",
     "Payment",
+    "TaxSetting",
 ]

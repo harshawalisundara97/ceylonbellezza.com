@@ -6,6 +6,7 @@ import type { SalonProfile } from "@/lib/adminData";
 import { saveFile } from "@/lib/saveFile";
 import { useAdminSalon } from "@/components/admin/AdminSalonContext";
 import BookingRulesForm from "@/components/admin/BookingRulesForm";
+import TaxForm from "@/components/admin/TaxForm";
 import Button from "@/components/ui/Button";
 import Field from "@/components/ui/Field";
 import Input from "@/components/ui/Input";
@@ -108,6 +109,7 @@ export default function SalonProfilePage() {
       <PageHeader eyebrow="Your salon" title="Salon profile" description="How clients find and reach you. Changes go live as soon as you save." />
       {salon ? <ProfileForm key={salon.slug} salon={salon} onSaved={setSalon} /> : <Skeleton className="h-96 max-w-2xl rounded-lg" />}
       {salon && <BookingRulesForm />}
+      {salon?.your_role === "owner" && <TaxForm />}
       {salon?.your_role === "owner" && <SalonCopy slug={salon.slug} />}
     </div>
   );

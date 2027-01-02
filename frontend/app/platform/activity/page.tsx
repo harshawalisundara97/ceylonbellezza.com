@@ -40,6 +40,8 @@ const ACTION_LABEL: Record<string, string> = {
   "staff.hours_changed": "Changed working hours",
   "hours.changed": "Changed opening hours",
   "booking_rules.changed": "Changed booking rules",
+  "tax.changed": "Changed the tax on receipts",
+  "tax.removed": "Removed a planned tax change",
   "sign_in.added": "Added sign-in",
   "sign_in.role": "Changed access",
   "sign_in.password": "Gave a temporary password",

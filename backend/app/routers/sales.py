@@ -1,14 +1,14 @@
 """Money taken at the salon. Nothing is charged here: the salon records what it was paid."""
 
 import uuid
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app import audit, booking_emails, cash, client_records, commission, localtime, offers, receipts
+from app import audit, booking_emails, cash, client_records, commission, localtime, offers, receipts, tax
 from app.auth.dependencies import get_current_salon_admin
 from app.booking_choice import check_choice
 from app.booking_rules import lock_salon
@@ -278,7 +278,7 @@ def cancel_sale(
         raise _conflict("Refund this sale instead.")
     if payload.restock:
         _put_back(sale, db)
-    sale.cancelled, sale.owed = True, Decimal(0)
+    sale.cancelled, sale.owed, sale.undone_at = True, Decimal(0), datetime.now(timezone.utc)
     for item in sale.lines:
         item.commission = Decimal(0)
     audit.record(db, admin, "sale.cancelled", f"Receipt {sale.number}", {"reason": ["", payload.reason]})
@@ -302,11 +302,12 @@ def refund_sale(
         _put_back(sale, db)
     before = sale.refunded
     back = commission.taken_back(sale, payload.amount, everything=payload.amount == left)
+    tax_back = tax.taken_back(sale, payload.amount, everything=payload.amount == left)
     if payload.amount == left:
         sale.cancelled, sale.owed = True, Decimal(0)
     given_back = Payment(
         salon_id=sale.salon_id, kind="refund", method=payload.method, amount=payload.amount, reason=payload.reason,
-        commission=sum((part.amount for part in back), Decimal(0)), commissions=back,
+        commission=sum((part.amount for part in back), Decimal(0)), commissions=back, tax=tax_back,
     )
     cash.put_in_drawer(db, sale.salon_id, [given_back])
     sale.payments.append(given_back)

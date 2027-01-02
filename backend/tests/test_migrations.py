@@ -137,3 +137,16 @@ def test_commission_already_taken_back_stays_with_its_stylist(alembic_config, ol
     assert [(str(r["payment_id"]), str(r["staff_id"]), r["amount"]) for r in _run("SELECT * FROM refund_commissions")] == [(payment, stylist, 50)]
     command.downgrade(alembic_config, "a1c4e7b20025")
     assert _run("SELECT commission FROM payments")[0]["commission"] == 50
+
+
+def test_receipts_from_before_tax_stay_without_it(alembic_config, old_data):
+    command.upgrade(alembic_config, "a1c4e7b20028")
+    _run(
+        "INSERT INTO sales (id, salon_id, number, customer_name, subtotal, discount, discount_reason, total, created_at) VALUES "
+        "('00000000-0000-0000-0000-000000000006', '00000000-0000-0000-0000-000000000001', 1, 'A', 1500, 0, '', 1500, now())"
+    )
+    command.upgrade(alembic_config, "head")
+    assert [tuple(row.values()) for row in _run("SELECT tax_rate, tax_number, tax, undone_at FROM sales")] == [(0, "", 0, None)]
+
+    command.downgrade(alembic_config, "a1c4e7b20028")
+    assert _run("SELECT total FROM sales")[0]["total"] == 1500

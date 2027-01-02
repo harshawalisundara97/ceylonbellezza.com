@@ -209,14 +209,20 @@ def receipt(db: Session, booking: Booking, sale: Sale) -> bool:
     if sale.discount:
         details["Discount"] = money(sale.discount)
     details["Total"] = money(sale.total)
+    if sale.tax_rate:
+        details[f"Tax in the total ({sale.tax_rate.normalize():f}%)"] = money(sale.tax)
     paid = [f"{METHOD_NAMES[p.method]} {money(p.amount)}" for p in sale.payments if p.kind == "payment"]
     if paid:
         details["Paid by"] = ", ".join(paid)
     if sale.refunded:
         details["Refunded"] = money(sale.refunded)
+    if sale.tax_back:
+        details["Tax in the refund"] = money(sale.tax_back)
     if sale.owed:
         details["Still to pay"] = money(sale.owed)
     details["Salon"] = f"{salon.name}, {salon.address}, {salon.city}"
+    if sale.tax_rate:
+        details["Tax registration number"] = sale.tax_number
     return queue(
         db,
         "receipt-client",

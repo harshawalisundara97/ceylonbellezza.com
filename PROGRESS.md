@@ -7,22 +7,22 @@ The project's memory between sessions. Rules: [CLAUDE.md](CLAUDE.md). Tasks: [TA
 | Status | In development. The live site is a demo, not ready for real clients |
 | Phase | Phases 1 to 10: everything that can be built without the owner is built. Phases 11 to 13 and 17 are partly built; the rest is planned |
 | Current task | None |
-| Last completed task | CBZ-127: Part payment and money owed |
-| Tasks | 187: 72 DONE, 43 READY, 49 BACKLOG, 23 BLOCKED. 72 of the open ones can be built without the owner |
-| Last verified checkpoint | 1 January 2027, code of CBZ-127: 1012 backend, 17 site and 22 browser tests, lint (0 errors) and build passed, and its CI run is green |
-| Database updates | The first 17 are rehearsed on a copy (see [RELEASE.md](docs/RELEASE.md#rehearsals)); the 18th to 28th only in the tests |
-| Uncommitted work | See `git status`. On 1 January 2027: only the workflow setup below |
-| Next task | **CBZ-129**, tax on receipts |
+| Last completed task | CBZ-129: Tax on receipts |
+| Tasks | 187: 73 DONE, 42 READY, 49 BACKLOG, 23 BLOCKED. 71 of the open ones can be built without the owner |
+| Last verified checkpoint | 1 January 2027, CBZ-129: 1050 backend, 17 site and 23 browser tests, lint (0 errors) and build passed on the owner's Mac |
+| Database updates | The first 17 are rehearsed on a copy (see [RELEASE.md](docs/RELEASE.md#rehearsals)); the 18th to 29th only in the tests |
+| Uncommitted work | See `git status`. None known; check `git log origin/main..main` for commits that are not pushed |
+| Next task | **CBZ-088**, several services in one visit: rules and storage |
 
 ## Resume here
 
-CURRENT TASK: none. NEXT: CBZ-129. STATUS: READY, nothing built yet.
+CURRENT TASK: none. NEXT: CBZ-088, several services in one visit: rules and storage. STATUS: READY, nothing built yet.
 
-A receipt is a `Sale` and is never changed afterwards, so the rate and the registration number have to be copied onto it when it is made. Read `backend/app/models/sale.py`,
-`backend/app/routers/sales.py`, `frontend/components/admin/Receipt.tsx` and the emailed receipt in `backend/app/booking_emails.py` first.
+A booking holds one service, stylist, price and end time today. Read `backend/app/models/booking.py`, `backend/app/booking_rules.py`,
+`backend/app/schedule.py` and `backend/app/routers/sales.py` first.
 
-NEXT ACTION: run `/continue`. It sets CBZ-129 to `IN_PROGRESS`, reads those files and builds it with tests. The first release (CBZ-070) comes
-before it in the plan but needs the owner.
+NEXT ACTION: if CBZ-129 is not pushed yet, ask the owner about that first. Then run `/continue`, which starts CBZ-088. The
+first release (CBZ-070) comes before it in the plan but needs the owner.
 
 While a task is in progress, this section holds: objective, done, remaining, files changed, decisions, tests run with results, next action.
 
@@ -92,6 +92,9 @@ All statuses agree with the repository: 54 completed, 13 blocked, 2 pending.
 - Products are sold from stock under the salon lock; `request_id` makes a repeated submit return the first receipt.
 - A sale is never edited: a mistake is refunded in full and recorded again. The database refuses one that does not balance.
   Receipt numbers count per salon, under the same salon lock as bookings. No money is moved by the site.
+- Tax (`app/tax.py`) is part of the price and never changes what a client pays. Rates are entries with a first day; each sale copies the rate, the
+  number and the amount when it is made. All of it counts on the day of the sale, also when part is owed. Refunds and undone sales count on
+  their own day, so a month already handed to the accountant never changes. Commission and reports still use prices with tax in them.
 - Two-step sign-in (`app/two_step.py`) is required for operators: without it only the account page works. The app's key is encrypted with
   a key made from `JWT_SECRET_KEY` (`TWO_STEP_PREVIOUS_SECRET` while that changes); recovery codes are hashes that do not depend on it. Only operators have the columns so far; the
   functions work on any account that has them (CBZ-079).
@@ -133,6 +136,18 @@ All statuses agree with the repository: 54 completed, 13 blocked, 2 pending.
 
 Newest first. Older work: `git log --grep "CBZ-NNN"`.
 
+### 1 January 2027: CBZ-129, tax on receipts
+
+- Off by default. Only the owner sets the rate and registration number, on the profile page, from today or a later day. Managers can download the file.
+- Printed and emailed receipts show the rate, the amount and the number. The sales page has a spreadsheet of taxed receipts for the chosen days:
+  sales, refunds and undone sales are separate rows, without client names.
+- Found while testing: refunding all that was paid on a partly owed sale also ends the debt, so that row takes back the rest of the sale.
+- New: `backend/app/tax.py`, `backend/app/models/tax.py`, `backend/app/schemas/tax.py`, `backend/app/routers/tax.py`, migration `a1c4e7b20029`,
+  `backend/tests/test_tax.py`, `frontend/components/admin/TaxForm.tsx`, `frontend/lib/tax.ts`, `frontend/e2e/tax.spec.mjs`.
+- The speed test for 10,000 bookings failed once while the computer was busy, and passed alone.
+- For the accountant (CBZ-130): the wording ("Tax", not "VAT" or "Tax invoice"), rounding per receipt, tax on money still owed or written off,
+  and packages, which are taxed when sold and not when used.
+
 ### 1 January 2027: workflow setup
 
 No product code changed. `TASK_BACKLOG.md` became `TASK.md` with the new statuses; every ID and text stayed. Added `/idea`, `/continue` and
@@ -140,7 +155,7 @@ No product code changed. `TASK_BACKLOG.md` became `TASK.md` with the new statuse
 packages, uses the Python version in `backend/.python-version` and Node.js 22, and looks for known problems in dependencies weekly too.
 Results: on a clean copy with Python 3.12 and Node.js 22, all backend, site and browser tests passed. Three backend tests first failed while
 the computer was overloaded (a speed limit and two sign-in codes) and passed when run again. Both commands were tried in throwaway copies.
-Not checked: the new CI workflow on GitHub (only its syntax), and `npm audit`, whose service did not answer.
+Commit 28f6123: all five CI jobs passed on GitHub, both dependency checks included.
 
 ### 30 December 2026 to 1 January 2027: CBZ-071 to CBZ-127
 

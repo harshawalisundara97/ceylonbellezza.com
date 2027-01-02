@@ -136,6 +136,10 @@ class SaleRead(BaseModel):
     refunded: float
     owed: float
     written_off: float
+    tax_rate: float  # percent. 0 without tax
+    tax_number: str
+    tax: float  # in the total, before refunds
+    tax_back: float
     cancelled: bool
     created_at: datetime
     lines: list[SaleLineRead]

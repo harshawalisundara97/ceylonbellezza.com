@@ -22,6 +22,7 @@ class Sale(Base):
         UniqueConstraint("salon_id", "request_id", name="uq_sales_request"),
         CheckConstraint("discount >= 0 AND discount <= subtotal AND total = subtotal - discount", name="ck_sales_balance"),
         CheckConstraint("owed >= 0 AND written_off >= 0 AND owed + written_off <= total", name="ck_sales_owed"),
+        CheckConstraint("tax_rate >= 0 AND tax >= 0 AND tax <= total", name="ck_sales_tax"),
         Index("ix_sales_salon_created", "salon_id", "created_at"),
         Index("ix_sales_owed", "salon_id", "created_at", postgresql_where=text("owed > 0")),
     )
@@ -41,12 +42,17 @@ class Sale(Base):
     # Still to be paid, by a known client. Money given back is not owed again.
     owed: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0, server_default="0")
     written_off: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0, server_default="0")  # was owed, and won't be paid
+    # Copied from the salon's settings when sold. See app/tax.py. The tax is part of the total, before refunds.
+    tax_rate: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=0, server_default="0")
+    tax_number: Mapped[str] = mapped_column(String(30), default="", server_default="")
+    tax: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0, server_default="0")
     client_record_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("client_records.id", ondelete="SET NULL", name="fk_sales_client_record_id"), index=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     # Everything paid was given back, or undone when nothing was paid. Then the booking can be paid again and what it used is free again.
     cancelled: Mapped[bool] = mapped_column(default=False, server_default=false())
+    undone_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # only for a sale nobody paid for
     promotion_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("promotions.id", ondelete="SET NULL", name="fk_sales_promotion_id"), index=True
     )
@@ -68,6 +74,11 @@ class Sale(Base):
     @property
     def refunded(self) -> Decimal:
         return sum((p.amount for p in self.payments if p.kind == "refund"), Decimal(0))
+
+    @property
+    def tax_back(self) -> Decimal:
+        """The part of the tax that no longer counts."""
+        return self.tax if self.undone_at else sum((p.tax for p in self.payments if p.kind == "refund"), Decimal(0))
 
 
 class SaleLine(Base):
@@ -120,6 +131,8 @@ class Payment(Base):
     )
     # For a refund: the commission taken back with it, from everyone together.
     commission: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0, server_default="0")
+    # For a refund: the tax in it.
+    tax: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     commissions: Mapped[list["RefundCommission"]] = relationship()

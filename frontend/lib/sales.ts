@@ -29,6 +29,12 @@ export interface Sale {
   owed: number;
   /** Was owed, and will not be paid. */
   written_off: number;
+  /** Percent, 0 without tax. Copied when sold, like the number. */
+  tax_rate: number;
+  tax_number: string;
+  /** The part of the total that is tax, before refunds. */
+  tax: number;
+  tax_back: number;
   /** Everything paid was given back, or undone when nothing was paid. */
   cancelled: boolean;
   created_at: string;

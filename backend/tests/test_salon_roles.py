@@ -16,7 +16,10 @@ STYLIST = {
     ("GET", "/dashboard/salon"), ("GET", "/dashboard/clients"), ("GET", "/dashboard/clients/{client_id}"),
     ("GET", "/dashboard/clients/{client_id}/bookings"),
 }
-OWNER = {("DELETE", "/dashboard/clients/{client_id}"), ("GET", "/dashboard/salon/export")}
+OWNER = {
+    ("DELETE", "/dashboard/clients/{client_id}"), ("GET", "/dashboard/salon/export"),
+    ("PUT", "/dashboard/tax"), ("DELETE", "/dashboard/tax/{starts_on}"),
+}
 CONSOLE = [
     (method.upper(), path) for path, methods in app.openapi()["paths"].items() if path.startswith("/dashboard") for method in methods
 ]

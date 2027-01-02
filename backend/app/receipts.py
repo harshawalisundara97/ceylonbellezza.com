@@ -5,7 +5,7 @@ import uuid
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app import audit, cash
+from app import audit, cash, tax
 from app.models import Sale
 
 
@@ -17,6 +17,7 @@ def saved_before(db: Session, salon_id: uuid.UUID, request_id: uuid.UUID | None)
 
 def save(db: Session, admin: dict, sale: Sale) -> Sale:
     sale.number = (db.query(func.max(Sale.number)).filter(Sale.salon_id == sale.salon_id).scalar() or 0) + 1
+    tax.put_on(db, sale)
     cash.put_in_drawer(db, sale.salon_id, sale.payments)
     db.add(sale)
     changes = {"total": ["", f"{sale.total:.2f}"]}
